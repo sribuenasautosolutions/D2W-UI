@@ -394,3 +394,7 @@ export function useAuth() {
     }
     return context;
 }
+
+export function useAuthState() {
+    return useAuth();
+}
