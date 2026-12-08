@@ -1,67 +1,52 @@
-import { useEffect } from "react";
-import { Navigate, useLocation } from "react-router-dom";
-import toast from "react-hot-toast";
+import { Navigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
-import { resolveLandingRoute } from "./routeResolver";
+import { resolveAuthContextFlags } from "../utils/navigationResolver";
 
-function AccessDeniedRedirect({ to, message }) {
-    useEffect(() => {
-        toast.error(message, { id: "access-denied" });
-    }, [message]);
+function ProtectedRoute({ children, requiredPermissions, allowOrgAdminAppointment = false, allowPrimaryAdmin = false }) {
 
-    return <Navigate to={to} replace />;
-}
-
-function ProtectedRoute({ children, requiredPermissions }) {
-    const location = useLocation();
-    const {
-        user,
-        permissions,
-        permissionsLoading,
-        hasAnyPermission,
-        hasGlobalStoreManagementAuthority,
-    } = useAuth();
+    const { user, permissions, platformScope, permissionsLoading, scopeLoading, storesLoading, hasAnyPermission } = useAuth();
 
     // Not logged in
     if (!user) {
         return <Navigate to="/login" replace />;
     }
 
-    // Wait for initial permission fetch before denying access
-    if (permissionsLoading && (!Array.isArray(permissions) || permissions.length === 0)) {
-        return <div role="status">Loading permissions…</div>;
-    }
+    // P1: Platform Owner is NOT exempt from route permissions. Administrative authority does not
+    // imply operational permissions; the backend-provided permission list (which includes the
+    // Platform Owner's administrative permissions and any explicitly assigned store permissions
+    // for the selected store) is the single source of truth here, exactly as on the backend.
 
-    // Deny users who have no active permissions assigned in the database
-    if (!Array.isArray(permissions) || permissions.length === 0) {
-        return (
-            <AccessDeniedRedirect
-                to="/unauthorized"
-                message="You don't have access to this page."
-            />
-        );
+    if (permissionsLoading || scopeLoading || storesLoading) {
+        return <div role="status" style={{ padding: "24px", textAlign: "center" }}>Loading permissions…</div>;
     }
 
     const hasPermissionRestriction =
         Array.isArray(requiredPermissions) && requiredPermissions.length > 0;
 
-    // Database-driven RBAC: global platform authority (STORES.UPDATE) or matching DB permission
-    const hasGlobalAccess = hasGlobalStoreManagementAuthority();
     const permissionAllowed =
         hasPermissionRestriction && hasAnyPermission(requiredPermissions);
 
-    if (hasPermissionRestriction && !hasGlobalAccess && !permissionAllowed) {
-        const fallbackRoute = resolveLandingRoute(permissions, user);
-        const redirectTarget =
-            fallbackRoute !== location.pathname ? fallbackRoute : "/unauthorized";
+    // Configurable RBAC: Permission restriction is primary and mandatory.
+    // If permission restriction is present, the user must hold at least one required permission.
+    // Narrow, opt-in exception used only by the Organization Admin route: an ACTIVE Platform Admin
+    // with appointment delegation and an active organization scope may open the appointment view.
+    // The backend still authorizes every read and the appointment itself.
+    const routeFlags = resolveAuthContextFlags({ user, permissions, platformScope });
+    const appointmentAllowed =
+        allowOrgAdminAppointment === true && routeFlags.canAppointOrgAdmins === true;
+    // Narrow, opt-in exception used only by the Organization Admin route: an active Organization
+    // Primary Admin enters through its organization-admin authority (backend re-checks every call).
+    const primaryAdminAllowed =
+        allowPrimaryAdmin === true && routeFlags.isActivePrimaryAdmin === true;
 
-        return (
-            <AccessDeniedRedirect
-                to={redirectTarget}
-                message="You don't have access to this page."
-            />
-        );
+    if (hasPermissionRestriction) {
+        if (!permissionAllowed && !appointmentAllowed && !primaryAdminAllowed) {
+            return <Navigate to="/unauthorized" replace />;
+        }
     }
+
+    // If no permission restriction, allow authenticated users through
+    // (public routes and unprotected areas handle their own logic)
 
     return children;
 }

@@ -33,12 +33,12 @@ function csvValue(value) {
 }
 
 export default function VendorsSection() {
-    const { user: authUser, hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
-    const user = authUser || getUser();
-    const isSuperAdmin = Boolean(hasGlobalStoreManagementAuthority?.());
-    const canManageVendors = isSuperAdmin || hasPermission?.("VENDORS.MANAGE");
+    const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach, activeStoreId } = useAuth();
+    const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+    // Pure permission-based authorization for vendor management
+    const canManageVendors = hasPermission?.("VENDORS.MANAGE");
     const [stores, setStores] = useState([]);
-    const [storeId, setStoreId] = useState(user.storeId ? String(user.storeId) : "");
+    const [storeId, setStoreId] = useState(activeStoreId != null ? String(activeStoreId) : "");
     const [vendors, setVendors] = useState([]);
     const [query, setQuery] = useState("");
     const [loading, setLoading] = useState(false);
@@ -61,8 +61,9 @@ export default function VendorsSection() {
             .then((response) => {
                 if (!active) return;
                 const content = Array.isArray(response.data?.content) ? response.data.content : [];
-                setStores(content);
-                setStoreId((current) => current || (content[0]?.id ? String(content[0].id) : ""));
+                const operationalStores = content.filter((store) => store.storeType !== "WAREHOUSE");
+                setStores(operationalStores);
+                setStoreId((current) => current || (operationalStores[0]?.id ? String(operationalStores[0].id) : ""));
             })
             .catch(() => active && setMessage({ type: "error", text: "Unable to load stores" }));
         return () => { active = false; };

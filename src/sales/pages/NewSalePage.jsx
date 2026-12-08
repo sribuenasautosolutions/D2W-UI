@@ -1,11 +1,11 @@
 import api from "../../services/api";
-import { useAuth } from "../../auth/AuthContext";
 import { ProductUnitLabel } from "../../components/ProductUnitFields";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-const OpeningStockManualEntry = lazy(() => import("../../owner/components/inventory/OpeningStockManualEntry"));
+import OpeningStockManualEntry from "../../owner/components/inventory/OpeningStockManualEntry";
 import "../../owner/components/inventory/CurrentStockSection.css"; 
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "../../auth/AuthContext";
 import {
   convertProforma,
   getProforma,
@@ -48,9 +48,6 @@ import { saleCalculationRows } from "../utils/saleCalculationRows";
 /* =========================================================
    HELPERS
 ========================================================= */
-
-let tempRowIdSeq = 0;
-const nextTempId = (prefix) => `${prefix}-${++tempRowIdSeq}`;
 
 const readUser = () => {
   try {
@@ -225,19 +222,20 @@ function defaultValidatePrices(row, errors) {
   });
 }
 const SALE_TABLE_COLUMNS = [
-  { id: "sNo", index: 0, label: "S.No", defaultWidth: 46, minWidth: 40, maxWidth: 90 },
-  { id: "partNumber", index: 1, label: "Part Number", defaultWidth: 145, minWidth: 90, maxWidth: 380 },
-  { id: "itemName", index: 2, label: "Part Name", defaultWidth: 175, minWidth: 110, maxWidth: 500 },
-  { id: "quantity", index: 3, label: "Qty", defaultWidth: 65, minWidth: 45, maxWidth: 160 },
-  { id: "mrp", index: 4, label: "MRP", defaultWidth: 85, minWidth: 60, maxWidth: 220 },
-  { id: "sellingPrice", index: 5, label: "Price / Unit", defaultWidth: 95, minWidth: 70, maxWidth: 240 },
-  { id: "discountPercent", index: 6, label: "Disc %", defaultWidth: 70, minWidth: 50, maxWidth: 160 },
-  { id: "discountAmount", index: 7, label: "Disc (₹)", defaultWidth: 80, minWidth: 55, maxWidth: 180 },
-  { id: "taxable", index: 8, label: "Taxable", defaultWidth: 95, minWidth: 70, maxWidth: 260 },
-  { id: "gstType", index: 9, label: "GST Rate", defaultWidth: 110, minWidth: 80, maxWidth: 240 },
-  { id: "gstAmount", index: 10, label: "GST Amount", defaultWidth: 90, minWidth: 65, maxWidth: 220 },
-  { id: "total", index: 11, label: "Total", defaultWidth: 100, minWidth: 80, maxWidth: 280 },
-  { id: "actions", index: 12, label: "Actions", defaultWidth: 54, minWidth: 40, maxWidth: 90, resizable: false },
+  { id: "sNo", index: 0, label: "S.No", defaultWidth: 50, minWidth: 40, maxWidth: 90 },
+  { id: "partNumber", index: 1, label: "Part Number", defaultWidth: 150, minWidth: 90, maxWidth: 380 },
+  { id: "itemName", index: 2, label: "Part Name", defaultWidth: 180, minWidth: 110, maxWidth: 500 },
+  { id: "brandName", index: 3, label: "Brand", defaultWidth: 130, minWidth: 70, maxWidth: 300 },
+  { id: "quantity", index: 4, label: "Qty", defaultWidth: 70, minWidth: 45, maxWidth: 160 },
+  { id: "mrp", index: 5, label: "MRP", defaultWidth: 90, minWidth: 60, maxWidth: 220 },
+  { id: "sellingPrice", index: 6, label: "Price / Unit", defaultWidth: 100, minWidth: 70, maxWidth: 240 },
+  { id: "discountPercent", index: 7, label: "Disc %", defaultWidth: 75, minWidth: 50, maxWidth: 160 },
+  { id: "discountAmount", index: 8, label: "Disc (₹)", defaultWidth: 85, minWidth: 55, maxWidth: 180 },
+  { id: "taxable", index: 9, label: "Taxable", defaultWidth: 100, minWidth: 70, maxWidth: 260 },
+  { id: "gstType", index: 10, label: "GST Rate", defaultWidth: 110, minWidth: 80, maxWidth: 240 },
+  { id: "gstAmount", index: 11, label: "GST Amount", defaultWidth: 95, minWidth: 65, maxWidth: 220 },
+  { id: "total", index: 12, label: "Total", defaultWidth: 110, minWidth: 80, maxWidth: 280 },
+  { id: "actions", index: 13, label: "Actions", defaultWidth: 55, minWidth: 40, maxWidth: 90, resizable: false },
 ];
 
 /* =========================================================
@@ -263,20 +261,10 @@ export default function NewSalePage({ documentMode = "SALE" }) {
   const [paymentReference, setPaymentReference] = useState("");
   const [receivedAmount, setReceivedAmount] = useState("");
   const amendmentBusy = useRef(false);
-  const [calculationResult, setCalculation] = useState(null);
-  const [calculationKey, setCalculationKey] = useState("");
-  // Overall bill discount percentage, sent to backend calculation & final invoice payload.
-  const [billDiscountPercent, setBillDiscountPercent] = useState(0);
-  const [calcLoading, setCalcLoading] = useState(false);
-  const [calcError, setCalcError] = useState("");
-  const debounceRef = useRef(null);
-  const requestIdRef = useRef(0);
 
-  const { user: authUser, hasGlobalStoreManagementAuthority } = useAuth();
-  const fallbackUser = useMemo(() => readUser(), []);
-  const user = authUser || fallbackUser;
-
-  const isSuperAdmin = Boolean(hasGlobalStoreManagementAuthority?.());
+  const user = useMemo(() => readUser(), []);
+  const { user: authUser, hasPlatformStoreReach, activeStoreId } = useAuth();
+  const isPlatformSuperAdmin = authUser?.platformOwner === true || hasPlatformStoreReach;
 
   /* =====================================================
        TOASTS (lightweight, no extra dependency)
@@ -313,7 +301,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
   /* =====================================================
        COLUMN RESIZING (Excel-Style with minWidth & maxWidth)
     ===================================================== */
-  const storageKey = "d2w_newsale_col_widths_v4";
+  const storageKey = "d2w_newsale_col_widths_v3";
 
   const [colWidths, setColWidths] = useState(() => {
     try {
@@ -403,9 +391,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
         } else {
           localStorage.setItem(storageKey, JSON.stringify(next));
         }
-      } catch {
-        /* ignore */
-      }
+      } catch {}
       return next;
     });
   }, []);
@@ -415,9 +401,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     setColWidths(defaults);
     try {
       localStorage.removeItem(storageKey);
-    } catch {
-      /* ignore */
-    }
+    } catch {}
     toast?.info?.("Column widths reset to default");
   }, [toast]);
 
@@ -442,7 +426,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     ===================================================== */
 
   const [selectedStoreId, setSelectedStoreId] = useState(
-    isSuperAdmin ? "" : String(user?.storeId || ""),
+    isPlatformSuperAdmin ? "" : (activeStoreId != null ? String(activeStoreId) : ""),
   );
 
   const [stores, setStores] = useState([]);
@@ -471,7 +455,8 @@ export default function NewSalePage({ documentMode = "SALE" }) {
         if (data.length > 0) {
           setSelectedStoreId((current) => {
             if (current && data.some((s) => String(s.id) === String(current))) return current;
-            return user?.storeId ? String(user.storeId) : String(data[0].id);
+            if (activeStoreId != null && data.some((s) => String(s.id) === String(activeStoreId))) return String(activeStoreId);
+            return String(data[0].id);
           });
         }
       } catch (error) {
@@ -740,35 +725,9 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     }
   }, [items.length, isExistingInvoice, createEmptyItem]);
 
-  useEffect(() => {
-    if (items.length === 0) return;
-    const isRowComplete = (row) => {
-      if (!row) return false;
-      const hasDetails = Boolean(row.partNumber?.trim() && row.itemName?.trim());
-      const hasQty = Number(row.quantity) > 0;
-      const hasPrice = Number(row.mrp) > 0 || Number(row.sellingPrice) > 0;
-      const hasStock =
-        isProforma ||
-        (row.inventoryId && !String(row.inventoryId).startsWith("row-"));
-      return hasDetails && hasQty && hasPrice && hasStock;
-    };
-
-    const lastRow = items[items.length - 1];
-    if (isRowComplete(lastRow)) {
-      setItems((current) => {
-        if (!current.length || !isRowComplete(current[current.length - 1])) {
-          return current;
-        }
-        return [...current, createEmptyItem()];
-      });
-    }
-  }, [items, isProforma, createEmptyItem]);
-
   const [bulkSalePreview, setBulkSalePreview] = useState(null);
   const bulkSaleStore = useRef(selectedStoreId);
-  useEffect(() => {
-    bulkSaleStore.current = selectedStoreId;
-  }, [selectedStoreId]);
+  bulkSaleStore.current = selectedStoreId;
 
   /*
    * Excel upload happens on its own page (SalesBulkUploadPage). The page
@@ -888,7 +847,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
       return;
     }
     const { salesBulk, ...previousState } = location.state || {};
-    navigate(`${isSuperAdmin ? "/owner" : "/store"}/sales/import-items`, {
+    navigate(`${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/import-items`, {
       state: {
         storeId: selectedStoreId,
         isProforma,
@@ -955,7 +914,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     }
 
     try {
-      const results = await fetchStock(trimmed);
+      const results = await fetchStock(cleanText);
       if (requestId !== rowSearchRequest.current) return;
       if (Array.isArray(results) && results.length > 0) {
         setRowSearch({ itemIndex, ...position, results, loading: false, error: "" });
@@ -1010,7 +969,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     const inventoryId =
       product.inventoryId ||
       (isProforma
-        ? nextTempId("manual")
+        ? `manual-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`
         : null);
     const batchId = batch?.batchId ?? batch?.id ?? null;
     const availableQuantity = Number(
@@ -1038,7 +997,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     const itemData = {
       productId,
       localProductId,
-      inventoryId: inventoryId || nextTempId("item"),
+      inventoryId: inventoryId || `item-${Date.now()}`,
       batchId,
       batchNumber:
         batch?.batchNumber ?? batch?.batchNo ?? batch?.number ?? null,
@@ -1409,9 +1368,24 @@ const handleItemCreated = async (result, submitted) => {
        CALCULATION
     ===================================================== */
 
+  const [calculationResult, setCalculation] = useState(null);
+  const [calculationKey, setCalculationKey] = useState("");
+
+  // Overall bill discount percentage.
+  // Sent to the backend calculation and the final invoice payload.
+  const [billDiscountPercent, setBillDiscountPercent] = useState(0);
+
   const handleBillDiscountChange = (value) => {
     setBillDiscountPercent(normalizePercentage(value));
   };
+
+  const [calcLoading, setCalcLoading] = useState(false);
+
+  const [calcError, setCalcError] = useState("");
+
+  const debounceRef = useRef(null);
+
+  const requestIdRef = useRef(0);
 
   const buildCalculationRequest = useCallback(
     (currentItems) => {
@@ -1954,9 +1928,6 @@ const handleItemCreated = async (result, submitted) => {
     setCustomerForm((current) => ({
       ...current,
       [field]: value,
-      ...(field === "gstRegistrationType" && value === "UNREGISTERED"
-        ? { gstin: "" }
-        : {}),
       ...(field === "billingAddress" && sameAsBilling
         ? { shippingAddress: value }
         : {}),
@@ -1998,10 +1969,7 @@ const handleItemCreated = async (result, submitted) => {
       legalName: customerForm.legalName?.trim() || null,
       storeId: Number(selectedStoreId),
       customerType: "B2B",
-      gstin:
-        customerForm.gstRegistrationType === "REGISTERED"
-          ? customerForm.gstin.trim().toUpperCase() || null
-          : null,
+      gstin: customerForm.gstin.trim().toUpperCase() || null,
     };
 
     setSavingCustomer(true);
@@ -2317,7 +2285,7 @@ const handleItemCreated = async (result, submitted) => {
             );
         }
         navigate(
-          `${isSuperAdmin ? "/owner" : "/store"}/sales/invoice/${editOrderId}`,
+          `${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/invoice/${editOrderId}`,
           { replace: true },
         );
       } catch (error) {
@@ -2333,7 +2301,7 @@ const handleItemCreated = async (result, submitted) => {
               Number(latest.balanceAmount) === 0
             ) {
               navigate(
-                `${isSuperAdmin ? "/owner" : "/store"}/sales/invoice/${editOrderId}`,
+                `${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/invoice/${editOrderId}`,
                 { replace: true },
               );
               return;
@@ -2482,7 +2450,7 @@ const handleItemCreated = async (result, submitted) => {
           ? await updateProforma(proformaEditId, proformaPayload)
           : await saveProforma(proformaPayload);
         navigate(
-          `${isSuperAdmin ? "/owner" : "/store"}/sales/proforma/${saved.id}`,
+          `${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/proforma/${saved.id}`,
           { replace: true },
         );
         return;
@@ -2613,7 +2581,7 @@ const handleItemCreated = async (result, submitted) => {
 
       if (saveAsDraft) {
         resetFormState();
-        navigate(`${isSuperAdmin ? "/owner" : "/store"}/sales`, {
+        navigate(`${isPlatformSuperAdmin ? "/owner" : "/store"}/sales`, {
           replace: true,
         });
         return;
@@ -2644,7 +2612,7 @@ const handleItemCreated = async (result, submitted) => {
 
       // Open the saved invoice; printing remains an explicit invoice action.
       navigate(
-        `${isSuperAdmin ? "/owner" : "/store"}/sales/invoice/${orderId}`,
+        `${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/invoice/${orderId}`,
         { replace: true },
       );
     } catch (error) {
@@ -2710,6 +2678,51 @@ const handleItemCreated = async (result, submitted) => {
       </section>
     );
 
+  const renderStockResult = (product, index, onPick) => {
+    const quantity = Number(product.quantity ?? 0);
+    const mrp = Number(product.mrp ?? 0);
+    const sellingPrice = Number(product.sellingPrice ?? product.price ?? 0);
+    const productName =
+      product.itemName ?? product.productName ?? product.name ?? "Product";
+    const partNumber = product.partNumber ?? "-";
+    const brand = product.brandName || product.brand;
+    const isFromStock = Boolean(product.inventoryId || (quantity > 0 && product.source !== "GLOBAL"));
+
+    return (
+      <button
+        type="button"
+        className="ns-result"
+        key={product.inventoryId ?? product.productId ?? index}
+        disabled={!isProforma && quantity <= 0}
+        onClick={() => onPick(product)}
+      >
+        <div>
+          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <strong>{productName}</strong>
+            {isFromStock ? (
+              <span style={{ fontSize: "10px", padding: "1px 6px", background: "#dcfce7", color: "#15803d", borderRadius: "4px", fontWeight: 700 }}>
+                In Stock ({quantity})
+              </span>
+            ) : (
+              <span style={{ fontSize: "10px", padding: "1px 6px", background: "#ede9fe", color: "#6d28d9", borderRadius: "4px", fontWeight: 700 }}>
+                Global Product
+              </span>
+            )}
+          </div>
+          <ProductUnitLabel product={product} />
+          <span>Part Number: {partNumber} {brand ? `• ${brand}` : ""}</span>
+          {product.hsnCode && <span style={{ fontSize: "11px", color: "#64748b" }}>HSN: {product.hsnCode} • GST: {product.gstPercentage ?? 18}%</span>}
+        </div>
+        <div style={{ textAlign: "right" }}>
+          {mrp > 0 && <span style={{ display: "block", fontSize: "11px", color: "#64748b" }}>MRP {money(mrp)}</span>}
+          <strong style={{ fontSize: "13px", color: "#1e293b" }}>
+            {sellingPrice > 0 ? money(sellingPrice) : mrp > 0 ? `Rate ~${money(calculateRateFromMrp(mrp, product.gstPercentage ?? 18))}` : "Price TBD"}
+          </strong>
+        </div>
+      </button>
+    );
+  };
+
   const billItemCount = items.length;
   const pageTitle = isDraft
     ? "Draft Sale"
@@ -2732,7 +2745,7 @@ const handleItemCreated = async (result, submitted) => {
         <div className="ns-top-right">
           <div className="ns-store">
             <Store size={15} className="ns-field-icon" color="#f59e0b" />
-            {isSuperAdmin ? (
+            {isPlatformSuperAdmin ? (
               <select
                 className="ns-input ns-has-icon"
                 value={selectedStoreId}
@@ -2817,8 +2830,8 @@ const handleItemCreated = async (result, submitted) => {
             onClick={() =>
               navigate(
                 isProforma
-                  ? (isSuperAdmin ? "/owner/sales/proforma" : "/store/sales/proforma")
-                  : (isSuperAdmin ? "/owner/sales" : "/store/sales")
+                  ? (isPlatformSuperAdmin ? "/owner/sales/proforma" : "/store/sales/proforma")
+                  : (isPlatformSuperAdmin ? "/owner/sales" : "/store/sales")
               )
             }
             disabled={creatingInvoice}
@@ -3038,58 +3051,30 @@ const handleItemCreated = async (result, submitted) => {
               }}
             >
               <colgroup>
-                {colWidths.map((w, i) => (
-                  <col key={i} style={{ width: `${w}px` }} />
+                {[3.5, 12, 14, 5, 7, 8, 5.5, 6.5, 8, 7.5, 7, 9, 4].map((w, i) => (
+                  <col key={i} style={{ width: `${w}%` }} />
                 ))}
               </colgroup>
               <thead>
                 <tr>
-                  <th rowSpan={2} className="ns-th-resizable">
-                    S.No
-                    {renderResizer(0)}
-                  </th>
-                  <th rowSpan={2} className="ns-th-resizable">
-                    Part Number
-                    {renderResizer(1)}
-                  </th>
-                  <th rowSpan={2} className="ns-th-resizable">
-                    Part Name
-                    {renderResizer(2)}
-                  </th>
-                  <th rowSpan={2} className="num ns-th-resizable">
-                    Qty
-                    {renderResizer(3)}
-                  </th>
-                  <th rowSpan={2} className="num ns-th-resizable">
-                    MRP
-                    {renderResizer(4)}
-                  </th>
-                  <th rowSpan={2} className="num ns-th-resizable">
+                  <th rowSpan={2}>S.No</th>
+                  <th rowSpan={2}>Part Number</th>
+                  <th rowSpan={2}>Part Name</th>
+                  <th rowSpan={2} className="num">Qty</th>
+                  <th rowSpan={2} className="num">MRP</th>
+                  <th rowSpan={2} className="num">
                     Price / Unit
-                    {renderResizer(5)}
                   </th>
                   <th colSpan={2} className="ctr">Discount</th>
-                  <th rowSpan={2} className="num ns-th-resizable">
-                    Taxable
-                    {renderResizer(8)}
-                  </th>
+                  <th rowSpan={2} className="num">Taxable</th>
                   <th colSpan={2} className="ctr">GST</th>
-                  <th rowSpan={2} className="num ns-th-resizable">
-                    Total
-                    {renderResizer(11)}
-                  </th>
+                  <th rowSpan={2} className="num">Total</th>
                   <th rowSpan={2} className="ctr">Actions</th>
                 </tr>
                 <tr>
-                  <th className="num ns-th-resizable">
-                    Disc %
-                    {renderResizer(6)}
-                  </th>
-                  <th className="num ns-th-resizable">
-                    Disc (₹)
-                    {renderResizer(7)}
-                  </th>
-                  <th className="ns-th-resizable">
+                  <th className="num">Disc %</th>
+                  <th className="num">Disc (₹)</th>
+                  <th>
                     <select
                       className="ns-th-select"
                       value={
@@ -3118,11 +3103,11 @@ const handleItemCreated = async (result, submitted) => {
                       </optgroup>
                       <option value="NONE:0">No Tax</option>
                     </select>
-                    {renderResizer(9)}
+                    {renderResizer(10)}
                   </th>
                   <th className="num ns-th-resizable">
                     Amount
-                    {renderResizer(10)}
+                    {renderResizer(11)}
                   </th>
                 </tr>
               </thead>
@@ -3814,49 +3799,11 @@ const handleItemCreated = async (result, submitted) => {
           }}
           onMouseDown={(event) => event.stopPropagation()}
         >
-          {rowSearch.results.map((product, index) => {
-            const quantity = Number(product.quantity ?? 0);
-            const mrp = Number(product.mrp ?? 0);
-            const sellingPrice = Number(product.sellingPrice ?? product.price ?? 0);
-            const productName =
-              product.itemName ?? product.productName ?? product.name ?? "Product";
-            const partNumber = product.partNumber ?? "-";
-            const brand = product.brandName || product.brand;
-            const isFromStock = Boolean(product.inventoryId || (quantity > 0 && product.source !== "GLOBAL"));
-            return (
-              <button
-                type="button"
-                className="ns-result"
-                key={product.inventoryId ?? product.productId ?? index}
-                disabled={!isProforma && quantity <= 0}
-                onClick={() => handleAddProduct(product, rowSearch.itemIndex)}
-              >
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                    <strong>{productName}</strong>
-                    {isFromStock ? (
-                      <span style={{ fontSize: "10px", padding: "1px 6px", background: "#dcfce7", color: "#15803d", borderRadius: "4px", fontWeight: 700 }}>
-                        In Stock ({quantity})
-                      </span>
-                    ) : (
-                      <span style={{ fontSize: "10px", padding: "1px 6px", background: "#ede9fe", color: "#6d28d9", borderRadius: "4px", fontWeight: 700 }}>
-                        Global Product
-                      </span>
-                    )}
-                  </div>
-                  <ProductUnitLabel product={product} />
-                  <span>Part Number: {partNumber} {brand ? `• ${brand}` : ""}</span>
-                  {product.hsnCode && <span style={{ fontSize: "11px", color: "#64748b" }}>HSN: {product.hsnCode} • GST: {product.gstPercentage ?? 18}%</span>}
-                </div>
-                <div style={{ textAlign: "right" }}>
-                  {mrp > 0 && <span style={{ display: "block", fontSize: "11px", color: "#64748b" }}>MRP {money(mrp)}</span>}
-                  <strong style={{ fontSize: "13px", color: "#1e293b" }}>
-                    {sellingPrice > 0 ? money(sellingPrice) : mrp > 0 ? `Rate ~${money(calculateRateFromMrp(mrp, product.gstPercentage ?? 18))}` : "Price TBD"}
-                  </strong>
-                </div>
-              </button>
-            );
-          })}
+          {rowSearch.results.map((product, index) =>
+            renderStockResult(product, index, (picked) =>
+              handleAddProduct(picked, rowSearch.itemIndex),
+            ),
+          )}
         </div>
       )}
 
@@ -3934,30 +3881,31 @@ const handleItemCreated = async (result, submitted) => {
                     )
                   }
                 >
-                  <option value="UNREGISTERED">Unregistered</option>
+                  {!isProforma && <option value="UNREGISTERED">Unregistered</option>}
                   <option value="REGISTERED">Registered</option>
                 </select>
               </label>
 
-              {customerForm.gstRegistrationType === "REGISTERED" && (
-                <label>
-                  GSTIN *
-                  <input
-                    className="ns-input"
-                    placeholder="15-character GSTIN"
-                    value={customerForm.gstin || ""}
-                    maxLength={15}
-                    onChange={(event) =>
-                      handleCustomerFormChange(
-                        "gstin",
-                        event.target.value
-                          .toUpperCase()
-                          .replace(/[^0-9A-Z]/g, ""),
-                      )
-                    }
-                  />
-                </label>
-              )}
+              <label>
+                {customerForm.gstRegistrationType !== "UNREGISTERED"
+                  ? "GSTIN *"
+                  : "GSTIN (Optional)"}
+                <input
+                  className="ns-input"
+                  placeholder="15-character GSTIN"
+                  value={customerForm.gstin || ""}
+                  maxLength={15}
+                  disabled={customerForm.gstRegistrationType === "UNREGISTERED"}
+                  onChange={(event) =>
+                    handleCustomerFormChange(
+                      "gstin",
+                      event.target.value
+                        .toUpperCase()
+                        .replace(/[^0-9A-Z]/g, ""),
+                    )
+                  }
+                />
+              </label>
 
               {(customerForm.gstRegistrationType !== "UNREGISTERED" ||
                 Boolean(customerForm.gstin?.trim()) ||
@@ -4162,7 +4110,6 @@ const handleItemCreated = async (result, submitted) => {
           </button>
         </header>
         <div className="stock-drawer-body stock-drawer-body--embedded">
-          <Suspense fallback={<div style={{ padding: 24, textAlign: "center" }}>Loading...</div>}>
           <OpeningStockManualEntry
             compact
             storeId={selectedStoreId || null}
@@ -4170,7 +4117,6 @@ const handleItemCreated = async (result, submitted) => {
             onCreated={handleItemCreated}
             onSelectApproved={() => setAddItemOpen(false)}
           />
-          </Suspense>
         </div>
       </aside>
     </>,

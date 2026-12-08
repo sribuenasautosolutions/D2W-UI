@@ -21,34 +21,34 @@ function AppRoutesNew() {
         element={<Navigate to="/login" replace />}
       />
 
-     <Route
-    path="/login"
-    element={
-        <PublicRoute>
-            <LoginPage />
-        </PublicRoute>
-    }
-/>
-<Route
-    path="/unauthorized"
-    element={<UnauthorizedPage />}
-/>
+      <Route
+        path="/login"
+        element={
+            <PublicRoute>
+                <LoginPage />
+            </PublicRoute>
+        }
+      />
+      <Route
+        path="/unauthorized"
+        element={<UnauthorizedPage />}
+      />
 
       <Route
         path="/owner/*"
         element={
           <ProtectedRoute
-              requiredPermissions={[
-              "EMPLOYEES.VIEW", "STORES.VIEW", "STORES.UPDATE",
-              "CATALOGUE.VIEW", "CATALOGUE.CREATE", "CATALOGUE.UPDATE", "LOCAL_PRODUCTS.APPROVE",
-              "VEHICLES.VIEW", "VEHICLES.MANAGE",
-              "INVENTORY.VIEW", "INVENTORY.ADJUST", "INVENTORY.TRANSFER", "BARCODES.PRINT",
-              "PURCHASE_ORDERS.VIEW", "PURCHASE_ORDERS.CREATE", "VENDORS.VIEW", "VENDORS.MANAGE",
-              "SALES.VIEW", "SALES.CREATE", "SALES.PAYMENT", "PROFORMA.VIEW", "PROFORMA.CREATE",
-              "CUSTOMERS.VIEW", "LEADS.VIEW", "LEADS.CREATE", "WHATSAPP.VIEW",
-              "REPORTS.VIEW", "DASHBOARD.VIEW",
-              "ROLES.VIEW", "ROLES.CREATE", "ROLES.UPDATE", "PERMISSIONS.VIEW", "PERMISSIONS.MANAGE"
+            requiredPermissions={[
+              "EMPLOYEES.VIEW", "STORES.VIEW", "STORES.UPDATE", "CATALOGUE.VIEW", "VEHICLES.VIEW",
+              "INVENTORY.VIEW", "PURCHASE_ORDERS.VIEW", "SALES.VIEW",
+              "CUSTOMERS.VIEW", "LEADS.VIEW", "REPORTS.VIEW", "DASHBOARD.VIEW",
+              "ROLES.VIEW", "PERMISSIONS.VIEW"
             ]}
+            // Let an active Organization Primary Admin and an appointment-delegated Platform Admin
+            // reach OwnerRoutes; every child route keeps its own guard, and only
+            // /owner/organization-admin opts into these two exceptions there.
+            allowPrimaryAdmin
+            allowOrgAdminAppointment
           >
             <OwnerRoutes />
           </ProtectedRoute>
@@ -60,13 +60,9 @@ function AppRoutesNew() {
         element={
           <ProtectedRoute
             requiredPermissions={[
-              "DASHBOARD.VIEW", "CATALOGUE.VIEW",
-              "INVENTORY.VIEW", "INVENTORY.ADJUST", "INVENTORY.TRANSFER", "BARCODES.PRINT",
-              "PURCHASE_ORDERS.VIEW", "PURCHASE_ORDERS.CREATE", "VENDORS.VIEW",
-              "SALES.VIEW", "SALES.CREATE", "SALES.PAYMENT", "PROFORMA.VIEW",
-              "CUSTOMERS.VIEW", "LEADS.VIEW", "LEADS.CREATE", "LEADS.PROCUREMENT", "WHATSAPP.VIEW",
-              "REPORTS.VIEW", "EMPLOYEES.VIEW",
-              "ROLES.VIEW", "ROLES.CREATE", "ROLES.UPDATE", "ROLES.ASSIGN", "PERMISSIONS.VIEW"
+              "INVENTORY.VIEW", "PURCHASE_ORDERS.VIEW", "SALES.VIEW",
+              "CUSTOMERS.VIEW", "LEADS.VIEW", "REPORTS.VIEW", "EMPLOYEES.VIEW",
+              "ROLES.VIEW", "PERMISSIONS.VIEW"
             ]}
           >
             <StoreRoutes />
@@ -86,12 +82,12 @@ function AppRoutesNew() {
       />
 
       <Route path="/salesperson/*" element={
-        <ProtectedRoute requiredPermissions={["LEADS.VIEW", "SALES.VIEW"]}><LeadStaffRoutes role="SALESPERSON" /></ProtectedRoute>
+        <ProtectedRoute requiredPermissions={["LEADS.VIEW", "SALES.VIEW"]}><LeadStaffRoutes role="Store Salesperson" /></ProtectedRoute>
       } />
       <Route path="/procurement/*" element={
-        <ProtectedRoute requiredPermissions={["LEADS.VIEW", "LEADS.PROCUREMENT"]}><LeadStaffRoutes role="PROCUREMENT" /></ProtectedRoute>
+        <ProtectedRoute requiredPermissions={["LEADS.VIEW", "LEADS.PROCUREMENT"]}><LeadStaffRoutes role="Procurement Specialist" /></ProtectedRoute>
       } />
-
+      <Route path="*" element={<Navigate to="/unauthorized" replace />} />
     </Routes>
     </Suspense>
   );

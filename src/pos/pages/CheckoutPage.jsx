@@ -35,10 +35,9 @@ const getUser = () => {
 function CheckoutPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
-  const isSuperAdmin = Boolean(hasGlobalStoreManagementAuthority?.());
-  const canCreateSale = isSuperAdmin || Boolean(hasPermission?.("SALES.CREATE"));
-  const canMakePayment = isSuperAdmin || Boolean(hasPermission?.("SALES.PAYMENT"));
+  const { user: authUser, hasPermission, activeStoreId } = useAuth();
+  const canCreateSale = hasPermission?.("SALES.CREATE");
+  const canMakePayment = hasPermission?.("SALES.PAYMENT");
 
   const {    cartItems,
     increaseQuantity,
@@ -76,7 +75,7 @@ function CheckoutPage() {
   const debounceRef = useRef(null);
   const requestIdRef = useRef(0);
 
-  const storeId = localStorage.getItem("pos_store_id") || getUser()?.storeId;
+  const storeId = activeStoreId;
 
   useEffect(() => {
     if (!activeDraftId) return;

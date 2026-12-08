@@ -1,4 +1,4 @@
-import Sidebar from "../components/Sidebar";
+import GlobalSidebar from "../../components/GlobalSidebar";
 
 function DashboardLayout({ children }) {
     return (
@@ -57,7 +57,7 @@ function DashboardLayout({ children }) {
                     position: "relative",
                 }}
             >
-                <Sidebar />
+                <GlobalSidebar />
 
                 <div
                     className="dashboard-content-wrap"

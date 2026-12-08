@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { getAllStores } from "../../services/storeService";
 
 export default function StoreWiseReportPage() {
 
     const navigate = useNavigate();
-    const location = useLocation();
-    const reportsBase = location.pathname.startsWith("/owner/") ? "/owner/reports" : "/store/reports";
 
     const [stores, setStores] = useState([]);
 
@@ -23,12 +21,11 @@ export default function StoreWiseReportPage() {
             const data =
                 await getAllStores();
 
-            setStores(Array.isArray(data) ? data : (data?.content || []));
+            setStores(data);
 
         } catch (error) {
 
             console.log(error);
-            setStores([]);
         }
     };
 
@@ -74,13 +71,12 @@ export default function StoreWiseReportPage() {
                         </p>
 
                         <button
-                            onClick={() =>
-                                navigate(
-                                    `${reportsBase}/sales?storeId=${store.id}`
-                                )
-                            }
+                            disabled
+                            title="Coming Soon"
+                            onClick={() => {}}
+                            style={{ opacity: 0.6, cursor: "not-allowed" }}
                         >
-                            View Reports
+                            View Reports (Coming Soon)
                         </button>
 
                     </div>

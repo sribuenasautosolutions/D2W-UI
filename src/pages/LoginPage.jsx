@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { loginUser } from "../services/authService";
-import { useAuthActions } from "../auth/AuthContext";
-import { resolveLandingRoute } from "../auth/routeResolver";
+import { useAuth } from "../auth/AuthContext";
+import api from "../services/api";
+import { resolveWorkspaceHome } from "../utils/navigationResolver";
 import "./LoginPage.css";
 
 function extractPermissions(rawPermissions) {
@@ -21,7 +22,7 @@ function extractPermissions(rawPermissions) {
 
 function LoginPage() {
     const navigate = useNavigate();
-    const { loginSession } = useAuthActions();
+    const { loginSession } = useAuth();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -43,8 +44,56 @@ function LoginPage() {
 
             loginSession(response);
 
-            const responsePermissions = extractPermissions(response.permissions);
-            navigate(resolveLandingRoute(responsePermissions, response));
+            const responsePermissions = extractPermissions(response?.permissions);
+            const isPlatformOwner = response?.platformOwner === true;
+
+            if (isPlatformOwner) {
+                navigate(resolveWorkspaceHome({ user: response, permissions: responsePermissions }));
+                return;
+            }
+
+            let scopeData = null;
+            try {
+                const scopeRes = await api.get("/platform-admins/me/scope");
+                scopeData = scopeRes?.data || null;
+            } catch {
+                scopeData = null;
+            }
+
+            const isPlatformAdmin = scopeData?.authorized === true;
+
+            let authorizedStores = [];
+            if (isPlatformAdmin) {
+                authorizedStores = (scopeData?.stores || []).map((s) => ({
+                    id: s.id,
+                    storeName: s.name,
+                    storeCode: s.code,
+                }));
+            } else {
+                try {
+                    const storesRes = await api.get("/access-control/stores");
+                    authorizedStores = Array.isArray(storesRes?.data) ? storesRes.data : [];
+                } catch {
+                    authorizedStores = [];
+                }
+            }
+
+            // P3 (M4): the initial Store context comes only from the backend-authorized store list
+            // (the single authorized store is auto-selected, as AuthContext does); the legacy
+            // response.storeId never selects a store.
+            const initialStoreId =
+                authorizedStores.length === 1 && authorizedStores[0]?.id != null
+                    ? Number(authorizedStores[0].id)
+                    : null;
+
+            const target = resolveWorkspaceHome({
+                user: response,
+                permissions: responsePermissions,
+                activeStoreId: initialStoreId,
+                platformScope: scopeData,
+                accessibleStores: authorizedStores,
+            });
+            navigate(target);
         } catch (error) {
             const data = error.response?.data;
 
@@ -134,9 +183,7 @@ function LoginPage() {
                             <button
                                 type="button"
                                 onClick={() =>
-                                    setShowPassword(
-                                        (current) => !current
-                                    )
+                                    setShowPassword((current) => !current)
                                 }
                                 aria-label={
                                     showPassword

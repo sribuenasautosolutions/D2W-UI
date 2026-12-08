@@ -45,7 +45,9 @@ const ProductManagePage = () => {
   const storeId = searchParams.get("storeId") || "";
   const navigate = useNavigate();
   const location = useLocation();
-  const { user: currentUser, hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
+  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach } = useAuth();
+
+  const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
 
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -164,7 +166,7 @@ const ProductManagePage = () => {
     }));
   };
 
-  const canEditBasic = product && (hasGlobalStoreManagementAuthority?.() || hasPermission("INVENTORY.ADJUST"));
+  const canEditBasic = product && hasPermission("INVENTORY.ADJUST");
 
   const handleSaveChanges = async () => {
     if (isSaving) return;
@@ -203,7 +205,7 @@ const ProductManagePage = () => {
         });
       }
 
-      navigate(location.state?.returnTo || (hasGlobalStoreManagementAuthority?.() || currentUser?.storeId == null ? "/owner/inventory" : "/store/inventory"), {
+      navigate(location.state?.returnTo || (isPlatformSuperAdmin ? "/owner/inventory" : "/store/inventory"), {
         replace: true,
         state: { inventoryOverview: { inventoryId: Number(inventoryId), storeId } },
       });

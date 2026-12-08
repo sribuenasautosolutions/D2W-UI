@@ -1,6 +1,6 @@
 import api from "./api";
 
- 
+
 
 /* =========================
    INVENTORY REPORT
@@ -8,8 +8,8 @@ import api from "./api";
 
 export const getInventoryReport = async (storeId) => {
   const url = storeId
-    ? `/reports/${storeId}/inventory`
-    : `/reports/inventory`;
+    ? `/store-inventory/dashboard/store/${storeId}`
+    : `/store-inventory/dashboard`;
 
   const response = await api.get(url);
   return response.data;
@@ -17,8 +17,8 @@ export const getInventoryReport = async (storeId) => {
 
 export const getInventoryItems = async (storeId) => {
   const url = storeId
-    ? ` /reports/${storeId}/inventory/items`
-   : `/reports/inventory/items`
+    ? `/store-inventory/store/${storeId}/paged`
+   : `/store-inventory/paged`;
 
   const response = await api.get(url);
   return response.data;
@@ -30,8 +30,8 @@ export const getInventoryItems = async (storeId) => {
 
 export const getLowStockReport = async (storeId) => {
   const url = storeId
-    ? `/reports/${storeId}/low-stock`
-    : `/reports/low-stock`;
+    ? `/store-inventory/dashboard/store/${storeId}`
+    : `/store-inventory/dashboard`;
 
   const response = await api.get(url);
   return response.data;
@@ -39,8 +39,8 @@ export const getLowStockReport = async (storeId) => {
 
 export const getLowStockItems = async (storeId) => {
   const url = storeId
-    ? ` /reports/${storeId}/low-stock/items`
-    : ` /reports/low-stock/items`;
+    ? `/store-inventory/low-stock/${storeId}`
+    : `/store-inventory/low-stock`;
 
   const response = await api.get(url);
   return response.data;
@@ -52,8 +52,8 @@ export const getLowStockItems = async (storeId) => {
 
 export const getDeadStockProducts = async (storeId) => {
   const url = storeId
-    ? `/reports/${storeId}/inventory/dead-stock`
-    : `/reports/inventory/dead-stock`;
+    ? `/store-inventory/dashboard/store/${storeId}`
+    : `/store-inventory/dashboard`;
 
   const response = await api.get(url);
   return response.data;
@@ -78,8 +78,8 @@ export const getStorePerformance = async (storeId) => {
 
 export const getProfitReport = async (storeId) => {
   const url = storeId
-    ? ` /reports/${storeId}/profit`
-    : ` /reports/profit`;
+    ? `/reports/${storeId}/profit`
+    : `/reports/profit`;
 
   const response = await api.get(url);
   return response.data;

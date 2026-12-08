@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "../../../auth/AuthContext";
 import {
     ArrowLeft,
     Camera,
@@ -23,20 +22,13 @@ import {
 } from "../../../services/whatsappChatService";
 import { getAllStores } from "../../../services/storeService";
 import WhatsAppCreateLead from "./WhatsAppCreateLead";
+import { useAuth } from "../../../auth/AuthContext";
 import "./WhatsAppChats.css";
 
 const LIST_POLL_MS = 8000;
 const CHAT_POLL_MS = 3000;
 
 /* ---------------- helpers ---------------- */
-
-function readUser() {
-    try {
-        return JSON.parse(localStorage.getItem("user") || "{}");
-    } catch {
-        return {};
-    }
-}
 
 const errorText = (err, fallback) => err?.response?.data?.message || fallback;
 
@@ -176,6 +168,8 @@ function MediaView({ message }) {
 
 // embedded = shown inside a lead (no header, no Create lead button)
 export function ChatView({ conversation, onBack, onActivity, onOpenLead, embedded = false }) {
+    const { hasPermission } = useAuth();
+    const canManageWhatsApp = hasPermission("WHATSAPP.MANAGE");
     const [messages, setMessages] = useState([]);
     const [loading, setLoading] = useState(true);
     const [hasMore, setHasMore] = useState(false);
@@ -226,6 +220,7 @@ export function ChatView({ conversation, onBack, onActivity, onOpenLead, embedde
                 lastIdRef.current = rows.length ? rows[rows.length - 1].id : 0;
                 loadedRef.current = true;
                 setHasMore(rows.length >= 50);
+                if (!canManageWhatsApp) return null;
                 return markConversationRead(convId).then(() => onActivity());
             })
             .catch((err) => !cancelled && setError(errorText(err, "Could not load this chat.")))
@@ -234,11 +229,11 @@ export function ChatView({ conversation, onBack, onActivity, onOpenLead, embedde
         return () => {
             cancelled = true;
         };
-    }, [convId]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [convId, canManageWhatsApp]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // is there already an open lead for this customer?
     useEffect(() => {
-        if (embedded) return undefined;
+        if (embedded || !canManageWhatsApp) return undefined;
         let cancelled = false;
         setOpenLead(null);
         setNotice("");
@@ -361,11 +356,11 @@ export function ChatView({ conversation, onBack, onActivity, onOpenLead, embedde
                         <button type="button" className="wc-lead-chip" onClick={() => onOpenLead(openLead.id)}>
                             {openLead.number} · {LEAD_STATUS_LABEL[openLead.status] || openLead.status}
                         </button>
-                    ) : (
+                    ) : canManageWhatsApp ? (
                         <button type="button" className="wc-create-btn" onClick={() => setShowCreate(true)}>
                             Create lead
                         </button>
-                    )}
+                    ) : null}
                 </div>
             </header>
             )}
@@ -403,27 +398,29 @@ export function ChatView({ conversation, onBack, onActivity, onOpenLead, embedde
 
             {error && <div className="wc-error" role="alert">{error}</div>}
 
-            <div className="wc-compose">
-                <textarea
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder="Type a message"
-                    rows={1}
-                    maxLength={4000}
-                />
-                <button
-                    type="button"
-                    className="wc-send"
-                    onClick={handleSend}
-                    disabled={sending || !text.trim()}
-                    aria-label="Send message"
-                >
-                    {sending ? <Loader2 className="wc-spin" size={18} /> : <Send size={18} />}
-                </button>
-            </div>
+            {canManageWhatsApp && (
+                <div className="wc-compose">
+                    <textarea
+                        value={text}
+                        onChange={(e) => setText(e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        placeholder="Type a message"
+                        rows={1}
+                        maxLength={4000}
+                    />
+                    <button
+                        type="button"
+                        className="wc-send"
+                        onClick={handleSend}
+                        disabled={sending || !text.trim()}
+                        aria-label="Send message"
+                    >
+                        {sending ? <Loader2 className="wc-spin" size={18} /> : <Send size={18} />}
+                    </button>
+                </div>
+            )}
 
-            {!embedded && showCreate && (
+            {!embedded && canManageWhatsApp && showCreate && (
                 <WhatsAppCreateLead
                     conversationId={convId}
                     onClose={() => setShowCreate(false)}
@@ -444,9 +441,24 @@ export function ChatView({ conversation, onBack, onActivity, onOpenLead, embedde
 export default function WhatsAppChats() {
     const navigate = useNavigate();
     const location = useLocation();
-    const { user: authUser, hasGlobalStoreManagementAuthority } = useAuth();
-    const user = authUser || readUser();
-    const isSuperAdmin = Boolean(hasGlobalStoreManagementAuthority?.());
+    const { user, hasPermission } = useAuth();
+
+    const canViewWhatsApp = hasPermission("WHATSAPP.VIEW");
+    const canManageWhatsApp = hasPermission("WHATSAPP.MANAGE");
+    const canSwitchStore = hasPermission("STORES.VIEW") || hasPermission("STORES.UPDATE");
+
+    // Gate the entire WhatsApp chats page with WHATSAPP.VIEW permission
+    if (!canViewWhatsApp) {
+        return (
+            <section className="wc-page">
+                <div className="wc-empty">
+                    <div className="wc-alert">
+                        Access denied. WHATSAPP.VIEW permission required.
+                    </div>
+                </div>
+            </section>
+        );
+    }
 
     const [stores, setStores] = useState([]);
     const [storeId, setStoreId] = useState("");
@@ -459,7 +471,7 @@ export default function WhatsAppChats() {
     const [tick, setTick] = useState(0);
 
     const leadsPath = location.pathname.replace(/\/chats\/?$/, "");
-    const effectiveStoreId = isSuperAdmin ? storeId : null;
+    const effectiveStoreId = canSwitchStore ? storeId : null;
     const refreshList = useCallback(() => setTick((n) => n + 1), []);
 
     useEffect(() => {
@@ -468,7 +480,7 @@ export default function WhatsAppChats() {
     }, [query]);
 
     useEffect(() => {
-        if (!isSuperAdmin) return undefined;
+        if (!canSwitchStore) return undefined;
         let active = true;
         getAllStores()
             .then((rows) => {
@@ -486,11 +498,11 @@ export default function WhatsAppChats() {
         return () => {
             active = false;
         };
-    }, [isSuperAdmin]);
+    }, [canSwitchStore]);
 
     // load the chat list now, on search/store change, and every few seconds
     useEffect(() => {
-        if (isSuperAdmin && !storeId) return undefined;
+        if (canSwitchStore && !storeId) return undefined;
         let stopped = false;
         let timer;
 
@@ -520,7 +532,7 @@ export default function WhatsAppChats() {
             stopped = true;
             clearTimeout(timer);
         };
-    }, [isSuperAdmin, storeId, effectiveStoreId, debouncedQuery, tick]);
+    }, [canSwitchStore, storeId, effectiveStoreId, debouncedQuery, tick]);
 
     const openChat = (conversation) => {
         // show it as read straight away; the chat marks it read on the server
@@ -545,7 +557,7 @@ export default function WhatsAppChats() {
 
             <div className="wc-shell">
                 <aside className="wc-list-pane">
-                    {isSuperAdmin && (
+                    {canSwitchStore && (
                         <select className="wc-store-select" value={storeId} onChange={(e) => changeStore(e.target.value)}>
                             {stores.map((s) => (
                                 <option key={s.id} value={s.id}>{s.storeName || `Store ${s.id}`}</option>

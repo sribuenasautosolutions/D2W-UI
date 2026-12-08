@@ -346,10 +346,6 @@ const EMPTY_EDIT_CUSTOMER = {
 };
 
 function EditLeadModal({ lead, initialMode = "edit", onClose, onSaved }) {
-    const user = useMemo(() => {
-        try { return JSON.parse(localStorage.getItem("user")); }
-        catch { return null; }
-    }, []);
 
     /* ---- drawer mode: "view" | "edit" ---- */
     const [mode, setMode] = useState(initialMode);
@@ -358,7 +354,7 @@ function EditLeadModal({ lead, initialMode = "edit", onClose, onSaved }) {
     const enterEdit = () => setMode((current) => (current === "view" ? "edit" : current));
 
     const [storeId] = useState(
-        String(lead?.storeId ?? lead?.store?.id ?? user?.storeId ?? "")
+        String(lead?.storeId ?? lead?.store?.id ?? "")
     );
 
     // Optional fields: shown only when the lead actually carries them
@@ -1083,10 +1079,12 @@ function LeadList() {
     const navigate = useNavigate();
     const location = useLocation();
 
-    const { user: authUser, hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
-    const isSuperAdmin = Boolean(hasGlobalStoreManagementAuthority?.());
-    const canCreateLead = isSuperAdmin || Boolean(hasPermission?.("LEADS.CREATE"));
-    const canViewLeadChats = isSuperAdmin || Boolean(hasPermission?.("WHATSAPP.VIEW") || hasPermission?.("LEADS.VIEW"));
+    const { user: authUser, hasPermission, hasPlatformStoreReach, accessibleStores } = useAuth();
+    const currentRole = authUser?.role || (() => { try { return JSON.parse(localStorage.getItem("user") || "{}").role; } catch { return null; } })();
+    const isProcurementUser = currentRole && currentRole.toLowerCase().includes("procurement");
+    const isLeadStaff = currentRole && (currentRole.toLowerCase().includes("sales") || isProcurementUser);
+    const canCreateLead = hasPermission?.("LEADS.CREATE");
+    const canAccessChats = hasPermission?.("WHATSAPP.VIEW");
     const basePath = location.pathname.startsWith("/owner/")
         ? "/owner/sales"
         : location.pathname.startsWith("/salesperson/")
@@ -1221,7 +1219,7 @@ function LeadList() {
     }, [loadMore]);
 
     useEffect(() => {
-        if (!canViewLeadChats) {
+        if (!canAccessChats) {
             setChatLinks({});
             return undefined;
         }
@@ -1345,15 +1343,17 @@ function LeadList() {
 
     useEffect(() => {
         let cancelled = false;
+        const isPlatformSuperAdmin = authUser?.platformOwner === true || hasPlatformStoreReach;
         getAllStores().then(response => {
             if (!cancelled) {
-                let user = {}; try { user = JSON.parse(localStorage.getItem("user") || "{}"); } catch { /* Invalid session data: no extra store choices. */ }
                 const rows = Array.isArray(response) ? response : response?.content || [];
-                setAuthorizedStores(isSuperAdmin ? rows : rows.filter(row => String(row.id) === String(user.storeId)));
+                // P3 (M4): non-platform users see only backend-authorized accessibleStores, not users.store_id.
+                const allowedIds = new Set((accessibleStores || []).map(s => String(s.id)));
+                setAuthorizedStores(isPlatformSuperAdmin ? rows : rows.filter(row => allowedIds.has(String(row.id))));
             }
         }).catch(() => { if (!cancelled) setAuthorizedStores([]); });
         return () => { cancelled = true; };
-    }, []);
+    }, [authUser?.platformOwner, accessibleStores, hasPlatformStoreReach]);
     const storeOptions = useMemo(() => {
         const map = new Map();
         authorizedStores.forEach(row => map.set(String(row.id), row.storeName || row.storeCode));
@@ -1474,7 +1474,7 @@ function LeadList() {
                 </div>
 
                 <div className="ref-lead-header-actions">
-                    {canViewLeadChats && (
+                    {!isLeadStaff && (
                         <button
                             type="button"
                             className="ref-header-btn ref-header-btn--chats"
@@ -1483,7 +1483,7 @@ function LeadList() {
                             Chats
                         </button>
                     )}
-                    {canViewLeadChats && (
+                    {!isLeadStaff && (
                         <button
                             type="button"
                             className="ref-header-btn ref-header-btn--whatsapp"
@@ -1814,7 +1814,7 @@ function LeadList() {
                         <Suspense fallback={<div className="ref-kanban-empty-wrap" style={{ minHeight: "40vh" }}><strong>Loading procurement drawer...</strong></div>}>
                             <LeadProcurementDrawer
                                 lead={procurementLead}
-                                userRole={authUser?.role || ""}
+                                userRole={currentRole}
                                 onUpdated={() => loadLeads()}
                                 onClose={refreshAfterAction}
                                 onToast={pushToast}
@@ -1854,7 +1854,7 @@ function LeadList() {
                             <LeadWorkspaceDrawer
                                 lead={workspaceLead}
                                 stage={getStage(workspaceLead)}
-                                userRole={authUser?.role || ""}
+                                userRole={currentRole}
                                 initialTab={workspaceInitialTab}
                                 onClose={closeWorkspace}
                                 onUpdated={loadLeads}

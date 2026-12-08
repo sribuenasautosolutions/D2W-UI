@@ -130,8 +130,9 @@ function ReportsPage() {
       icon: "💳",
       iconBg: "#fdf2f8",
       description: "View payment collection by mode.",
-      path: "/admin/reports/payments",
-      btnColor: "#db2777",
+      path: null,
+      btnColor: "#9ca3af",
+      comingSoon: true,
     },
   ];
 
@@ -148,15 +149,28 @@ function ReportsPage() {
         {reports.map((report) => (
           <div
             key={report.title}
-            style={styles.card}
-            onClick={() => navigate(report.path)}
+            style={{
+              ...styles.card,
+              opacity: report.comingSoon ? 0.6 : 1,
+              pointerEvents: report.comingSoon ? "none" : "auto",
+              cursor: report.comingSoon ? "not-allowed" : "pointer",
+            }}
+            onClick={() => {
+              if (!report.comingSoon) {
+                navigate(report.path);
+              }
+            }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.transform = "translateY(-3px)";
-              e.currentTarget.style.boxShadow = "0 8px 24px rgba(0,0,0,0.12)";
+              if (!report.comingSoon) {
+                e.currentTarget.style.transform = "translateY(-3px)";
+                e.currentTarget.style.boxShadow = "0 8px 24px rgba(0,0,0,0.12)";
+              }
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.transform = "translateY(0)";
-              e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,0.07)";
+              if (!report.comingSoon) {
+                e.currentTarget.style.transform = "translateY(0)";
+                e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,0.07)";
+              }
             }}
           >
             <div style={{ ...styles.iconWrap, background: report.iconBg }}>
@@ -164,12 +178,28 @@ function ReportsPage() {
             </div>
             <div style={styles.cardTitle}>{report.title}</div>
             <div style={styles.cardDesc}>{report.description}</div>
-            <button
-              style={{ ...styles.viewBtn, background: report.btnColor }}
-              onClick={(e) => { e.stopPropagation(); navigate(report.path); }}
-            >
-              View Report
-            </button>
+            {report.comingSoon ? (
+              <div style={{
+                marginTop: "12px",
+                padding: "8px 16px",
+                background: "#fef3c7",
+                color: "#92400e",
+                borderRadius: "6px",
+                fontSize: "12px",
+                fontWeight: "600",
+                textAlign: "center",
+                border: "1px solid #fcd34d",
+              }}>
+                🚧 Coming Soon
+              </div>
+            ) : (
+              <button
+                style={{ ...styles.viewBtn, background: report.btnColor }}
+                onClick={(e) => { e.stopPropagation(); navigate(report.path); }}
+              >
+                View Report
+              </button>
+            )}
           </div>
         ))}
       </div>

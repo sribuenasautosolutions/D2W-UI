@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Car, ChevronDown, MapPin, ShoppingCart } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../../auth/AuthContext";
+import { resolveWorkspaceHome } from "../../utils/navigationResolver";
 import d2wLogo from "./d2w-logo.png";
 import "./POSLayout.css";
 
@@ -17,19 +18,14 @@ function POSLayout({
     selectedStoreId = "",
     onStoreChange
 }) {
-    const { user: authUser, hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
-    const user = authUser || JSON.parse(localStorage.getItem("user") || "null");
-    const isSuperAdmin = Boolean(hasGlobalStoreManagementAuthority?.());
-    const canCreateSale = isSuperAdmin || Boolean(hasPermission?.("SALES.CREATE"));
-    const canViewSales = isSuperAdmin || Boolean(hasPermission?.("SALES.VIEW"));
-    const hasBackOfficeAccess =
-        isSuperAdmin ||
-        Boolean(
-            hasPermission?.("DASHBOARD.VIEW") ||
-            hasPermission?.("INVENTORY.VIEW") ||
-            hasPermission?.("PURCHASE_ORDERS.VIEW") ||
-            hasPermission?.("REPORTS.VIEW")
-        );
+    const { user: authUser, permissions, platformScope, accessibleStores, hasPermission, activeStoreId, hasPlatformStoreReach } = useAuth();
+    // Platform context (Platform Owner, or a Platform Admin whose backend-authorized scope reaches
+    // stores) — same rule POSPage uses to load the store selector. UI only; the backend still
+    // enforces every operational permission for the selected store.
+    const isPlatformSuperAdmin = authUser?.platformOwner === true || hasPlatformStoreReach === true;
+    const canCreateSale = hasPermission?.("SALES.CREATE");
+    const canMakePayment = hasPermission?.("SALES.PAYMENT");
+    const canViewDashboard = hasPermission?.("DASHBOARD.VIEW");
 
     const {
         cartItems,
@@ -80,7 +76,7 @@ function POSLayout({
         };
     }, []);
 
-    const initials = (user?.name || "?")
+    const initials = (authUser?.name || "?")
         .split(" ")
         .filter(Boolean)
         .slice(0, 2)
@@ -97,14 +93,15 @@ function POSLayout({
 
     const goToAdmin = () => {
         setProfileOpen(false);
-
-        if (isSuperAdmin) {
-            navigate("/owner/dashboard");
-        } else if (hasPermission?.("DASHBOARD.VIEW")) {
-            navigate("/store/dashboard");
-        } else {
-            navigate("/store/sales");
-        }
+        navigate(
+            resolveWorkspaceHome({
+                user: authUser,
+                permissions,
+                activeStoreId,
+                platformScope,
+                accessibleStores,
+            })
+        );
     };
 
     const selectedStoreName =
@@ -212,7 +209,7 @@ function POSLayout({
                 <div className="pos-nav-right">
 
                     {/* STORE */}
-                    {isSuperAdmin ? (
+                    {isPlatformSuperAdmin ? (
                         <div
                             className="store-wrap"
                             ref={storeRef}
@@ -266,23 +263,23 @@ function POSLayout({
                             )}
                         </div>
                     ) : (
-                        user?.storeId != null && (
+                        authUser?.storeName && (
                             <span className="store-badge">
                                 <MapPin size={14} />
 
-                                {user?.storeName ||
+                                {authUser.storeName ||
                                     "Assigned store"}
                             </span>
                         )
                     )}
 
                     {/* INVOICES & SALES LINK */}
-                    {canViewSales && (
+                    {hasPermission?.("SALES.VIEW") && (
                         <button
                             type="button"
                             className="pos-search-btn"
                             style={{ background: "#f8fafc", color: "#334155", border: "1px solid #cbd5e1", marginRight: "4px" }}
-                            onClick={() => navigate(isSuperAdmin ? "/owner/sales" : "/store/sales")}
+                            onClick={() => navigate(isPlatformSuperAdmin ? "/owner/sales" : "/store/sales")}
                         >
                             Invoices & Sales
                         </button>
@@ -337,17 +334,14 @@ function POSLayout({
 
                                     <div>
                                         <div className="profile-name">
-                                            {user?.name || "User"}
+                                            {authUser?.name || "User"}
                                         </div>
 
                                         <div className="profile-role">
-                                            {(user?.role || "").replaceAll(
-                                                "_",
-                                                " "
-                                            )}
+                                            {authUser?.role || ""}
 
-                                            {user?.storeName
-                                                ? ` · ${user.storeName}`
+                                            {authUser?.storeName
+                                                ? ` · ${authUser.storeName}`
                                                 : ""}
                                         </div>
                                     </div>
@@ -359,7 +353,7 @@ function POSLayout({
                                     className="profile-menu-item"
                                     onClick={goToAdmin}
                                 >
-                                    {hasBackOfficeAccess ? "Back to Admin" : "Sales & Invoices"}
+                                    {!canViewDashboard ? "Sales & Invoices" : "Back to Admin"}
                                 </button>
 
                                 <div className="profile-menu-divider" />

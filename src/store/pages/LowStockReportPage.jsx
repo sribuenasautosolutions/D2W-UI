@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../../auth/AuthContext";
+import SelectStoreNotice from "../../components/SelectStoreNotice";
 import {getLowStockReport,getLowStockItems} from "../../services/reportService";
 
 function LowStockReportPage() {
   const navigate = useNavigate();
-  const user = (() => { try { return JSON.parse(localStorage.getItem("user") || "{}"); } catch { return {}; } })();
-  const storeId = user.storeId;
+  const [searchParams] = useSearchParams();
+  const { activeStoreId } = useAuth();
+  const storeId = searchParams.get("storeId") || activeStoreId;
   const [error, setError] = useState("");
 
   const [report, setReport] = useState(null);
@@ -13,6 +16,8 @@ function LowStockReportPage() {
 
   const loadReport = useCallback(async () => {
     setError("");
+    // P3 (M4): no request without an explicit, validated store.
+    if (!storeId) return;
 
     try {
 
@@ -33,6 +38,7 @@ function LowStockReportPage() {
 
   useEffect(() => { loadReport(); }, [loadReport]);
 
+  if (!storeId) return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its low-stock report." />;
   if (error) return <div role="alert">{error}<button onClick={loadReport}>Retry</button></div>;
   if (!report) {
     return <h2>Loading Low Stock Report...</h2>;

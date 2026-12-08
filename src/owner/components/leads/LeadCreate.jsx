@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle2, Search, X } from "lucide-react";
-import { useAuth } from "../../../auth/AuthContext";
 
 import { createLead, updateLead } from "../../../services/leadService";
 import { getAllStores } from "../../../services/storeService";
@@ -16,16 +15,9 @@ import {
     getSalespersons,
     getProcurementAssignees,
 } from "../../../services/salespersonService";
+import { useAuth } from "../../../auth/AuthContext";
 
 import "./LeadCreate.css";
-
-const readUser = () => {
-    try {
-        return JSON.parse(localStorage.getItem("user"));
-    } catch {
-        return null;
-    }
-};
 
 const EMPTY_CUSTOMER = {
     customerName: "",
@@ -64,22 +56,28 @@ export default function LeadCreate({
 }) {
     const isEditMode = mode === "edit";
     const navigate = useNavigate();
+    const { user, hasPermission, hasAnyPermission, hasPlatformStoreReach, activeStoreId } = useAuth();
 
-    const { user: authUser, hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
-    const fallbackUser = useMemo(() => readUser(), []);
-    const user = authUser || fallbackUser;
-    const isSuperAdmin = Boolean(hasGlobalStoreManagementAuthority?.());
-    const canAssignSalesperson =
-        isSuperAdmin || hasPermission?.("EMPLOYEES.VIEW") || hasPermission?.("LEADS.ASSIGN");
-    const isProcurementOnly =
-        !isSuperAdmin &&
-        Boolean(hasPermission?.("LEADS.PROCUREMENT")) &&
-        !hasPermission?.("LEADS.CREATE");
-    const leadBase = isSuperAdmin ? "/owner/sales" : "/store/sales";
+    // Role used only for routing base path, not for authorization
+    const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+    const isSalesperson = hasPermission?.("LEADS.VIEW") && hasPermission?.("SALES.VIEW");
+    const isProcurement = hasPermission?.("LEADS.PROCUREMENT");
+    const canCreateLead = hasPermission("LEADS.CREATE");
+    const canViewLeads = hasPermission("LEADS.VIEW");
+    const canProcurement = hasPermission("LEADS.PROCUREMENT");
+    const leadBase = isPlatformSuperAdmin ? "/owner/sales" : isSalesperson ? "/salesperson/sales" : isProcurement ? "/procurement/sales" : "/store/sales";
+
+// Only allow creating/editing if user has appropriate permissions
+if (!canCreateLead && !isEditMode) {
+    return null;
+}
+if (!canViewLeads && isEditMode) {
+    return null;
+}
 
     /* ============================== STORE ============================== */
     const [selectedStoreId, setSelectedStoreId] = useState(
-        isSuperAdmin ? "" : String(user?.storeId || "")
+        isPlatformSuperAdmin ? "" : (activeStoreId != null ? String(activeStoreId) : "")
     );
     const [stores, setStores] = useState([]);
     const [storeLoading, setStoreLoading] = useState(false);
@@ -164,8 +162,6 @@ export default function LeadCreate({
 
     /* ============================== LOAD STORES ============================== */
     useEffect(() => {
-        if (!isSuperAdmin) return;
-
         const loadStores = async () => {
             setStoreLoading(true);
             setStoreError("");
@@ -186,11 +182,11 @@ export default function LeadCreate({
             }
         };
         loadStores();
-    }, [isSuperAdmin]);
+    }, []);
 
     /* ============================== LOAD SALESPERSONS ============================== */
     const loadSalespersons = useCallback(async (storeId) => {
-        if (!storeId || !canAssignSalesperson) {
+        if (!storeId || !canViewLeads) {
             setSalespersons([]);
             return;
         }
@@ -204,7 +200,7 @@ export default function LeadCreate({
         } finally {
             setSalespersonLoading(false);
         }
-    }, [canAssignSalesperson]);
+    }, [canViewLeads]);
 
     useEffect(() => {
         loadSalespersons(selectedStoreId);
@@ -214,7 +210,7 @@ export default function LeadCreate({
 
     useEffect(() => {
         let cancelled = false;
-        if (!selectedStoreId || isEditMode || isProcurementOnly) {
+        if (!selectedStoreId || isEditMode || !canProcurement) {
             setProcurementAssignees([]);
             setProcurementAssigneeId("");
             setProcurementLoadError(false);
@@ -233,7 +229,7 @@ export default function LeadCreate({
             })
             .finally(() => { if (!cancelled) setProcurementLoading(false); });
         return () => { cancelled = true; };
-    }, [selectedStoreId, isEditMode, isProcurementOnly]);
+    }, [selectedStoreId, isEditMode, canProcurement]);
 
     /* ============================== HYDRATE SALESPERSON (EDIT MODE) ============================== */
     useEffect(() => {
@@ -593,7 +589,7 @@ export default function LeadCreate({
             salespersonId: selectedSalesperson?.id
                 ? Number(selectedSalesperson.id)
                 : null,
-            storeId: isSuperAdmin ? Number(selectedStoreId) : null,
+            storeId: isPlatformSuperAdmin ? Number(selectedStoreId) : null,
             source: source || null,
             customerRequirement: customerRequirement.trim() || null,
             location: location.trim() || null,
@@ -693,7 +689,7 @@ export default function LeadCreate({
                 <div className="lead-card">
 
                     {/* Store — full width (super admin only) */}
-                    {isSuperAdmin && (
+                    {isPlatformSuperAdmin && canCreateLead && (
                         <div className="lead-field lead-field--full">
                             <label htmlFor="lead-store" className="lead-label">
                                 Store <span className="lead-req">*</span>
@@ -783,7 +779,7 @@ export default function LeadCreate({
                         </div>
 
                         {/* Assign To — dropdown */}
-                        {canAssignSalesperson && <div className="lead-field">
+                        {canViewLeads && <div className="lead-field">
                             <label htmlFor="lead-salesperson" className="lead-label">
                                 Assign To
                             </label>
@@ -850,8 +846,8 @@ export default function LeadCreate({
                             />
                         </div>
 
-                        {/* Assign Procurement */}
-                        {!isEditMode && !isProcurementOnly && <div className="lead-field">
+                        {/* Lead Source */}
+                        {!isEditMode && canProcurement && <div className="lead-field">
                             <label htmlFor="lead-procurement-assignee" className="lead-label">Assign Procurement</label>
                             <select
                                 id="lead-procurement-assignee"

@@ -14,13 +14,11 @@ function formatDate(value) {
 }
 
 export default function InventoryTransactionsSection() {
-  const { user, activeStoreId, hasGlobalStoreManagementAuthority } = useAuth();
-  const isPlatformAdmin = hasGlobalStoreManagementAuthority();
+  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach } = useAuth();
+  const isPlatformAdmin = user?.platformOwner === true || hasPlatformStoreReach;
 
   const [stores, setStores] = useState([]);
-  const [storeId, setStoreId] = useState(() =>
-    !isPlatformAdmin && (activeStoreId || user?.storeId) ? String(activeStoreId || user.storeId) : ""
-  );
+  const [storeId, setStoreId] = useState("");
   const [searchText, setSearchText] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [type, setType] = useState("");

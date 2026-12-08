@@ -19,13 +19,23 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../services/api";
-import { useAuthState } from "../../auth/AuthContext";
+import { useAuth } from "../../auth/AuthContext";
 
 const emptyForm = {
     name: "",
     scope: "STORE",
+    organizationId: "",
     storeId: "",
     permissions: [],
+};
+
+const emptyPermissionForm = {
+    code: "",
+    module: "",
+    action: "",
+    description: "",
+    scope: "STORE",
+    sensitive: false,
 };
 
 function toTitleCase(str) {
@@ -67,19 +77,39 @@ function getErrorMessage(error, fallback) {
 }
 
 function RoleManagementPage() {
-    const { user: currentUser, hasPermission, hasAnyPermission, hasGlobalStoreManagementAuthority } = useAuthState();
-    const isSuperAdmin = hasGlobalStoreManagementAuthority();
+    const { user: currentUser, hasPermission, hasAnyPermission, hasGlobalStoreManagementAuthority, activeStoreId } = useAuth();
+    // P1: identity comes only from user.platformOwner; the legacy "Super Administrator" role name grants
+    // nothing. SYSTEM roles and the organization list are Platform Owner-only on the backend.
+    const isPlatformOwner = currentUser?.platformOwner === true;
 
     // Use proper RBAC permission checks for authorization
-    // hasGlobalStoreManagementAuthority checks for STORES.UPDATE permission which indicates platform admin
-    const canViewRoles = isSuperAdmin || hasAnyPermission?.(["ROLES.VIEW", "PERMISSIONS.VIEW"]);
-    const canCreateRole = isSuperAdmin || hasPermission?.("ROLES.CREATE");
-    const canUpdateRole = isSuperAdmin || hasPermission?.("ROLES.UPDATE");
+    // Platform Super Admin identity is separate from permissions
+    const canViewRoles = isPlatformOwner || hasAnyPermission?.(["ROLES.VIEW", "PERMISSIONS.VIEW"]);
+    const canCreateRole = isPlatformOwner || hasPermission?.("ROLES.CREATE");
+    const canUpdateRole = isPlatformOwner || hasPermission?.("ROLES.UPDATE");
+    // P1 §11.8: the read-only catalogue view follows PERMISSIONS.VIEW; catalogue management
+    // (create, edit, activate/deactivate) is Platform Owner only and is never enabled by
+    // PERMISSIONS.MANAGE, any other SYSTEM permission or the legacy role name.
+    const canManagePermissionCatalogue =
+        currentUser?.platformOwner === true ||
+        hasPermission?.("PERMISSIONS.VIEW");
+    const canEditPermissionCatalogue = currentUser?.platformOwner === true;
 
+    const [activeTab, setActiveTab] = useState("ROLES");
     const [roles, setRoles] = useState([]);
     const [permissions, setPermissions] = useState([]);
+    const [cataloguePermissions, setCataloguePermissions] = useState([]);
+    const [catalogueLoading, setCatalogueLoading] = useState(false);
+    const [catalogueSearch, setCatalogueSearch] = useState("");
+    const [catalogueStatusFilter, setCatalogueStatusFilter] = useState("ALL");
+    const [permModalOpen, setPermModalOpen] = useState(false);
+    const [editingPerm, setEditingPerm] = useState(null);
+    const [permForm, setPermForm] = useState(emptyPermissionForm);
+    const [permSaving, setPermSaving] = useState(false);
+    const [permError, setPermError] = useState("");
     const [delegatedPermissions, setDelegatedPermissions] = useState([]);
     const [stores, setStores] = useState([]);
+    const [organizations, setOrganizations] = useState([]);
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -106,6 +136,18 @@ function RoleManagementPage() {
         try {
             let storeFailed = false;
             let storeFailureMessage = "";
+            const orgRequest = isPlatformOwner
+                ? api.get("/access-control/organizations").catch(() => ({ data: [] }))
+                : api.get("/access-control/organizations/my-memberships")
+                    .then((res) => ({
+                        data: (Array.isArray(res.data) ? res.data : []).map((m) => ({
+                            id: m.organizationId,
+                            name: m.organizationName,
+                            isActive: true,
+                        })),
+                    }))
+                    .catch(() => ({ data: [] }));
+
             const requests = [
                 api.get("/access-control/roles"),
                 api.get("/access-control/permissions"),
@@ -117,9 +159,10 @@ function RoleManagementPage() {
                     );
                     return { data: [] };
                 }),
+                orgRequest,
             ];
 
-            const [roleResponse, permissionResponse, storeResponse] =
+            const [roleResponse, permissionResponse, storeResponse, orgResponse] =
                 await Promise.all(requests);
 
             setRoles(Array.isArray(roleResponse.data) ? roleResponse.data : []);
@@ -147,6 +190,9 @@ function RoleManagementPage() {
                         : []
             );
 
+            const orgData = Array.isArray(orgResponse?.data) ? orgResponse.data : [];
+            setOrganizations(orgData.filter((o) => o && o.id != null));
+
             if (storeFailed) {
                 setStoreLoadError(storeFailureMessage);
                 toast.error(storeFailureMessage);
@@ -161,7 +207,26 @@ function RoleManagementPage() {
         } finally {
             if (showSpinner) setLoading(false);
         }
-    }, []);
+    }, [isPlatformOwner]);
+
+    const loadPermissionCatalogue = useCallback(async () => {
+        if (!canManagePermissionCatalogue) return;
+        setCatalogueLoading(true);
+        try {
+            const res = await api.get("/permissions");
+            setCataloguePermissions(Array.isArray(res.data) ? res.data : []);
+        } catch (err) {
+            toast.error(getErrorMessage(err, "Unable to load permission catalogue."));
+        } finally {
+            setCatalogueLoading(false);
+        }
+    }, [canManagePermissionCatalogue]);
+
+    useEffect(() => {
+        if (activeTab === "PERMISSIONS" && canManagePermissionCatalogue) {
+            loadPermissionCatalogue();
+        }
+    }, [activeTab, canManagePermissionCatalogue, loadPermissionCatalogue]);
 
     useEffect(() => {
         loadData();
@@ -171,7 +236,7 @@ function RoleManagementPage() {
         if (
             formOpen &&
             !editingRole &&
-            !isSuperAdmin &&
+            !isPlatformOwner &&
             form.scope === "STORE" &&
             stores.length === 1 &&
             !form.storeId
@@ -181,7 +246,7 @@ function RoleManagementPage() {
                 storeId: String(stores[0].id),
             }));
         }
-    }, [formOpen, editingRole, isSuperAdmin, form.scope, form.storeId, stores]);
+    }, [formOpen, editingRole, isPlatformOwner, form.scope, form.storeId, stores]);
 
     useEffect(() => {
         if (!formOpen || form.scope !== "STORE" || !form.storeId) {
@@ -230,6 +295,14 @@ function RoleManagementPage() {
         [stores]
     );
 
+    const organizationName = useCallback(
+        (organizationId) => {
+            const org = organizations.find((o) => String(o.id) === String(organizationId));
+            return org?.name || `Organization #${organizationId}`;
+        },
+        [organizations]
+    );
+
     const filteredRoles = useMemo(() => {
         const query = search.trim().toLowerCase();
         return roles.filter((role) => {
@@ -249,9 +322,13 @@ function RoleManagementPage() {
     }, [roles, search, statusFilter]);
 
     const availablePermissions = useMemo(() => {
-        return form.scope === "STORE"
-            ? (form.storeId ? delegatedPermissions : [])
-            : permissions;
+        if (form.scope === "STORE") {
+            return form.storeId ? delegatedPermissions : [];
+        }
+        if (form.scope === "ORGANIZATION") {
+            return permissions.filter((p) => p.scope !== "SYSTEM");
+        }
+        return permissions;
     }, [form.scope, form.storeId, delegatedPermissions, permissions]);
 
     const groupedPermissions = useMemo(() => {
@@ -322,16 +399,18 @@ function RoleManagementPage() {
 
     const openCreate = () => {
         setEditingRole(null);
-        const defaultStoreId = !isSuperAdmin
+        const defaultStoreId = !isPlatformOwner
             ? (stores.length === 1
                 ? String(stores[0].id)
-                : stores.some((s) => String(s.id) === String(currentUser?.storeId))
-                    ? String(currentUser.storeId)
+                : stores.some((s) => String(s.id) === String(activeStoreId))
+                    ? String(activeStoreId)
                     : "")
             : "";
+        const defaultOrgId = organizations.length === 1 ? String(organizations[0].id) : "";
         setForm({
             ...emptyForm,
-            scope: isSuperAdmin ? "SYSTEM" : "STORE",
+            scope: isPlatformOwner ? "SYSTEM" : "STORE",
+            organizationId: defaultOrgId,
             storeId: defaultStoreId,
         });
         setFormError("");
@@ -347,6 +426,7 @@ function RoleManagementPage() {
         setForm({
             name: role.name || "",
             scope: role.scope,
+            organizationId: role.organizationId ? String(role.organizationId) : "",
             storeId: role.storeId ? String(role.storeId) : "",
             permissions: role.permissions || [],
         });
@@ -454,6 +534,13 @@ function RoleManagementPage() {
             return;
         }
 
+        if (form.scope === "ORGANIZATION" && !form.organizationId) {
+            const msg = "Select an organization for this role.";
+            setFormError(msg);
+            toast.error(msg);
+            return;
+        }
+
         if (form.scope === "STORE" && !form.storeId) {
             const msg = "Select a store for this role.";
             setFormError(msg);
@@ -463,7 +550,7 @@ function RoleManagementPage() {
 
         if (
             form.scope === "STORE" &&
-            !isSuperAdmin &&
+            !isPlatformOwner &&
             !stores.some((s) => String(s.id) === String(form.storeId))
         ) {
             const msg = "Select an authorized store for this role.";
@@ -472,9 +559,23 @@ function RoleManagementPage() {
             return;
         }
 
+        if (editingRole && (editingRole.assignedUserCount || 0) > 0) {
+            const prevSet = new Set(editingRole.permissions || []);
+            const nextSet = new Set(form.permissions || []);
+            const permissionsChanged =
+                prevSet.size !== nextSet.size || [...prevSet].some((code) => !nextSet.has(code));
+            if (permissionsChanged) {
+                const confirmed = window.confirm(
+                    `This shared role is assigned to ${editingRole.assignedUserCount} user(s). Saving permission changes will update effective permissions for all assigned users. Continue?`
+                );
+                if (!confirmed) return;
+            }
+        }
+
         const payload = {
             name: form.name.trim(),
             scope: form.scope,
+            organizationId: form.scope === "ORGANIZATION" ? Number(form.organizationId) : null,
             storeId: form.scope === "STORE" ? Number(form.storeId) : null,
             permissions: form.permissions,
         };
@@ -543,6 +644,95 @@ function RoleManagementPage() {
         }
     };
 
+    const filteredCataloguePermissions = useMemo(() => {
+        const q = catalogueSearch.trim().toLowerCase();
+        return cataloguePermissions.filter((p) => {
+            const matchesQuery =
+                !q ||
+                p.code?.toLowerCase().includes(q) ||
+                p.module?.toLowerCase().includes(q) ||
+                p.action?.toLowerCase().includes(q) ||
+                p.description?.toLowerCase().includes(q);
+            const isAct = p.active ?? p.isActive;
+            const matchesStatus =
+                catalogueStatusFilter === "ALL" ||
+                (catalogueStatusFilter === "ACTIVE" && isAct) ||
+                (catalogueStatusFilter === "INACTIVE" && !isAct);
+            return matchesQuery && matchesStatus;
+        });
+    }, [cataloguePermissions, catalogueSearch, catalogueStatusFilter]);
+
+    const openCreatePerm = () => {
+        setEditingPerm(null);
+        setPermForm(emptyPermissionForm);
+        setPermError("");
+        setPermModalOpen(true);
+    };
+
+    const openEditPerm = (perm) => {
+        setEditingPerm(perm);
+        setPermForm({
+            code: perm.code || "",
+            module: perm.module || "",
+            action: perm.action || "",
+            description: perm.description || "",
+            scope: perm.scope || "STORE",
+            sensitive: Boolean(perm.sensitive),
+        });
+        setPermError("");
+        setPermModalOpen(true);
+    };
+
+    const savePermission = async (event) => {
+        event.preventDefault();
+        setPermError("");
+        setPermSaving(true);
+        try {
+            if (editingPerm) {
+                await api.put(`/permissions/${encodeURIComponent(editingPerm.code)}`, {
+                    module: permForm.module.trim(),
+                    action: permForm.action.trim(),
+                    description: permForm.description.trim(),
+                    sensitive: Boolean(permForm.sensitive),
+                });
+                toast.success("Permission metadata updated.");
+            } else {
+                await api.post("/permissions", {
+                    code: permForm.code.trim().toUpperCase(),
+                    module: permForm.module.trim().toUpperCase(),
+                    action: permForm.action.trim().toUpperCase(),
+                    description: permForm.description.trim(),
+                    scope: permForm.scope,
+                    sensitive: Boolean(permForm.sensitive),
+                });
+                toast.success("Permission definition created.");
+            }
+            setPermModalOpen(false);
+            await Promise.all([loadPermissionCatalogue(), loadData(false)]);
+        } catch (err) {
+            const msg = getErrorMessage(err, "Unable to save permission definition.");
+            setPermError(msg);
+            toast.error(msg);
+        } finally {
+            setPermSaving(false);
+        }
+    };
+
+    const togglePermissionStatus = async (perm) => {
+        const isAct = perm.active ?? perm.isActive;
+        const action = isAct ? "deactivate" : "activate";
+        if (!window.confirm(`${isAct ? "Deactivate" : "Activate"} permission "${perm.code}"?`)) {
+            return;
+        }
+        try {
+            await api.put(`/permissions/${encodeURIComponent(perm.code)}/${action}`);
+            toast.success(`Permission ${perm.code} ${isAct ? "deactivated" : "activated"}.`);
+            await Promise.all([loadPermissionCatalogue(), loadData(false)]);
+        } catch (err) {
+            toast.error(getErrorMessage(err, "Unable to update permission status."));
+        }
+    };
+
     if (!canViewRoles) {
         return (
             <div className="max-w-md mx-auto my-12 p-8 text-center bg-white rounded-2xl border border-slate-200 shadow-sm">
@@ -601,9 +791,35 @@ function RoleManagementPage() {
                     })}
                 </div>
 
-                {/* CREATE ROLE BUTTON */}
-                {canCreateRole && (
-                    <div className="shrink-0">
+                {/* CREATE ROLE / PERMISSION BUTTON */}
+                <div className="shrink-0 flex items-center gap-2">
+                    {canManagePermissionCatalogue && (
+                        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("ROLES")}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border-0 cursor-pointer transition-colors ${
+                                    activeTab === "ROLES"
+                                        ? "bg-white text-slate-900 shadow-xs"
+                                        : "bg-transparent text-slate-600 hover:text-slate-900"
+                                }`}
+                            >
+                                Roles
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("PERMISSIONS")}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border-0 cursor-pointer transition-colors ${
+                                    activeTab === "PERMISSIONS"
+                                        ? "bg-white text-slate-900 shadow-xs"
+                                        : "bg-transparent text-slate-600 hover:text-slate-900"
+                                }`}
+                            >
+                                Permission Catalogue
+                            </button>
+                        </div>
+                    )}
+                    {activeTab === "ROLES" && canCreateRole && (
                         <button
                             type="button"
                             className="create-role-btn"
@@ -612,9 +828,138 @@ function RoleManagementPage() {
                             <Plus size={16} />
                             <span>Create role</span>
                         </button>
-                    </div>
-                )}
+                    )}
+                    {activeTab === "PERMISSIONS" && canEditPermissionCatalogue && (
+                        <button
+                            type="button"
+                            className="create-role-btn"
+                            onClick={openCreatePerm}
+                        >
+                            <Plus size={16} />
+                            <span>Add permission</span>
+                        </button>
+                    )}
+                </div>
             </header>
+
+            {activeTab === "PERMISSIONS" && canManagePermissionCatalogue ? (
+                <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden mb-6">
+                    <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/50">
+                        <div>
+                            <h2 className="text-base font-bold text-slate-900 tracking-tight">
+                                Permission Catalogue
+                            </h2>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                                Manage database-driven permission definitions. Creating a permission registers its RBAC code; backend endpoints must explicitly enforce new codes.
+                            </p>
+                        </div>
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                            <div className="relative">
+                                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                <input
+                                    aria-label="Search permissions"
+                                    placeholder="Search code, module, action..."
+                                    value={catalogueSearch}
+                                    onChange={(e) => setCatalogueSearch(e.target.value)}
+                                    className="h-9 w-56 pl-9 pr-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400"
+                                />
+                            </div>
+                            <select
+                                aria-label="Filter permissions by status"
+                                value={catalogueStatusFilter}
+                                onChange={(e) => setCatalogueStatusFilter(e.target.value)}
+                                className="h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-700"
+                            >
+                                <option value="ALL">All statuses</option>
+                                <option value="ACTIVE">Active</option>
+                                <option value="INACTIVE">Inactive</option>
+                            </select>
+                            <button
+                                type="button"
+                                title="Refresh permissions"
+                                onClick={loadPermissionCatalogue}
+                                disabled={catalogueLoading}
+                                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border-0 bg-white text-slate-600 hover:text-blue-600 shadow-xs cursor-pointer"
+                            >
+                                <RefreshCw size={15} className={catalogueLoading ? "animate-spin" : ""} />
+                            </button>
+                        </div>
+                    </div>
+
+                    {catalogueLoading ? (
+                        <div className="py-14 text-center text-slate-500">
+                            <LoaderCircle size={24} className="animate-spin mx-auto mb-2 text-blue-600" />
+                            <span className="text-sm">Loading permissions...</span>
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full border-collapse border border-slate-200 text-left min-w-[760px]">
+                                <thead>
+                                    <tr>
+                                        {["Code", "Module", "Action", "Scope", "Description", "Status", "Actions"].map((h) => (
+                                            <th key={h} className="border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs font-semibold text-slate-700">
+                                                {h}
+                                            </th>
+                                        ))}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filteredCataloguePermissions.map((perm) => {
+                                        const isAct = perm.active ?? perm.isActive;
+                                        return (
+                                            <tr key={perm.code} className="hover:bg-slate-50/70">
+                                                <td className="border border-slate-200 px-4 py-2.5 text-xs font-mono font-semibold text-slate-900">
+                                                    {perm.code}
+                                                </td>
+                                                <td className="border border-slate-200 px-4 py-2.5 text-xs text-slate-700">{perm.module}</td>
+                                                <td className="border border-slate-200 px-4 py-2.5 text-xs text-slate-700">{perm.action}</td>
+                                                <td className="border border-slate-200 px-4 py-2.5 text-xs">
+                                                    <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">{perm.scope}</span>
+                                                </td>
+                                                <td className="border border-slate-200 px-4 py-2.5 text-xs text-slate-600">{perm.description}</td>
+                                                <td className="border border-slate-200 px-4 py-2.5 text-xs">
+                                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                                                        isAct ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-600 border-slate-200"
+                                                    }`}>
+                                                        {isAct ? "Active" : "Inactive"}
+                                                    </span>
+                                                </td>
+                                                <td className="border border-slate-200 px-4 py-2.5 text-xs">
+                                                    {canEditPermissionCatalogue ? (
+                                                        <div className="flex items-center gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                title="Edit permission"
+                                                                onClick={() => openEditPerm(perm)}
+                                                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border-0 bg-white text-slate-600 hover:text-blue-600 hover:bg-blue-50 shadow-xs cursor-pointer"
+                                                            >
+                                                                <Pencil size={14} />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                title={isAct ? "Deactivate permission" : "Activate permission"}
+                                                                onClick={() => togglePermissionStatus(perm)}
+                                                                className={`w-8 h-8 inline-flex items-center justify-center rounded-lg border-0 bg-white shadow-xs cursor-pointer ${
+                                                                    isAct ? "text-red-600 hover:bg-red-50" : "text-emerald-600 hover:bg-emerald-50"
+                                                                }`}
+                                                            >
+                                                                <Power size={14} />
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <span className="text-slate-400">Read-only</span>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
+            ) : (
+            <>
 
             {/* CONFIGURED ROLES SECTION */}
             <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
@@ -689,7 +1034,7 @@ function RoleManagementPage() {
                         <table className="w-full border-collapse border border-slate-200 text-left min-w-[720px]">
                             <thead>
                                 <tr>
-                                    {["Role", "Scope", "Permissions", "Status", "Actions"].map((heading) => (
+                                    {["Role", "Scope", "Permissions", "Assigned Users", "Status", "Actions"].map((heading) => (
                                         <th
                                             key={heading}
                                             className="border border-slate-200 bg-slate-50/80 px-4 py-3 text-left text-xs font-semibold text-slate-700"
@@ -713,7 +1058,11 @@ function RoleManagementPage() {
                                                         {toTitleCase(role.name)}
                                                     </span>
                                                     <span className="text-[11px] text-slate-400">
-                                                        {role.scope === "STORE" ? "Store Role" : "Global Role"}
+                                                        {role.scope === "STORE"
+                                                            ? "Store Role"
+                                                            : role.scope === "ORGANIZATION"
+                                                                ? "Organization Role"
+                                                                : "Global Role"}
                                                     </span>
                                                 </div>
                                             </div>
@@ -724,6 +1073,11 @@ function RoleManagementPage() {
                                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100/80 text-slate-700 border border-slate-200/80">
                                                     <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
                                                     <span>{toTitleCase(storeName(role.storeId))}</span>
+                                                </span>
+                                            ) : role.scope === "ORGANIZATION" ? (
+                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-purple-50 text-purple-700 border border-purple-200/80">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
+                                                    <span>{toTitleCase(organizationName(role.organizationId))}</span>
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200/80">
@@ -736,6 +1090,12 @@ function RoleManagementPage() {
                                         <td className="border border-slate-200 px-4 py-3 text-xs align-middle">
                                             <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/80">
                                                 {role.permissions?.length || 0} permissions
+                                            </span>
+                                        </td>
+
+                                        <td className="border border-slate-200 px-4 py-3 text-xs align-middle">
+                                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                                                {role.assignedUserCount ?? 0} users
                                             </span>
                                         </td>
 
@@ -900,26 +1260,55 @@ function RoleManagementPage() {
                                             </label>
                                             <select
                                                 value={form.scope}
-                                                disabled={Boolean(editingRole) || !isSuperAdmin}
+                                                disabled={Boolean(editingRole) || (!isPlatformOwner && organizations.length === 0)}
                                                 onChange={(e) => {
                                                     const nextScope = e.target.value;
                                                     updateField("scope", nextScope);
                                                     updateField(
+                                                        "organizationId",
+                                                        nextScope === "ORGANIZATION" && organizations.length === 1
+                                                            ? String(organizations[0].id)
+                                                            : ""
+                                                    );
+                                                    updateField(
                                                         "storeId",
-                                                        nextScope === "STORE" && !isSuperAdmin && stores.length === 1
+                                                        nextScope === "STORE" && !isPlatformOwner && stores.length === 1
                                                             ? String(stores[0].id)
                                                             : ""
                                                     );
                                                 }}
                                                 className={`w-full ${drawerExpanded ? "h-9 text-xs px-3" : "h-9.5 text-xs px-3.5"} bg-white border border-slate-200 hover:border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:border-slate-400 transition-colors disabled:bg-slate-100 disabled:text-slate-500 cursor-pointer`}
                                             >
-                                                {isSuperAdmin && <option value="SYSTEM">SYSTEM</option>}
+                                                {isPlatformOwner && <option value="SYSTEM">SYSTEM</option>}
+                                                {(isPlatformOwner || organizations.length > 0) && (
+                                                    <option value="ORGANIZATION">ORGANIZATION</option>
+                                                )}
                                                 <option value="STORE">STORE</option>
                                             </select>
                                         </div>
 
-                                        {/* 3. Store (Beside Scope if STORE) */}
-                                        {form.scope === "STORE" ? (
+                                        {/* 3. Organization or Store */}
+                                        {form.scope === "ORGANIZATION" ? (
+                                            <div className={drawerExpanded ? "" : "sm:col-span-2"}>
+                                                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                                    Organization
+                                                </label>
+                                                <select
+                                                    required
+                                                    value={form.organizationId}
+                                                    disabled={Boolean(editingRole) || (!isPlatformOwner && organizations.length <= 1)}
+                                                    onChange={(e) => updateField("organizationId", e.target.value)}
+                                                    className={`w-full ${drawerExpanded ? "h-9 text-xs px-3" : "h-9.5 text-xs px-3.5"} bg-white border border-slate-200 hover:border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:border-slate-400 transition-colors disabled:bg-slate-100 disabled:text-slate-500 cursor-pointer`}
+                                                >
+                                                    <option value="">Select organization</option>
+                                                    {organizations.map((org) => (
+                                                        <option key={org.id} value={String(org.id)}>
+                                                            {org.name || `Organization #${org.id}`}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        ) : form.scope === "STORE" ? (
                                             <div className={drawerExpanded ? "" : "sm:col-span-2"}>
                                                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                                                     Store
@@ -927,7 +1316,7 @@ function RoleManagementPage() {
                                                 <select
                                                     required
                                                     value={form.storeId}
-                                                    disabled={Boolean(editingRole) || (!isSuperAdmin && stores.length <= 1)}
+                                                    disabled={Boolean(editingRole) || (!isPlatformOwner && stores.length <= 1)}
                                                     onChange={(e) => updateField("storeId", e.target.value)}
                                                     className={`w-full ${drawerExpanded ? "h-9 text-xs px-3" : "h-9.5 text-xs px-3.5"} bg-white border border-slate-200 hover:border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:border-slate-400 transition-colors disabled:bg-slate-100 disabled:text-slate-500 cursor-pointer`}
                                                 >
@@ -1236,6 +1625,111 @@ function RoleManagementPage() {
             )}
 
             {/* BUTTON & UTILITY CSS: CLEAN NEUMORPHIC PILL STYLING WITHOUT BLACK BORDERS & HIDDEN SCROLLBARS */}
+            </>
+            )}
+
+            {permModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+                    <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6">
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-base font-bold text-slate-900">
+                                {editingPerm ? `Edit ${editingPerm.code}` : "Create Permission Definition"}
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => !permSaving && setPermModalOpen(false)}
+                                className="w-8 h-8 rounded-lg border-0 bg-slate-100 flex items-center justify-center text-slate-500 cursor-pointer"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+                        <form onSubmit={savePermission} className="space-y-3">
+                            {permError && (
+                                <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
+                                    {permError}
+                                </div>
+                            )}
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Code</label>
+                                <input
+                                    required
+                                    disabled={Boolean(editingPerm)}
+                                    value={permForm.code}
+                                    onChange={(e) => setPermForm((p) => ({ ...p, code: e.target.value }))}
+                                    placeholder="PURCHASE_ORDER.APPROVE"
+                                    className="w-full h-9 px-3 text-xs border border-slate-200 rounded-lg disabled:bg-slate-100"
+                                />
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-700 mb-1">Module</label>
+                                    <input
+                                        required
+                                        value={permForm.module}
+                                        onChange={(e) => setPermForm((p) => ({ ...p, module: e.target.value }))}
+                                        placeholder="PURCHASE_ORDER"
+                                        className="w-full h-9 px-3 text-xs border border-slate-200 rounded-lg"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-700 mb-1">Action</label>
+                                    <input
+                                        required
+                                        value={permForm.action}
+                                        onChange={(e) => setPermForm((p) => ({ ...p, action: e.target.value }))}
+                                        placeholder="APPROVE"
+                                        className="w-full h-9 px-3 text-xs border border-slate-200 rounded-lg"
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Scope</label>
+                                <select
+                                    disabled={Boolean(editingPerm)}
+                                    value={permForm.scope}
+                                    onChange={(e) => setPermForm((p) => ({ ...p, scope: e.target.value }))}
+                                    className="w-full h-9 px-3 text-xs border border-slate-200 rounded-lg disabled:bg-slate-100"
+                                >
+                                    <option value="STORE">STORE</option>
+                                    <option value="ORGANIZATION">ORGANIZATION</option>
+                                    <option value="SYSTEM">SYSTEM</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+                                <input
+                                    required
+                                    value={permForm.description}
+                                    onChange={(e) => setPermForm((p) => ({ ...p, description: e.target.value }))}
+                                    placeholder="Approve purchase orders"
+                                    className="w-full h-9 px-3 text-xs border border-slate-200 rounded-lg"
+                                />
+                            </div>
+                            <label className="flex items-center gap-2 text-xs text-slate-700">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(permForm.sensitive)}
+                                    onChange={(e) => setPermForm((p) => ({ ...p, sensitive: e.target.checked }))}
+                                />
+                                <span>Mark as sensitive permission</span>
+                            </label>
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => !permSaving && setPermModalOpen(false)}
+                                    className="create-role-btn-secondary h-9 text-xs"
+                                >
+                                    Cancel
+                                </button>
+                                <button type="submit" disabled={permSaving} className="create-role-btn h-9 text-xs">
+                                    {permSaving ? "Saving..." : "Save Permission"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
             <style>{`
                 .no-scrollbar::-webkit-scrollbar {
                     display: none !important;

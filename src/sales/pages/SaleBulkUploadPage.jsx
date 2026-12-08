@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, UploadCloud } from "lucide-react";
-
 import { useAuth } from "../../auth/AuthContext";
+
 import BulkUploadShell from "../../owner/components/inventory/BulkUploadShell";
 import "../../owner/components/inventory/BulkUploadSection.css";
 import "../../owner/components/inventory/BulkUploadPriceSettings.css";
@@ -50,14 +50,15 @@ function errorMessage(error, fallback) {
 export default function SalesBulkUploadPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user: authUser, hasGlobalStoreManagementAuthority } = useAuth();
-  const user = authUser || currentUser();
-  const isSuperAdmin = Boolean(hasGlobalStoreManagementAuthority?.());
+  const user = currentUser();
+  const { hasPlatformStoreReach, activeStoreId } = useAuth();
+  // P1: Platform Owner identity, or a backend-resolved Platform Admin store reach (no role name).
+  const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
 
   /* Handed over by New Sale; sensible fallbacks for a direct visit. */
-  const storeId = location.state?.storeId || (isSuperAdmin ? "" : user.storeId);
+  const storeId = location.state?.storeId || (isPlatformSuperAdmin ? "" : activeStoreId);
   const returnTo =
-    location.state?.returnTo || `${isSuperAdmin ? "/owner" : "/store"}/sales`;
+    location.state?.returnTo || `${isPlatformSuperAdmin ? "/owner" : "/store"}/sales`;
   const returnState = location.state?.returnState;
 
   const fileInputRef = useRef(null);

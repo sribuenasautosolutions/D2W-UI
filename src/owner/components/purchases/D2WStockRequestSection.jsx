@@ -9,14 +9,6 @@ import {
   searchD2WRequestProducts,
 } from "../../../services/d2wStockRequestService";
 
-function getUser() {
-  try {
-    return JSON.parse(localStorage.getItem("user")) || {};
-  } catch {
-    return {};
-  }
-}
-
 function statusLabel(status) {
   return String(status || "SUBMITTED").replaceAll("_", " ");
 }
@@ -40,12 +32,10 @@ function emptyRequestRow() {
 }
 
 export default function D2WStockRequestSection() {
-  const { user: authUser, hasGlobalStoreManagementAuthority } = useAuth();
-  const storedUser = useMemo(() => getUser(), []);
-  const user = authUser || storedUser;
-  const isSuperAdmin = Boolean(hasGlobalStoreManagementAuthority?.());
+  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach, activeStoreId } = useAuth();
+  const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
   const [stores, setStores] = useState([]);
-  const [storeId, setStoreId] = useState(user.storeId ? String(user.storeId) : "");
+  const [storeId, setStoreId] = useState(activeStoreId != null ? String(activeStoreId) : "");
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [searching, setSearching] = useState(false);

@@ -1,17 +1,9 @@
-import { lazy, Suspense, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useAuthState } from "../../auth/AuthContext";
+import { useAuth } from "../../auth/AuthContext";
+import D2WStockRequestSection from "../components/purchases/D2WStockRequestSection";
+import VendorPurchasesSection from "../components/purchases/VendorPurchasesSection";
 import VendorsSection from "../components/purchases/VendorsSection";
-
-const purchaseLoaders = {
-    bills:        () => import("../components/purchases/VendorPurchasesSection"),
-    vendororders: () => import("../components/purchases/VendorOrdersSection"),
-    requestd2w:   () => import("../components/purchases/D2WStockRequestSection"),
-};
-
-const VendorPurchasesSection = lazy(purchaseLoaders.bills);
-const VendorOrdersSection    = lazy(purchaseLoaders.vendororders);
-const D2WStockRequestSection = lazy(purchaseLoaders.requestd2w);
+import VendorOrdersSection from "../components/purchases/VendorOrdersSection";
 
 const PURCHASE_VIEWS = {
     vendors: {
@@ -37,24 +29,9 @@ const PURCHASE_VIEWS = {
 };
 
 export default function PurchasesPage() {
-    const { hasAnyPermission, hasGlobalStoreManagementAuthority } = useAuthState();
-    const isOwner = Boolean(hasGlobalStoreManagementAuthority?.());
-    const canViewVendors = isOwner || hasAnyPermission?.(["VENDORS.VIEW", "VENDORS.MANAGE"]);
-    const canViewOrders = isOwner || hasAnyPermission?.(["PURCHASE_ORDERS.VIEW", "PURCHASE_ORDERS.CREATE"]);
-
-    useEffect(() => {
-        const prefetchViews = () => {
-            Object.values(purchaseLoaders).forEach((load) => {
-                load().catch(() => {});
-            });
-        };
-        if ("requestIdleCallback" in window) {
-            const id = window.requestIdleCallback(prefetchViews, { timeout: 1500 });
-            return () => window.cancelIdleCallback(id);
-        }
-        const timer = window.setTimeout(prefetchViews, 800);
-        return () => window.clearTimeout(timer);
-    }, []);
+    const { hasAnyPermission } = useAuth();
+    const canViewVendors = hasAnyPermission?.(["VENDORS.VIEW", "VENDORS.MANAGE"]);
+    const canViewOrders = hasAnyPermission?.(["PURCHASE_ORDERS.VIEW", "PURCHASE_ORDERS.CREATE"]);
 
     const [searchParams] = useSearchParams();
     const requestedView = searchParams.get("view") || "vendors";
@@ -87,9 +64,7 @@ export default function PurchasesPage() {
                     </div>
                 </header>
             )}
-            <Suspense fallback={<div style={{ padding: "24px", color: "#64748b", fontSize: "14px" }}>Loading section…</div>}>
-                <ActiveComponent />
-            </Suspense>
+            <ActiveComponent />
         </main>
     );
 }

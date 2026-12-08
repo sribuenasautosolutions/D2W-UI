@@ -120,7 +120,7 @@ export default function InventoryReportPage() {
         <span>Reports / Inventory Report</span>
         <h1>Inventory Report</h1>
         <p>Stock quantity and inventory analysis</p>
-        <button onClick={() => navigate("/admin/reports")}>← Back</button>
+        <button onClick={() => navigate("/store/reports")}>← Back</button>
         <button onClick={() => printCleanDocument()}>🖨️ Print</button>
         <button onClick={() => printCleanDocument()}>📄 Export PDF</button>
         <button onClick={() => alert("Export Excel: wire up your backend endpoint.")}>📊 Export Excel</button>

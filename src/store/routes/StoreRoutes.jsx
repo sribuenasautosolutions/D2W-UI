@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, Outlet } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import DashboardLayout from "../../owner/layouts/DashboardLayout";
 import ProtectedRoute from "../../auth/ProtectedRoute";
 
@@ -96,29 +96,17 @@ const CustomerDetailsPage = lazy(
   () => import("../../store/pages/CustomerDetailsPage")
 );
 
-const SettingsPage = lazy(
-  () => import("../../owner/pages/SettingsPage")
-);
-
-function DashboardShell() {
-  return (
-    <DashboardLayout>
-      <Suspense fallback={<div style={{ padding: "24px", color: "#64748b", fontSize: "14px" }}>Loading page…</div>}>
-        <Outlet />
-      </Suspense>
-    </DashboardLayout>
-  );
-}
-
 function StoreRoutes() {
   return (
-    <Routes>
-      <Route element={<DashboardShell />}>
+    <Suspense fallback={<div>Loading...</div>}>
+      <Routes>
         <Route
           path="/sales/proforma/:id/lead"
           element={
             <ProtectedRoute requiredPermissions={["PROFORMA.VIEW", "LEADS.VIEW"]}>
-              <LeadOfferPage />
+              <DashboardLayout>
+                <LeadOfferPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -127,7 +115,9 @@ function StoreRoutes() {
           path="/sales/leads/:id"
           element={
             <ProtectedRoute requiredPermissions={["LEADS.VIEW"]}>
-              <LeadDetails />
+              <DashboardLayout>
+                <LeadDetails />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -136,7 +126,9 @@ function StoreRoutes() {
           path="/dashboard"
           element={
             <ProtectedRoute requiredPermissions={["DASHBOARD.VIEW"]}>
-              <DashboardHome />
+              <DashboardLayout>
+                <DashboardHome />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -144,8 +136,19 @@ function StoreRoutes() {
         <Route
           path="/inventory"
           element={
-            <ProtectedRoute requiredPermissions={["INVENTORY.VIEW", "INVENTORY.ADJUST", "INVENTORY.TRANSFER", "BARCODES.PRINT"]}>
-              <InventoryPage />
+            <ProtectedRoute requiredPermissions={["INVENTORY.VIEW"]}>
+              <DashboardLayout>
+                <InventoryPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/inventory/products/:inventoryId/manage"
+          element={
+            <ProtectedRoute requiredPermissions={["INVENTORY.VIEW"]}>
+              <ProductManagePage />
             </ProtectedRoute>
           }
         />
@@ -153,8 +156,10 @@ function StoreRoutes() {
         <Route
           path="/purchases"
           element={
-            <ProtectedRoute requiredPermissions={["PURCHASE_ORDERS.VIEW", "PURCHASE_ORDERS.CREATE", "VENDORS.VIEW", "VENDORS.MANAGE"]}>
-              <PurchasesPage />
+            <ProtectedRoute requiredPermissions={["PURCHASE_ORDERS.VIEW", "VENDORS.VIEW"]}>
+              <DashboardLayout>
+                <PurchasesPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -163,7 +168,9 @@ function StoreRoutes() {
           path="/sales"
           element={
             <ProtectedRoute requiredPermissions={["SALES.VIEW"]}>
-              <SalesPage />
+              <DashboardLayout>
+                <SalesPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -172,7 +179,11 @@ function StoreRoutes() {
           path="/sales/leads"
           element={
             <ProtectedRoute requiredPermissions={["LEADS.VIEW"]}>
-              <LeadList />
+              <DashboardLayout>
+                <Suspense fallback={<div className="ref-kanban-empty-wrap" style={{ minHeight: "50vh", display: "flex", alignItems: "center", justifyContent: "center" }}><strong>Loading leads module...</strong></div>}>
+                  <LeadList />
+                </Suspense>
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -181,7 +192,9 @@ function StoreRoutes() {
           path="/sales/leads/chats"
           element={
             <ProtectedRoute requiredPermissions={["LEADS.VIEW", "WHATSAPP.VIEW"]}>
-              <WhatsAppChats />
+              <DashboardLayout>
+                <WhatsAppChats />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -190,7 +203,9 @@ function StoreRoutes() {
           path="/sales/leads/whatsapp"
           element={
             <ProtectedRoute requiredPermissions={["LEADS.VIEW", "WHATSAPP.VIEW"]}>
-              <WhatsAppConnect />
+              <DashboardLayout>
+                <WhatsAppConnect />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -199,7 +214,37 @@ function StoreRoutes() {
           path="/sales/leads/new"
           element={
             <ProtectedRoute requiredPermissions={["LEADS.CREATE"]}>
-              <LeadCreate />
+              <DashboardLayout>
+                <LeadCreate />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/sales/edit/:orderId"
+          element={
+            <ProtectedRoute requiredPermissions={["SALES.CREATE", "SALES.VIEW"]}>
+              <NewSalePage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/sales/new"
+          element={
+            <ProtectedRoute requiredPermissions={["SALES.CREATE"]}>
+              <NewSalePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/sales/import-items"
+          element={
+            <ProtectedRoute requiredPermissions={["SALES.CREATE"]}>
+              <DashboardLayout>
+                <SaleBulkUploadPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -208,7 +253,54 @@ function StoreRoutes() {
           path="/sales/proforma"
           element={
             <ProtectedRoute requiredPermissions={["PROFORMA.VIEW"]}>
-              <ProformaListPage />
+              <DashboardLayout>
+                <ProformaListPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/sales/proforma/new"
+          element={
+            <ProtectedRoute requiredPermissions={["PROFORMA.CREATE"]}>
+              <NewSalePage documentMode="PROFORMA" />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/sales/proforma/:id/edit"
+          element={
+            <ProtectedRoute requiredPermissions={["PROFORMA.CREATE"]}>
+              <NewSalePage documentMode="PROFORMA" />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/sales/proforma/:id"
+          element={
+            <ProtectedRoute requiredPermissions={["PROFORMA.VIEW"]}>
+              <ProformaViewPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/sales/invoice/:orderId"
+          element={
+            <ProtectedRoute requiredPermissions={["SALES.VIEW"]}>
+              <InvoicePage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/sales/payment/:orderId"
+          element={
+            <ProtectedRoute requiredPermissions={["SALES.PAYMENT", "SALES.VIEW"]}>
+              <PaymentPage />
             </ProtectedRoute>
           }
         />
@@ -217,7 +309,9 @@ function StoreRoutes() {
           path="/users"
           element={
             <ProtectedRoute requiredPermissions={["EMPLOYEES.VIEW"]}>
-              <UsersPage />
+              <DashboardLayout>
+                <UsersPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -227,7 +321,9 @@ function StoreRoutes() {
           path="/reports"
           element={
             <ProtectedRoute requiredPermissions={["REPORTS.VIEW"]}>
-              <StoreWiseReportPage />
+              <DashboardLayout>
+                <StoreWiseReportPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -236,7 +332,9 @@ function StoreRoutes() {
           path="/reports/inventory"
           element={
             <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "INVENTORY.VIEW"]}>
-              <InventoryReportPage />
+              <DashboardLayout>
+                <InventoryReportPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -245,7 +343,9 @@ function StoreRoutes() {
           path="/reports/sales"
           element={
             <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "SALES.VIEW"]}>
-              <SalesReportPage />
+              <DashboardLayout>
+                <SalesReportPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -254,7 +354,9 @@ function StoreRoutes() {
           path="/reports/low-stock"
           element={
             <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "INVENTORY.VIEW"]}>
-              <LowStockReportPage />
+              <DashboardLayout>
+                <LowStockReportPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -263,7 +365,9 @@ function StoreRoutes() {
           path="/reports/customers"
           element={
             <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "CUSTOMERS.VIEW"]}>
-              <CustomerReportPage />
+              <DashboardLayout>
+                <CustomerReportPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -271,8 +375,10 @@ function StoreRoutes() {
         <Route
           path="/roles"
           element={
-            <ProtectedRoute requiredPermissions={["ROLES.VIEW", "ROLES.CREATE", "ROLES.UPDATE", "ROLES.ASSIGN", "PERMISSIONS.VIEW"]}>
-              <RoleManagementPage />
+            <ProtectedRoute requiredPermissions={["ROLES.VIEW", "PERMISSIONS.VIEW"]}>
+              <DashboardLayout>
+                <RoleManagementPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -281,118 +387,15 @@ function StoreRoutes() {
           path="/reports/customers/:id"
           element={
             <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "CUSTOMERS.VIEW"]}>
-              <CustomerDetailsPage />
+              <DashboardLayout>
+                <CustomerDetailsPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
-
-        <Route
-          path="/settings/*"
-          element={
-            <ProtectedRoute requiredPermissions={["STORES.UPDATE"]}>
-              <SettingsPage />
-            </ProtectedRoute>
-          }
-        />
-      </Route>
-
-      <Route
-        path="/inventory/products/:inventoryId/manage"
-        element={
-          <Suspense fallback={<div>Loading...</div>}>
-            <ProtectedRoute requiredPermissions={["INVENTORY.VIEW"]}>
-              <ProductManagePage />
-            </ProtectedRoute>
-          </Suspense>
-        }
-      />
-
-      <Route
-        path="/sales/edit/:orderId"
-        element={
-          <Suspense fallback={<div>Loading...</div>}>
-            <ProtectedRoute requiredPermissions={["SALES.CREATE", "SALES.VIEW"]}>
-              <NewSalePage />
-            </ProtectedRoute>
-          </Suspense>
-        }
-      />
-
-      <Route
-        path="/sales/new"
-        element={
-          <Suspense fallback={<div>Loading...</div>}>
-            <ProtectedRoute requiredPermissions={["SALES.CREATE"]}>
-              <NewSalePage />
-            </ProtectedRoute>
-          </Suspense>
-        }
-      />
-
-      <Route
-        path="/sales/import-items"
-        element={
-          <Suspense fallback={<div>Loading...</div>}>
-            <SaleBulkUploadPage />
-          </Suspense>
-        }
-      />
-
-      <Route
-        path="/sales/proforma/new"
-        element={
-          <Suspense fallback={<div>Loading...</div>}>
-            <ProtectedRoute requiredPermissions={["PROFORMA.CREATE"]}>
-              <NewSalePage documentMode="PROFORMA" />
-            </ProtectedRoute>
-          </Suspense>
-        }
-      />
-
-      <Route
-        path="/sales/proforma/:id/edit"
-        element={
-          <Suspense fallback={<div>Loading...</div>}>
-            <ProtectedRoute requiredPermissions={["PROFORMA.CREATE"]}>
-              <NewSalePage documentMode="PROFORMA" />
-            </ProtectedRoute>
-          </Suspense>
-        }
-      />
-
-      <Route
-        path="/sales/proforma/:id"
-        element={
-          <Suspense fallback={<div>Loading...</div>}>
-            <ProtectedRoute requiredPermissions={["PROFORMA.VIEW"]}>
-              <ProformaViewPage />
-            </ProtectedRoute>
-          </Suspense>
-        }
-      />
-
-      <Route
-        path="/sales/invoice/:orderId"
-        element={
-          <Suspense fallback={<div>Loading...</div>}>
-            <ProtectedRoute requiredPermissions={["SALES.VIEW"]}>
-              <InvoicePage />
-            </ProtectedRoute>
-          </Suspense>
-        }
-      />
-
-      <Route
-        path="/sales/payment/:orderId"
-        element={
-          <Suspense fallback={<div>Loading...</div>}>
-            <ProtectedRoute requiredPermissions={["SALES.PAYMENT", "SALES.VIEW"]}>
-              <PaymentPage />
-            </ProtectedRoute>
-          </Suspense>
-        }
-      />
-    </Routes>
+        <Route path="*" element={<Navigate to="/unauthorized" replace />} />
+      </Routes>
+    </Suspense>
   );
 }
 

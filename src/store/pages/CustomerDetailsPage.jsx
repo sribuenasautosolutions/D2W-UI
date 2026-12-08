@@ -194,7 +194,7 @@ export default function CustomerDetailsPage() {
           <h1 style={S.pageTitle}>Customer Details</h1>
           <p style={S.pageSub}>Customer profile and purchase analysis</p>
         </div>
-        <button style={S.backBtn} onClick={() => navigate("/admin/reports/customers")}>← Back</button>
+        <button style={S.backBtn} onClick={() => navigate("/store/reports/customers")}>← Back</button>
       </div>
 
       {/* ── Profile Card ── */}
@@ -323,7 +323,7 @@ export default function CustomerDetailsPage() {
     cursor: "pointer",
     textDecoration: "underline",
   }}
-  onClick={() => navigate(`/admin/invoice/${order.orderId}`)}
+  onClick={() => navigate(`/store/sales/invoice/${order.orderId}`)}
 >
   INV-{String(order.orderId).padStart(6, "0")}
 </td>

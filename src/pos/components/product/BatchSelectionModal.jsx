@@ -9,7 +9,9 @@ function BatchSelectionModal({
 
     onClose,
 
-    onSelect
+    onSelect,
+
+    storeId
 
 }) {
 
@@ -27,7 +29,7 @@ function BatchSelectionModal({
 
         loadBatches();
 
-    }, [open, product]);
+    }, [open, product, storeId]);
 
     // Reset the confirmation state whenever the modal is reopened
     useEffect(() => {
@@ -40,7 +42,7 @@ function BatchSelectionModal({
 
             const data =
                 await getProductBatches(
-                    product.inventoryId
+                    product.inventoryId, storeId
                 );
 
             const availableBatches = Array.from(

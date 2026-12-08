@@ -34,14 +34,15 @@ const toBarcodeItems = (stockItems) =>
     .filter((item) => item.partNumber);
 
 function BarcodeGeneratePage() {
-  const { user, activeStoreId, hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
-  const isSuperAdmin = hasGlobalStoreManagementAuthority?.() || hasPermission?.("STORES.VIEW"); // Platform-level store access
+  const { hasPermission, activeStoreId } = useAuth();
+  // STORES.VIEW is used only for store dropdown visibility (platform-level store access)
+  // BARCODES.PRINT is required for actual barcode printing operations
+  const canViewAllStores = hasPermission?.("STORES.VIEW");
+  const canPrintBarcodes = hasPermission?.("BARCODES.PRINT");
 
   /* STORE */
   const [stores, setStores] = useState([]);
-  const [storeId, setStoreId] = useState(() =>
-    !isSuperAdmin && (activeStoreId || user?.storeId) ? String(activeStoreId || user.storeId) : ""
-  );
+  const [storeId, setStoreId] = useState(activeStoreId != null ? String(activeStoreId) : "");
   const [storesLoading, setStoresLoading] = useState(false);
 
   /* INVENTORY: only the rows of the CURRENT page are kept in memory */
@@ -84,7 +85,7 @@ function BarcodeGeneratePage() {
 
   /* LOAD STORES FOR PLATFORM ADMIN */
   useEffect(() => {
-    if (!isSuperAdmin) {
+    if (!canViewAllStores) {
       return;
     }
 
@@ -109,7 +110,7 @@ function BarcodeGeneratePage() {
     };
 
     loadStores();
-  }, [isSuperAdmin]);
+  }, [canViewAllStores]);
 
   /* BRANDS: small separate call, so the brand list does not need every row */
   useEffect(() => {
@@ -361,6 +362,11 @@ function BarcodeGeneratePage() {
       return;
     }
 
+    if (!canPrintBarcodes) {
+      window.alert("You do not have permission to print barcodes.");
+      return;
+    }
+
     try {
       setPrinting(true);
       setError("");
@@ -401,6 +407,11 @@ function BarcodeGeneratePage() {
       return;
     }
 
+    if (!canPrintBarcodes) {
+      window.alert("You do not have permission to print barcodes.");
+      return;
+    }
+
     const selectedItems = selectedIds
       .map((id) => selectedItemsRef.current.get(id))
       .filter(Boolean);
@@ -412,6 +423,11 @@ function BarcodeGeneratePage() {
   const handlePrintBrand = async () => {
     if (!selectedBrand) {
       window.alert("Please select a brand first.");
+      return;
+    }
+
+    if (!canPrintBarcodes) {
+      window.alert("You do not have permission to print barcodes.");
       return;
     }
 
@@ -554,7 +570,7 @@ function BarcodeGeneratePage() {
       <div className="barcode-toolbar">
 
         {/* SUPER ADMIN STORE */}
-        {isSuperAdmin && (
+        {canViewAllStores && (
           <select
             className="brand-select"
             value={storeId}
@@ -849,7 +865,7 @@ function BarcodeGeneratePage() {
                     colSpan="5"
                     className="empty-table-message"
                   >
-                    {isSuperAdmin
+                    {canViewAllStores
                       ? "Please select a store to view inventory barcodes."
                       : "Store is not assigned to this user."}
                   </td>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { getInventoryDetails, getCompatibleVehicles } from "../../services/productService";
+import { getInventoryDetails, getCompatibleVehicles, getProductBatches } from "../../services/productService";
 import { useCart } from "../context/CartContext";
+import { useAuth } from "../../auth/AuthContext";
 import BatchSelectionModal from "../components/product/BatchSelectionModal";
 import "./ProductDetailsPage.css";
 
@@ -9,6 +10,7 @@ function ProductDetailsPage({ inventoryId, embedded = false, onClose }) {
     const { id: routeId } = useParams();
     const id = inventoryId || routeId;
     console.log("route product id=", id);
+    const { activeStoreId } = useAuth();
 
     const [product, setProduct] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -17,18 +19,18 @@ function ProductDetailsPage({ inventoryId, embedded = false, onClose }) {
     const [openBatchModal, setOpenBatchModal] = useState(false);
 
     const { addToCart } = useCart();
-    
+
 
     useEffect(() => {
         loadProduct();
-    }, [id]);
+    }, [id, activeStoreId]);
 
     const loadProduct = async () => {
 
     try {
 
    const data =
-    await getInventoryDetails(id);
+    await getInventoryDetails(id, activeStoreId);
 
         console.log(
             "PRODUCT DETAILS = ",
@@ -224,6 +226,7 @@ console.log("FITMENTS LENGTH =", fitments?.length);
             <BatchSelectionModal
                 open={openBatchModal}
                 product={product}
+                storeId={activeStoreId}
                 onClose={() => setOpenBatchModal(false)}
                 onSelect={(batch) => {
                     addToCart({

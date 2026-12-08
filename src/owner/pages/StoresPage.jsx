@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { useAuthState } from "../../auth/AuthContext";
+import { useAuth } from "../../auth/AuthContext";
 import {
     ChevronLeft,
     ChevronRight,
@@ -27,13 +27,12 @@ import { clearStoresCache } from "../../services/storeService";
 import toast from "react-hot-toast";
 
 const emptyStore = {
+    organizationId: "",
     storeName: "",
     storeCode: "",
     ownerName: "",
     phone: "",
     email: "",
-    ownerPassword: "",
-    confirmOwnerPassword: "",
     address: "",
     district: "",
     state: "",
@@ -44,18 +43,20 @@ const emptyStore = {
 };
 
 function StoresPage() {
-    const { user: currentUser, hasPermission, hasGlobalStoreManagementAuthority } = useAuthState();
+    const { user: currentUser, hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
+    // P1: Platform Owner identity only (organization lists, SYSTEM roles and store deletion are
+    // Platform Owner-only on the backend); other capabilities follow backend permissions.
+    const isPlatformSuperAdmin = currentUser?.platformOwner === true;
     const canCreateStore = hasPermission?.("STORES.CREATE");
     const canUpdateStore = hasPermission?.("STORES.UPDATE");
-    const canDelegatePermissions = hasPermission?.("STORE_PERMISSIONS.DELEGATE") ||
+    const canDelegatePermissions = isPlatformSuperAdmin ||
+        hasPermission?.("STORE_PERMISSIONS.DELEGATE") ||
         hasPermission?.("PERMISSIONS.MANAGE") ||
-        hasPermission?.("PERMISSIONS.VIEW") ||
-        (typeof hasGlobalStoreManagementAuthority === "function" && hasGlobalStoreManagementAuthority());
-    const canDeleteStore = typeof hasGlobalStoreManagementAuthority === "function"
-        ? hasGlobalStoreManagementAuthority()
-        : false;
+        hasPermission?.("PERMISSIONS.VIEW");
+    const canDeleteStore = isPlatformSuperAdmin;
 
     const [stores, setStores] = useState([]);
+    const [authorizedOrganizations, setAuthorizedOrganizations] = useState([]);
     const [selectedId, setSelectedId] = useState(null);
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("ALL");
@@ -80,8 +81,6 @@ function StoresPage() {
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [fieldErrors, setFieldErrors] = useState({});
-    const [showInitialPassword, setShowInitialPassword] = useState(false);
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
     // 3-dots action menu popover
     const [actionMenuStoreId, setActionMenuStoreId] = useState(null);
@@ -165,6 +164,53 @@ function StoresPage() {
 
         return () => window.clearTimeout(timer);
     }, [loadStores]);
+
+    useEffect(() => {
+        let mounted = true;
+        const loadOrganizations = async () => {
+            try {
+                let orgs = [];
+                if (isPlatformSuperAdmin) {
+                    const res = await api.get("/access-control/organizations");
+                    orgs = (Array.isArray(res.data) ? res.data : [])
+                        .filter((o) => o && o.id != null && o.isActive !== false && o.active !== false)
+                        .map((o) => ({ id: o.id, name: o.name }));
+                } else {
+                    const res = await api.get("/access-control/organizations/my-memberships");
+                    const memberships = Array.isArray(res.data)
+                        ? res.data
+                        : (Array.isArray(currentUser?.organizationMemberships) ? currentUser.organizationMemberships : []);
+                    orgs = memberships
+                        .filter((m) => m && m.organizationId != null && (m.status == null || m.status === "ACTIVE"))
+                        .map((m) => ({
+                            id: m.organizationId,
+                            name: m.organizationName || `Organization #${m.organizationId}`,
+                        }));
+                }
+                if (mounted) {
+                    setAuthorizedOrganizations(orgs);
+                }
+            } catch {
+                if (mounted) {
+                    const fallback = Array.isArray(currentUser?.organizationMemberships)
+                        ? currentUser.organizationMemberships
+                            .filter((m) => m && m.organizationId != null)
+                            .map((m) => ({
+                                id: m.organizationId,
+                                name: m.organizationName || `Organization #${m.organizationId}`,
+                            }))
+                        : [];
+                    setAuthorizedOrganizations(fallback);
+                }
+            }
+        };
+        if (canCreateStore) {
+            loadOrganizations();
+        }
+        return () => {
+            mounted = false;
+        };
+    }, [canCreateStore, isPlatformSuperAdmin, currentUser]);
 
     const selected = stores.find((s) => s.id === selectedId) || null;
 
@@ -290,14 +336,15 @@ function StoresPage() {
      * ---------------------------------------------------------
      */
     const openCreate = () => {
-        setForm({ ...emptyStore });
+        setForm({
+            ...emptyStore,
+            organizationId: authorizedOrganizations.length === 1 ? String(authorizedOrganizations[0].id) : "",
+        });
         originalEditFormRef.current = null;
         lastPincodeLookupRef.current = null;
         pincodeRequestRef.current += 1;
         setModal("create");
         setFieldErrors({});
-        setShowInitialPassword(false);
-        setShowConfirmPassword(false);
         setMessage({ type: "", text: "" });
     };
 
@@ -306,13 +353,12 @@ function StoresPage() {
         if (!target) return;
 
         const editForm = {
+            organizationId: target.organizationId ? String(target.organizationId) : "",
             storeName: target.storeName || "",
             storeCode: target.storeCode || "",
             ownerName: target.ownerName || "",
             phone: target.phone || "",
             email: target.email || "",
-            ownerPassword: "",
-            confirmOwnerPassword: "",
             address: target.address || "",
             district: target.district || "",
             state: target.state || "",
@@ -329,8 +375,6 @@ function StoresPage() {
         setForm(editForm);
         setModal("edit");
         setFieldErrors({});
-        setShowInitialPassword(false);
-        setShowConfirmPassword(false);
         setMessage({ type: "", text: "" });
     };
 
@@ -360,8 +404,15 @@ function StoresPage() {
         setMessage({ type: "", text: "" });
         setFieldErrors({});
 
+        if (modal === "create" && !form.organizationId) {
+            setSaving(false);
+            setFieldErrors({ organizationId: "Organization is required" });
+            return;
+        }
+
         const payload = {
             ...form,
+            organizationId: form.organizationId ? Number(form.organizationId) : null,
             storeName: form.storeName.trim(),
             ownerName: form.ownerName.trim(),
             email: form.email.trim(),
@@ -381,8 +432,7 @@ function StoresPage() {
                 toast.success("Store created successfully!");
             } else {
                 delete payload.country;
-                delete payload.ownerPassword;
-                delete payload.confirmOwnerPassword;
+                delete payload.organizationId;
 
                 const original = originalEditFormRef.current || {};
                 const changedPayload = Object.fromEntries(
@@ -971,6 +1021,34 @@ function StoresPage() {
                                     </div>
                                 )}
 
+                                {/* ORGANIZATION SELECTOR (CREATE STORE) */}
+                                {modal === "create" && (
+                                    <div>
+                                        <label className="block text-sm font-semibold text-black mb-1.5" htmlFor="storeOrganizationId">
+                                            Organization *
+                                        </label>
+                                        <select
+                                            id="storeOrganizationId"
+                                            required
+                                            value={form.organizationId}
+                                            onChange={(e) => updateField("organizationId", e.target.value)}
+                                            className={`store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 cursor-pointer ${
+                                                fieldErrors.organizationId ? "border-rose-500! bg-rose-50/20" : ""
+                                            }`}
+                                        >
+                                            <option value="">Select organization...</option>
+                                            {authorizedOrganizations.map((org) => (
+                                                <option key={org.id} value={org.id}>
+                                                    {org.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {fieldErrors.organizationId && (
+                                            <p className="text-xs text-rose-600 mt-1">{fieldErrors.organizationId}</p>
+                                        )}
+                                    </div>
+                                )}
+
                                 {/* ROW 1: STORE NAME & STORE CODE */}
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
@@ -1044,67 +1122,6 @@ function StoresPage() {
                                         )}
                                     </div>
                                 </div>
-
-                                {/* PASSWORD (FOR CREATE STORE ONLY) WITH EYE ICON TOGGLE */}
-                                {modal === "create" && (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        <div>
-                                            <label className="block text-sm font-semibold text-black mb-1.5">
-                                                Initial Password *
-                                            </label>
-                                            <div className="relative">
-                                                <input
-                                                    type={showInitialPassword ? "text" : "password"}
-                                                    placeholder="Min 8 characters"
-                                                    value={form.ownerPassword}
-                                                    onChange={(e) => updateField("ownerPassword", e.target.value)}
-                                                    className={`store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 pr-11 ${
-                                                        fieldErrors.ownerPassword ? "border-rose-500!" : ""
-                                                    }`}
-                                                />
-                                                <button
-                                                    type="button"
-                                                    title={showInitialPassword ? "Hide password" : "Show password"}
-                                                    onClick={() => setShowInitialPassword((s) => !s)}
-                                                    className="password-eye-btn absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                                                >
-                                                    {showInitialPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                                                </button>
-                                            </div>
-                                            {fieldErrors.ownerPassword && (
-                                                <p className="text-xs text-rose-600 mt-1">{fieldErrors.ownerPassword}</p>
-                                            )}
-                                        </div>
-
-                                        <div>
-                                            <label className="block text-sm font-semibold text-black mb-1.5">
-                                                Confirm Password *
-                                            </label>
-                                            <div className="relative">
-                                                <input
-                                                    type={showConfirmPassword ? "text" : "password"}
-                                                    placeholder="Repeat password"
-                                                    value={form.confirmOwnerPassword}
-                                                    onChange={(e) => updateField("confirmOwnerPassword", e.target.value)}
-                                                    className={`store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 pr-11 ${
-                                                        fieldErrors.confirmOwnerPassword ? "border-rose-500!" : ""
-                                                    }`}
-                                                />
-                                                <button
-                                                    type="button"
-                                                    title={showConfirmPassword ? "Hide password" : "Show password"}
-                                                    onClick={() => setShowConfirmPassword((s) => !s)}
-                                                    className="password-eye-btn absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                                                >
-                                                    {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                                                </button>
-                                            </div>
-                                            {fieldErrors.confirmOwnerPassword && (
-                                                <p className="text-xs text-rose-600 mt-1">{fieldErrors.confirmOwnerPassword}</p>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
 
                                 {/* ROW 3: PHONE & GSTIN */}
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

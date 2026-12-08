@@ -110,9 +110,8 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
   const invoicePath = `${salesBase || "/pos"}/invoice/${orderId}`;
   const newSalePath = salesBase ? `${salesBase}/new` : "/pos";
   const { clearCart } = useCart();
-  const { hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
-  const isSuperAdmin = Boolean(hasGlobalStoreManagementAuthority?.());
-  const canRecordPayment = isSuperAdmin || Boolean(hasPermission?.("SALES.PAYMENT"));
+  const { user: authUser, hasPermission } = useAuth();
+  const canRecordPayment = hasPermission?.("SALES.PAYMENT");
   const user = getUser();
 
   /* ---------- Invoice header (loaded from backend) ---------- */

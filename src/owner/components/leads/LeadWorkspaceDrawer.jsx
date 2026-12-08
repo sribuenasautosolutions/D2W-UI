@@ -321,6 +321,10 @@ function HistoryTab({ lead }) {
 
 /* ---------- the drawer ---------- */
 export default function LeadWorkspaceDrawer({ lead, stage, userRole, initialTab = null, onClose, onUpdated, onToast, onEditLead, onChatActivity }) {
+    const { user, hasPermission, hasPlatformStoreReach } = useAuth();
+    const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+    const showChat = isSuperAdmin || Boolean(hasPermission?.("WHATSAPP.VIEW"));
+
     const [full, setFull] = useState(null);
     const [conversation, setConversation] = useState(undefined); // undefined = loading, null = no chat
     const [tab, setTab] = useState(() => {
@@ -336,16 +340,6 @@ export default function LeadWorkspaceDrawer({ lead, stage, userRole, initialTab 
     const [lostNote, setLostNote] = useState("");
     const [busy, setBusy] = useState(false);
     const [lostError, setLostError] = useState("");
-
-    // Shared state with embedded procurement and follow-up drawer
-    const { hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
-    const [workspaceItemsCount, setWorkspaceItemsCount] = useState(lead.items?.length || 0);
-    const [isEditingCustomer, setIsEditingCustomer] = useState(false);
-    const showChat = Boolean(
-        hasGlobalStoreManagementAuthority?.() ||
-        hasPermission?.("WHATSAPP.VIEW") ||
-        hasPermission?.("LEADS.VIEW")
-    );
 
     const leadId = lead.id;
     const closed = stage === "WON" || stage === "LOST";
