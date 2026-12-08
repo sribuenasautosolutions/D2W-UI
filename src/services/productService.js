@@ -1,79 +1,57 @@
-    import api from "./api";
-    const activeStoreId = (user) =>
-        user?.role === "SUPER_ADMIN"
-            ? localStorage.getItem("pos_store_id")
-            : user?.storeId;
-    /*
-    |--------------------------------------------------------------------------
-    | GET PRODUCTS BY VEHICLE VARIANT
-    |--------------------------------------------------------------------------
-    */
-    export const getProductsByVariant =
-        async (variantId) => {
+import api from "./api";
 
-            const user =
-                JSON.parse(
-                    localStorage.getItem("user")
-                );
+/*
+|--------------------------------------------------------------------------
+| GET PRODUCTS BY VEHICLE VARIANT
+|--------------------------------------------------------------------------
+*/
+export const getProductsByVariant =
+    async (variantId, storeId) => {
 
-            const response =
-                await api.get(
-                    "/fitment/products",
-                    {
-                        params: {
-                            storeId: activeStoreId(user),
-                            variantId
-                        }
-                    }
-                );
-
-            return response.data; 
-        };
-
-
-
-    export const getAllProducts =
-        async (page = 0, size = 9) => {
-
-
-
-            const user =
-                JSON.parse(
-                    localStorage.getItem("user")
-                );
-
-            /*
-            |--------------------------------------------------------------------------
-            | STORE INVENTORY API
-            |--------------------------------------------------------------------------
-            */
-
-            const response =
+        const response =
             await api.get(
-        `/store-inventory/store/${activeStoreId(user)}/paged`,
-        { params: { page, size, onlyAvailable: true } }
-    );
+                "/fitment/products",
+                {
+                    params: {
+                        storeId,
+                        variantId
+                    }
+                }
+            );
 
-            return response.data;
-        };
+        return response.data;
+    };
 
-    /*
-    |--------------------------------------------------------------------------
-    | GET PRODUCT DETAILS
-    |--------------------------------------------------------------------------
-    */
 
- export const getInventoryDetails = async (inventoryId) => {
+export const getAllProducts =
+    async (page = 0, size = 9, storeId) => {
 
-    const user = JSON.parse(
-        localStorage.getItem("user")
-    );
+        const response =
+           await api.get(
+    `/store-inventory/store/${storeId}`, {
+        params: {
+            page,
+            size
+        }
+    }
+);
+
+        return response.data;
+    };
+
+/*
+|--------------------------------------------------------------------------
+| GET PRODUCT DETAILS
+|--------------------------------------------------------------------------
+*/
+
+export const getInventoryDetails = async (inventoryId, storeId) => {
 
     const response = await api.get(
         "/store-inventory/product-details",
         {
             params: {
-                storeId: activeStoreId(user),
+                storeId,
                 inventoryId
             }
         }
@@ -82,58 +60,55 @@
     return response.data;
 };
 
-    /*
-    |--------------------------------------------------------------------------
-    | SEARCH PRODUCTS
-    |--------------------------------------------------------------------------
-    */
+/*
+|--------------------------------------------------------------------------
+| SEARCH PRODUCTS
+|--------------------------------------------------------------------------
+*/
 
-   export const searchProducts = async (text, storeId, signal) => {
+export const searchProducts = async (text, storeId, signal) => {
     const response = await api.get(
         `/store-inventory/store/${storeId}/paged`,
         { params: { search: text, page: 0, size: 50, onlyAvailable: true }, signal }
     );
     return response.data.content || [];
 };
-        export const getCompatibleVehicles =
-        async (productId) => {
 
-            const response =
-            await api.get(
-        "/fitment/product",
-                    {
-                        params: {
-                            productId
-                        }
-                    }
-                );
+export const getCompatibleVehicles =
+    async (productId) => {
 
-            return response.data;
-        };
-        /*
-    |--------------------------------------------------------------------------
-    | GET PRODUCT BATCHES
-    |--------------------------------------------------------------------------
-    */
+        const response =
+           await api.get(
+    "/fitment/product",
+            {
+                params: {
+                    productId
+                }
+            }
+        );
 
-    export const getProductBatches =
-        async (inventoryId) => {
+        return response.data;
+    };
 
-            const user =
-                JSON.parse(
-                    localStorage.getItem("user")
-                );
+/*
+|--------------------------------------------------------------------------
+| GET PRODUCT BATCHES
+|--------------------------------------------------------------------------
+*/
 
-            const response =
-            await api.get(
-        "/store-inventory/product-batches",
-                    {
-                        params: {
-                            storeId: activeStoreId(user),
-                            inventoryId
-                        }
-                    }
-                );
+export const getProductBatches =
+    async (productId, storeId) => {
 
-            return response.data;
-        };
+        const response =
+           await api.get(
+    "/store-inventory/product-batches",
+            {
+                params: {
+                    storeId,
+                    productId
+                }
+            }
+        );
+
+        return response.data;
+    };

@@ -1,71 +1,52 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
+import { resolveAuthContextFlags } from "../utils/navigationResolver";
 
-// Normalize role name - handles variations like "SUPER_ADMIN", "Super Administrator", "SUPER ADMINISTRATOR"
-function normalizeRoleName(role) {
-    if (!role) return "";
-    const normalized = role.toUpperCase().trim();
-    // Map various name formats to standard form
-    if (normalized === "SUPER_ADMIN" || normalized === "SUPER ADMINISTRATOR") {
-        return "SUPER_ADMIN";
-    }
-    if (normalized === "STORE_OWNER" || normalized === "STORE MANAGER") {
-        return "STORE_OWNER";
-    }
-    if (normalized === "CASHIER") {
-        return "CASHIER";
-    }
-    if (normalized === "SALESPERSON" || normalized === "STORE SALESPERSON") {
-        return "SALESPERSON";
-    }
-    if (normalized === "PROCUREMENT" || normalized === "PROCUREMENT SPECIALIST") {
-        return "PROCUREMENT";
-    }
-    if (normalized === "USER") {
-        return "USER";
-    }
-    return normalized;
-}
+function ProtectedRoute({ children, requiredPermissions, allowOrgAdminAppointment = false, allowPrimaryAdmin = false }) {
 
-function ProtectedRoute({ children, allowedRoles, requiredPermissions }) {
-
-    const { user, hasAnyPermission } = useAuth();
+    const { user, permissions, platformScope, permissionsLoading, scopeLoading, storesLoading, hasAnyPermission } = useAuth();
 
     // Not logged in
     if (!user) {
         return <Navigate to="/login" replace />;
     }
 
-    const role = normalizeRoleName(user.role);
+    // P1: Platform Owner is NOT exempt from route permissions. Administrative authority does not
+    // imply operational permissions; the backend-provided permission list (which includes the
+    // Platform Owner's administrative permissions and any explicitly assigned store permissions
+    // for the selected store) is the single source of truth here, exactly as on the backend.
 
-    // USER role (or no role) has minimal access - deny all restricted routes
-    if (role === "USER" || !role) {
-        return <Navigate to="/unauthorized" replace />;
+    if (permissionsLoading || scopeLoading || storesLoading) {
+        return <div role="status" style={{ padding: "24px", textAlign: "center" }}>Loading permissions…</div>;
     }
 
-    const hasRoleRestriction = Array.isArray(allowedRoles) && allowedRoles.length > 0;
     const hasPermissionRestriction =
         Array.isArray(requiredPermissions) && requiredPermissions.length > 0;
 
-    const normalizedAllowedRoles = hasRoleRestriction
-        ? allowedRoles.map((r) => normalizeRoleName(r))
-        : [];
-
-    const roleAllowed = hasRoleRestriction && normalizedAllowedRoles.includes(role);
     const permissionAllowed =
         hasPermissionRestriction && hasAnyPermission(requiredPermissions);
 
     // Configurable RBAC: Permission restriction is primary and mandatory.
     // If permission restriction is present, the user must hold at least one required permission.
+    // Narrow, opt-in exception used only by the Organization Admin route: an ACTIVE Platform Admin
+    // with appointment delegation and an active organization scope may open the appointment view.
+    // The backend still authorizes every read and the appointment itself.
+    const routeFlags = resolveAuthContextFlags({ user, permissions, platformScope });
+    const appointmentAllowed =
+        allowOrgAdminAppointment === true && routeFlags.canAppointOrgAdmins === true;
+    // Narrow, opt-in exception used only by the Organization Admin route: an active Organization
+    // Primary Admin enters through its organization-admin authority (backend re-checks every call).
+    const primaryAdminAllowed =
+        allowPrimaryAdmin === true && routeFlags.isActivePrimaryAdmin === true;
+
     if (hasPermissionRestriction) {
-        if (!permissionAllowed) {
-            return <Navigate to="/unauthorized" replace />;
-        }
-    } else if (hasRoleRestriction) {
-        if (!roleAllowed) {
+        if (!permissionAllowed && !appointmentAllowed && !primaryAdminAllowed) {
             return <Navigate to="/unauthorized" replace />;
         }
     }
+
+    // If no permission restriction, allow authenticated users through
+    // (public routes and unprotected areas handle their own logic)
 
     return children;
 }

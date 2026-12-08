@@ -1,346 +1,10 @@
-// import {
-//     useState
-// }
-// from "react";
-
-// import {
-//     useNavigate
-// }
-// from "react-router-dom";
-
-// import {
-//     Eye, EyeOff
-// }
-// from "lucide-react";
-
-// import {
-//     loginUser
-// }
-// from "../services/authService";
-
-// function LoginPage() {
-
-//     const navigate =
-//         useNavigate();
-
-//     const [email, setEmail] =
-//         useState("");
-
-//     const [password, setPassword] =
-//         useState("");
-
-//     const [showPassword, setShowPassword] =
-//         useState(false);
-
-//     const [loading, setLoading] =
-//         useState(false);
-
-//     const [loginError, setLoginError] =
-//         useState("");
-
-//     const handleLogin =
-//         async (e) => {
-
-//             e.preventDefault();
-
-//             try {
-
-//                 setLoading(true);
-//                 setLoginError("");
-
-//                 const response =
-//                     await loginUser({
-
-//                         email: email.trim().toLowerCase(),
-//                         password
-//                     });
-
-              
-
-//                 localStorage.setItem(
-//                     "user",
-//                     JSON.stringify(response)
-//                 );
-
-
-//                 if (response.role === "SUPER_ADMIN") {
-
-//     navigate("/owner/dashboard");
-
-// }
-// else if (response.role === "STORE_OWNER") {
-
-//     navigate("/store/dashboard");
-
-// }
-// else if (response.role === "CASHIER") {
-
-//     navigate("/pos");
-
-// }
-
-
-//             } catch(error) {
-
-//                 const data = error.response?.data;
-//                 setLoginError(
-//                     data?.message || data?.error ||
-//                     (Array.isArray(data?.errors) ? data.errors.join(", ") : "") ||
-//                     (typeof data === "string" ? data : "") ||
-//                     "Unable to sign in. Please try again."
-//                 );
-
-//             } finally {
-
-//                 setLoading(false);
-//             }
-//         };
-
-//     return (
-
-//         <div
-//             style={{
-//                 minHeight: "100vh",
-//                 display: "flex",
-//                 justifyContent: "center",
-//                 alignItems: "center",
-//                 background:
-//                     "linear-gradient(135deg,#0f172a,#111827,#1e293b)",
-//                 padding: "20px"
-//             }}
-//         >
-
-//             <div
-//                 style={{
-//                     width: "100%",
-//                     maxWidth: "430px",
-//                     background: "#ffffff",
-//                     borderRadius: "24px",
-//                     padding: "40px",
-//                     boxShadow:
-//                         "0 20px 60px rgba(0,0,0,0.35)"
-//                 }}
-//             >
-
-//                 <div
-//                     style={{
-//                         textAlign: "center",
-//                         marginBottom: "35px"
-//                     }}
-//                 >
-
-//                     <h1
-//                         style={{
-//                             fontSize: "34px",
-//                             fontWeight: "700",
-//                             color: "#111827",
-//                             marginBottom: "10px"
-//                         }}
-//                     >
-
-//                         D2W Smart Store
-
-//                     </h1>
-
-//                     <p
-//                         style={{
-//                             color: "#6b7280",
-//                             fontSize: "15px"
-//                         }}
-//                     >
-
-//                         Automobile Spare Parts POS System
-
-//                     </p>
-
-//                 </div>
-
-//                 <form onSubmit={handleLogin}>
-
-//                     {loginError && (
-//                         <div style={{
-//                             marginBottom: "18px",
-//                             padding: "12px 14px",
-//                             border: "1px solid #fecaca",
-//                             borderRadius: "8px",
-//                             background: "#fef2f2",
-//                             color: "#b91c1c",
-//                             fontSize: "14px"
-//                         }}>
-//                             {loginError}
-//                         </div>
-//                     )}
-
-//                     <div
-//                         style={{
-//                             marginBottom: "22px"
-//                         }}
-//                     >
-
-//                         <label
-//                             style={{
-//                                 display: "block",
-//                                 marginBottom: "8px",
-//                                 fontWeight: "600",
-//                                 color: "#374151"
-//                             }}
-//                         >
-
-//                             Email Address
-
-//                         </label>
-
-//                         <input
-//                             required
-//                             type="email"
-//                             placeholder="Enter your email"
-//                             value={email}
-//                             onChange={(e) =>
-//                                 setEmail(e.target.value)
-//                             }
-//                             style={{
-//                                 width: "100%",
-//                                 padding: "15px",
-//                                 borderRadius: "12px",
-//                                 border: "1px solid #d1d5db",
-//                                 fontSize: "15px",
-//                                 outline: "none",
-//                                 boxSizing: "border-box"
-//                             }}
-//                         />
-
-//                     </div>
-
-//                     <div
-//                         style={{
-//                             marginBottom: "28px"
-//                         }}
-//                     >
-
-//                         <label
-//                             style={{
-//                                 display: "block",
-//                                 marginBottom: "8px",
-//                                 fontWeight: "600",
-//                                 color: "#374151"
-//                             }}
-//                         >
-
-//                             Password
-
-//                         </label>
-
-//                         <div
-//                             style={{
-//                                 position: "relative"
-//                             }}
-//                         >
-
-//                             <input
-//                                 required
-//                                 type={showPassword ? "text" : "password"}
-//                                 placeholder="Enter your password"
-//                                 value={password}
-//                                 onChange={(e) =>
-//                                     setPassword(e.target.value)
-//                                 }
-//                                 style={{
-//                                     width: "100%",
-//                                     padding: "15px",
-//                                     paddingRight: "46px",
-//                                     borderRadius: "12px",
-//                                     border: "1px solid #d1d5db",
-//                                     fontSize: "15px",
-//                                     outline: "none",
-//                                     boxSizing: "border-box"
-//                                 }}
-//                             />
-
-//                             <button
-//                                 type="button"
-//                                 onClick={() =>
-//                                     setShowPassword((current) => !current)
-//                                 }
-//                                 aria-label={showPassword ? "Hide password" : "Show password"}
-//                                 style={{
-//                                     position: "absolute",
-//                                     right: "12px",
-//                                     top: "50%",
-//                                     transform: "translateY(-50%)",
-//                                     border: "none",
-//                                     background: "none",
-//                                     padding: "4px",
-//                                     display: "flex",
-//                                     alignItems: "center",
-//                                     justifyContent: "center",
-//                                     color: "#6b7280",
-//                                     cursor: "pointer"
-//                                 }}
-//                             >
-
-//                                 {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-
-//                             </button>
-
-//                         </div>
-
-//                     </div>
-
-//                     <button
-//                         type="submit"
-//                         disabled={loading}
-//                         style={{
-//                             width: "100%",
-//                             padding: "15px",
-//                             border: "none",
-//                             borderRadius: "14px",
-//                             background:
-//                                 "linear-gradient(135deg,#2563eb,#1d4ed8)",
-//                             color: "white",
-//                             fontSize: "16px",
-//                             fontWeight: "600",
-//                             cursor: "pointer",
-//                             transition: "0.3s"
-//                         }}
-//                     >
-
-//                         {
-//                             loading
-//                                 ? "Signing In..."
-//                                 : "Login"
-//                         }
-
-//                     </button>
-
-//                 </form>
-
-//                 <div
-//                     style={{
-//                         marginTop: "30px",
-//                         textAlign: "center",
-//                         color: "#9ca3af",
-//                         fontSize: "13px"
-//                     }}
-//                 >
-
-//                     D2W Smart Store ERP © 2026
-
-//                 </div>
-
-//             </div>
-
-//         </div>
-//     );
-// }
-
-// export default LoginPage;
-
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { loginUser } from "../services/authService";
 import { useAuth } from "../auth/AuthContext";
+import api from "../services/api";
+import { resolveWorkspaceHome } from "../utils/navigationResolver";
 import "./LoginPage.css";
 
 function extractPermissions(rawPermissions) {
@@ -354,22 +18,6 @@ function extractPermissions(rawPermissions) {
             return "";
         })
         .filter(Boolean);
-}
-
-function resolveOwnerRoute(perms) {
-    if (perms.includes("DASHBOARD.VIEW") || perms.includes("STORES.UPDATE")) {
-        return "/owner/dashboard";
-    }
-    if (perms.some((p) => p.startsWith("STORES."))) {
-        return "/owner/stores";
-    }
-    if (perms.some((p) => p.startsWith("EMPLOYEES."))) {
-        return "/owner/users";
-    }
-    if (perms.some((p) => p.startsWith("ROLES.") || p.startsWith("PERMISSIONS."))) {
-        return "/owner/roles";
-    }
-    return "/unauthorized";
 }
 
 function LoginPage() {
@@ -396,21 +44,56 @@ function LoginPage() {
 
             loginSession(response);
 
-            const role = (response.role || "").toUpperCase();
-            const responsePermissions = extractPermissions(response.permissions);
-            if (role === "SUPER_ADMIN" || role === "SUPER ADMINISTRATOR") {
-                navigate(resolveOwnerRoute(responsePermissions));
-            } else if (role === "STORE_OWNER" || role === "STORE MANAGER") {
-                navigate("/store/dashboard");
-            } else if (role === "CASHIER" || role === "STORE CASHIER") {
-                navigate("/pos");
-            } else if (role === "SALESPERSON" || role === "STORE SALESPERSON") {
-                navigate("/salesperson/dashboard");
-            } else if (role === "PROCUREMENT" || role === "PROCUREMENT SPECIALIST") {
-                navigate("/procurement/dashboard");
-            } else {
-                navigate(resolveOwnerRoute(responsePermissions));
+            const responsePermissions = extractPermissions(response?.permissions);
+            const isPlatformOwner = response?.platformOwner === true;
+
+            if (isPlatformOwner) {
+                navigate(resolveWorkspaceHome({ user: response, permissions: responsePermissions }));
+                return;
             }
+
+            let scopeData = null;
+            try {
+                const scopeRes = await api.get("/platform-admins/me/scope");
+                scopeData = scopeRes?.data || null;
+            } catch {
+                scopeData = null;
+            }
+
+            const isPlatformAdmin = scopeData?.authorized === true;
+
+            let authorizedStores = [];
+            if (isPlatformAdmin) {
+                authorizedStores = (scopeData?.stores || []).map((s) => ({
+                    id: s.id,
+                    storeName: s.name,
+                    storeCode: s.code,
+                }));
+            } else {
+                try {
+                    const storesRes = await api.get("/access-control/stores");
+                    authorizedStores = Array.isArray(storesRes?.data) ? storesRes.data : [];
+                } catch {
+                    authorizedStores = [];
+                }
+            }
+
+            // P3 (M4): the initial Store context comes only from the backend-authorized store list
+            // (the single authorized store is auto-selected, as AuthContext does); the legacy
+            // response.storeId never selects a store.
+            const initialStoreId =
+                authorizedStores.length === 1 && authorizedStores[0]?.id != null
+                    ? Number(authorizedStores[0].id)
+                    : null;
+
+            const target = resolveWorkspaceHome({
+                user: response,
+                permissions: responsePermissions,
+                activeStoreId: initialStoreId,
+                platformScope: scopeData,
+                accessibleStores: authorizedStores,
+            });
+            navigate(target);
         } catch (error) {
             const data = error.response?.data;
 
@@ -500,9 +183,7 @@ function LoginPage() {
                             <button
                                 type="button"
                                 onClick={() =>
-                                    setShowPassword(
-                                        (current) => !current
-                                    )
+                                    setShowPassword((current) => !current)
                                 }
                                 aria-label={
                                     showPassword

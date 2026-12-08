@@ -423,15 +423,14 @@ function useResizableColumns({ tableKey, columnsConfig, tableRef }) {
    Main component
    ========================================================= */
 function ManualStockReceipt() {
-  const { user: authUser, hasPermission } = useAuth();
-  const user = authUser || getUser();
-  const isSuperAdmin = user.role === "SUPER_ADMIN";
-  const isStoreOwner = user.role === "STORE_OWNER";
-  const canCreateBill = isSuperAdmin || isStoreOwner || hasPermission?.("PURCHASE_ORDERS.CREATE");
+  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach, activeStoreId } = useAuth();
+  const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+  // Pure permission-based authorization for bill creation
+  const canCreateBill = hasPermission?.("PURCHASE_ORDERS.CREATE");
 
   const [rows, setRows] = useState([emptyRow()]);
   const [stores, setStores] = useState([]);
-  const [storeId, setStoreId] = useState(user.storeId ? String(user.storeId) : "");
+  const [storeId, setStoreId] = useState(activeStoreId != null ? String(activeStoreId) : "");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
 

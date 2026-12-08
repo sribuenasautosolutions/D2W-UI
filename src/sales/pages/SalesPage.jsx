@@ -10,6 +10,7 @@ import {
 import SalesInvoiceTable from "../components/SalesInvoiceTable";
 import apiclient from "../../services/apiclient";
 import { getActiveStoresCached } from "../../services/storeService";
+import SelectStoreNotice from "../../components/SelectStoreNotice";
 import "./SalesPage.css";
 const localDateValue = (value = new Date()) => {
     const date = new Date(value);
@@ -37,20 +38,18 @@ export default function SalesPage() {
 
     const navigate = useNavigate();
 
-    const { user: authUser, hasPermission } = useAuth();
+    const { user: authUser, hasPermission, hasPlatformStoreReach, activeStoreId } = useAuth();
     const user = authUser || readUser();
 
-    const isSuperAdmin = user?.role === "SUPER_ADMIN";
-    const isStoreOwner = user?.role === "STORE_OWNER";
-    const isCashier = user?.role === "CASHIER";
-    const canCreateSale = isSuperAdmin || isStoreOwner || isCashier || hasPermission?.("SALES.CREATE");
+    const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+    const canCreateSale = hasPermission?.("SALES.CREATE");
 
 
     const displayName =
         user?.fullName ||
         user?.name ||
         user?.username ||
-        (isSuperAdmin ? "Super Admin" : "User");
+        (isPlatformSuperAdmin ? "Super Admin" : "User");
 
     const initials =
         displayName
@@ -65,9 +64,9 @@ export default function SalesPage() {
 
     const [selectedStoreId, setSelectedStoreId] =
         useState(
-            isSuperAdmin
+            isPlatformSuperAdmin
                 ? ""
-                : String(user?.storeId || "")
+                : (activeStoreId != null ? String(activeStoreId) : "")
         );
 
     const [sales, setSales] = useState([]);
@@ -85,12 +84,18 @@ export default function SalesPage() {
         useState("");
 
 
+    // P3 (M4): store users follow the validated activeStoreId chosen in the store switcher.
+    useEffect(() => {
+        if (isPlatformSuperAdmin) return;
+        setSelectedStoreId(activeStoreId != null ? String(activeStoreId) : "");
+    }, [isPlatformSuperAdmin, activeStoreId]);
+
     /*
      * Load stores only for SUPER_ADMIN.
      */
     useEffect(() => {
 
-        if (!isSuperAdmin) {
+        if (!isPlatformSuperAdmin) {
             return;
         }
 
@@ -125,7 +130,7 @@ export default function SalesPage() {
 
         loadStores();
 
-    }, [isSuperAdmin]);
+    }, [isPlatformSuperAdmin]);
 
 
     /*
@@ -178,7 +183,7 @@ const loadSales = useCallback(
          * STORE_OWNER must have a store.
          */
         if (
-            !isSuperAdmin &&
+            !isPlatformSuperAdmin &&
             !selectedStoreId
         ) {
             setSales([]);
@@ -188,7 +193,7 @@ const loadSales = useCallback(
         loadSales();
 
     }, [
-        isSuperAdmin,
+        isPlatformSuperAdmin,
         selectedStoreId,
         loadSales,
     ]);
@@ -333,6 +338,10 @@ const loadSales = useCallback(
     };
 
 
+   if (!isPlatformSuperAdmin && !selectedStoreId) {
+       return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its sales invoices." />;
+   }
+
    return (
     <section className="sales-page">
 
@@ -394,7 +403,7 @@ const loadSales = useCallback(
                     </div>
                 </div>
 
-                {isSuperAdmin && (
+                {isPlatformSuperAdmin && (
                     <div className="sales-kpi sales-kpi-amber">
                         <div className="sales-kpi-icon">
                             <Store size={18} />
@@ -444,7 +453,7 @@ const loadSales = useCallback(
             </div>
 
             <div className="sales-filterbar-right">
-                {isSuperAdmin && (
+                {isPlatformSuperAdmin && (
                     <label className="sales-field sales-field-store">
                         <span>Store</span>
                         <select
@@ -485,7 +494,7 @@ const loadSales = useCallback(
                 <>
                     <SalesInvoiceTable
                         sales={pagedSales}
-                        isSuperAdmin={isSuperAdmin}
+                        isPlatformSuperAdmin={isPlatformSuperAdmin}
                         selectedStoreId={selectedStoreId}
                         onViewInvoice={handleViewInvoice}
                         onDownloadInvoice={(orderId) => navigate(`invoice/${orderId}?download=1`)}

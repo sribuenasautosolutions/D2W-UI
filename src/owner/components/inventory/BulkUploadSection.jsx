@@ -11,6 +11,7 @@ import {
 import api from "../../../services/api";
 import { getActiveStoresCached } from "../../../services/storeService";
 import BulkUploadShell from "./BulkUploadShell";
+import { useAuth } from "../../../auth/AuthContext";
 
 import "./BulkUploadSection.css";
 import "./BulkUploadPriceSettings.css";
@@ -44,6 +45,11 @@ function currentUser() {
 function errorMessage(error, fallback) {
   const body = error?.response?.data;
   return body?.message || body?.error || (typeof body === "string" ? body : "") || fallback;
+}
+
+function hasPermission(perm) {
+  const user = currentUser();
+  return user?.permissions?.includes(perm) || false;
 }
 
 function downloadBlob(blob, filename) {
@@ -138,12 +144,13 @@ function recheckRows(rows) {
 
 export default function BulkUploadSection({ onClose, hideTitle = false }) {
   const user = currentUser();
+  const { activeStoreId } = useAuth();
   const [allDiscount, setAllDiscount] = useState("");
   const workInProgress = useRef(false);
-  const isSuperAdmin = user.role === "SUPER_ADMIN";
+  const canManageInventory = hasPermission("INVENTORY.ADJUST");
 
   const [stores, setStores] = useState([]);
-  const [selectedStoreId, setSelectedStoreId] = useState(user.storeId ? String(user.storeId) : "");
+  const [selectedStoreId, setSelectedStoreId] = useState(activeStoreId != null ? String(activeStoreId) : "");
   const fixedStoreId = selectedStoreId || null;
 
   const fileInputRef = useRef(null);
@@ -162,11 +169,11 @@ export default function BulkUploadSection({ onClose, hideTitle = false }) {
   const [lastRejectedRows, setLastRejectedRows] = useState([]);
 
   useEffect(() => {
-    if (!isSuperAdmin) return;
+    if (!canManageInventory) return;
     getActiveStoresCached()
       .then(({ data }) => setStores(Array.isArray(data?.content) ? data.content : []))
       .catch(() => setError("Unable to load stores."));
-  }, [isSuperAdmin]);
+  }, [canManageInventory]);
 
   const rows = preview?.rows || [];
   useEffect(() => { latestRows.current = preview?.rows || []; }, [preview]);
@@ -413,7 +420,7 @@ export default function BulkUploadSection({ onClose, hideTitle = false }) {
           hideTitle={hideTitle}
           onSample={downloadTemplate}
           topSlot={
-            isSuperAdmin && (
+            canManageInventory && (
               <label className="bulk-page-shell__store">
                 <span>Receiving store</span>
                 <select

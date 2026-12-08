@@ -254,12 +254,13 @@ export async function downloadFailedReport(
 
 export async function searchProducts(text) {
   try {
-    const user = JSON.parse(localStorage.getItem("user"));
+    // P3 (M4): search within the validated active store, never the legacy users.store_id.
+    const storedStoreId = localStorage.getItem("activeStoreId");
 
     const response = await api.get("/products/search", {
       params: {
         text,
-        storeId: user?.storeId,
+        storeId: storedStoreId ? Number(storedStoreId) : undefined,
       },
     });
 

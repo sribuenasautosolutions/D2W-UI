@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Ban, CheckCircle2, Clock, FileText, IndianRupee, MoreHorizontal, Pencil, Plus, Search, XCircle } from "lucide-react";
 import { cancelProforma, getProforma, getProformas, toProformaSaleSource } from "../../services/proformaService";
 import { useAuth } from "../../auth/AuthContext";
+import SelectStoreNotice from "../../components/SelectStoreNotice";
 import "./ProformaPage.css";
 
 const displayDate = (record) => {
@@ -58,12 +59,11 @@ export default function ProformaListPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const base = location.pathname.startsWith("/owner/") ? "/owner/sales" : "/store/sales";
-  const { user: authUser, hasPermission } = useAuth();
+  const { user: authUser, hasPermission, hasPlatformStoreReach, activeStoreId } = useAuth();
   const fallbackUser = useMemo(() => { try { return JSON.parse(localStorage.getItem("user")); } catch { return null; } }, []);
   const user = authUser || fallbackUser;
-  const isSuperAdmin = user?.role === "SUPER_ADMIN";
-  const isStoreOwner = user?.role === "STORE_OWNER";
-  const canCreateProforma = isSuperAdmin || isStoreOwner || hasPermission?.("PROFORMA.CREATE");
+  const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+  const canCreateProforma = isPlatformSuperAdmin || hasPermission?.("PROFORMA.CREATE");
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -72,16 +72,28 @@ export default function ProformaListPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
-  const load = () => getProformas(user?.role === "SUPER_ADMIN" ? null : user?.storeId).then((value) => setRecords(Array.isArray(value) ? value : []));
+  // P3 (M4): every user (Platform Owner, Platform Admin and store employees alike) lists the
+  // validated activeStoreId; the backend rejects a tenant-wide (null store) listing.
+  const load = () => (activeStoreId == null
+    ? Promise.resolve(setRecords([]))
+    : getProformas(activeStoreId).then((value) => setRecords(Array.isArray(value) ? value : [])));
 
   useEffect(() => {
     let live = true;
-    getProformas(user?.role === "SUPER_ADMIN" ? null : user?.storeId)
+    if (activeStoreId == null) {
+      setRecords([]);
+      setError("");
+      setLoading(false);
+      return () => { live = false; };
+    }
+    setLoading(true);
+    setError("");
+    getProformas(activeStoreId)
       .then((value) => live && setRecords(Array.isArray(value) ? value : []))
       .catch((requestError) => live && setError(requestError?.response?.data?.message || "Unable to load proforma invoices."))
       .finally(() => live && setLoading(false));
     return () => { live = false; };
-  }, [user]);
+  }, [activeStoreId]);
 
   useEffect(() => {
     setPage(1);
@@ -160,6 +172,10 @@ export default function ProformaListPage() {
     () => visibleRecords.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     [visibleRecords, currentPage, pageSize]
   );
+
+  if (activeStoreId == null) {
+    return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its proforma invoices." />;
+  }
 
   return <section className="proforma-page" onClick={() => setOpenMenuId(null)}>
     <div className="proforma-header-row">

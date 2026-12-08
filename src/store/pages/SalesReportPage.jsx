@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { printCleanDocument } from "../../utils/cleanPrint";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../../auth/AuthContext";
+import SelectStoreNotice from "../../components/SelectStoreNotice";
 import {
   getSalesReport,
   getSalesOrders,
@@ -101,7 +103,8 @@ const TABS = [
 export default function SalesReportPage() {
   const navigate       = useNavigate();
   const [searchParams] = useSearchParams();
-  const storeId        = searchParams.get("storeId");
+  const { activeStoreId } = useAuth();
+  const storeId        = searchParams.get("storeId") || activeStoreId;
 
   const [salesReport,   setSalesReport]   = useState({ totalOrders: 0, totalRevenue: 0, totalCustomers: 0 });
   const [salesOrders,   setSalesOrders]   = useState([]);
@@ -120,6 +123,12 @@ export default function SalesReportPage() {
   const [activeTab,   setActiveTab]   = useState("orders");
 
   const fetchAll = useCallback(async () => {
+    // P3 (M4): no request without an explicit, validated store.
+    if (!storeId) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -148,6 +157,7 @@ export default function SalesReportPage() {
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
   // ── Guards ──────────────────────────────────────────────
+  if (!storeId) return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its sales report." />;
   if (loading) return <p>Loading Sales Report…</p>;
   if (error)   return (
     <div>

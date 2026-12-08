@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { CirclePlus, Clock3, PackagePlus, Search, Send, Trash2, Warehouse } from "lucide-react";
+import { useAuth } from "../../../auth/AuthContext";
 import { getActiveStoresCached } from "../../../services/storeService";
 import {
   createD2WStockRequest,
@@ -7,14 +8,6 @@ import {
   getD2WSourceWarehouse,
   searchD2WRequestProducts,
 } from "../../../services/d2wStockRequestService";
-
-function getUser() {
-  try {
-    return JSON.parse(localStorage.getItem("user")) || {};
-  } catch {
-    return {};
-  }
-}
 
 function statusLabel(status) {
   return String(status || "SUBMITTED").replaceAll("_", " ");
@@ -39,10 +32,10 @@ function emptyRequestRow() {
 }
 
 export default function D2WStockRequestSection() {
-  const user = useMemo(getUser, []);
-  const isSuperAdmin = user.role === "SUPER_ADMIN";
+  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach, activeStoreId } = useAuth();
+  const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
   const [stores, setStores] = useState([]);
-  const [storeId, setStoreId] = useState(user.storeId ? String(user.storeId) : "");
+  const [storeId, setStoreId] = useState(activeStoreId != null ? String(activeStoreId) : "");
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [searching, setSearching] = useState(false);

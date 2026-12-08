@@ -37,6 +37,7 @@ import {
 import OpeningStockManualEntry from "./OpeningStockManualEntry";
 import BulkUploadSection from "./BulkUploadSection";
 
+import SelectStoreNotice from "../../../components/SelectStoreNotice";
 import "./CurrentStockSection.css";
 
 const TABS = [
@@ -139,9 +140,9 @@ export function InfoGrid({ rows, columns = 4 }) {
   );
 }
 
-export const productManageRoute = (inventoryId, storeId, role = "SUPER_ADMIN") => {
+export const productManageRoute = (inventoryId, storeId, isPlatformSuperAdmin) => {
   const query = storeId ? `?storeId=${encodeURIComponent(storeId)}` : "";
-  const base = role === "STORE_OWNER" ? "/store" : "/owner";
+  const base = isPlatformSuperAdmin ? "/owner" : "/store";
   return `${base}/inventory/products/${inventoryId}/manage${query}`;
 };
 
@@ -149,18 +150,17 @@ export default function CurrentStockSection() {
   const navigate = useNavigate();
   const location = useLocation();
   const overview = location.state?.inventoryOverview;
-  const [user] = useState(readUser);
-  const { activeStoreId, hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
+  const { user, activeStoreId, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach } = useAuth();
 
-  const isSuperAdmin = hasGlobalStoreManagementAuthority();
-  const canManage = isSuperAdmin || hasPermission("INVENTORY.ADJUST");
+  const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+  const canManage = hasPermission("INVENTORY.ADJUST");
 
   const [stores, setStores] = useState([]);
   const [brands, setBrands] = useState([]);
   const [categories, setCategories] = useState([]);
 
   const [storeId, setStoreId] = useState(
-    overview?.storeId || (activeStoreId != null ? String(activeStoreId) : (user.storeId ? String(user.storeId) : ""))
+    overview?.storeId || (activeStoreId != null ? String(activeStoreId) : "")
   );
 
   useEffect(() => {
@@ -268,6 +268,11 @@ export default function CurrentStockSection() {
   }, []);
 
   const loadPage = useCallback(async () => {
+    // P3 (M4): store users never load stock without an explicit, validated store.
+    if (!isSuperAdmin && !storeId) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       setError("");
@@ -299,7 +304,7 @@ export default function CurrentStockSection() {
     } finally {
       setLoading(false);
     }
-  }, [storeId, search, status, brandFilter, categoryFilter, page, size, sortBy, sortDirection]);
+  }, [isSuperAdmin, storeId, search, status, brandFilter, categoryFilter, page, size, sortBy, sortDirection]);
 
   useEffect(() => {
     const timer = setTimeout(() => loadPage(), 250);
@@ -371,7 +376,7 @@ export default function CurrentStockSection() {
     if (!selectedId) return;
     const selectedRow = result.content.find((row) => row.inventoryId === selectedId);
     const detailStoreId = storeId || selectedRow?.storeId;
-    navigate(productManageRoute(selectedId, detailStoreId, user.role), {
+    navigate(productManageRoute(selectedId, detailStoreId, isSuperAdmin), {
       state: { returnTo: location.pathname + location.search },
     });
   };
@@ -452,6 +457,10 @@ export default function CurrentStockSection() {
     low: "stock-badge stock-badge-low",
     out: "stock-badge stock-badge-out",
   };
+
+  if (!isSuperAdmin && !storeId) {
+    return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its current stock." />;
+  }
 
   return (
     <section className={
@@ -864,7 +873,7 @@ export default function CurrentStockSection() {
             <div className="stock-drawer-body stock-drawer-body--embedded">
               <OpeningStockManualEntry
               compact
-              storeId={storeId || user.storeId || null}
+              storeId={storeId || null}
               validatePrices={defaultValidatePrices}
               onCreated={() => { setAddItemOpen(false); loadPage(); }}
               onSelectApproved={() => {

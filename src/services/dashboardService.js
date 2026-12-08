@@ -1,8 +1,9 @@
 import api from "./api";
 
-export const getDashboard = async () => {
+// P3 (M4/L4): the dashboard is always resolved for an explicit, validated store.
+export const getDashboard = async (storeId) => {
 
-    const response = await api.get("/dashboard");
+    const response = await api.get("/dashboard", { params: { storeId } });
 
     return response.data;
 };

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import DashboardLayout from "../../owner/layouts/DashboardLayout";
 import ProtectedRoute from "../../auth/ProtectedRoute";
 
@@ -238,7 +238,16 @@ function StoreRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route path="/sales/import-items" element={<SaleBulkUploadPage />} />
+        <Route
+          path="/sales/import-items"
+          element={
+            <ProtectedRoute requiredPermissions={["SALES.CREATE"]}>
+              <DashboardLayout>
+                <SaleBulkUploadPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
 
         <Route
           path="/sales/proforma"
@@ -384,6 +393,7 @@ function StoreRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route path="*" element={<Navigate to="/unauthorized" replace />} />
       </Routes>
     </Suspense>
   );

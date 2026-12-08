@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import OpeningStockManualEntry from "../../owner/components/inventory/OpeningStockManualEntry";
 import "../../owner/components/inventory/CurrentStockSection.css"; 
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "../../auth/AuthContext";
 import {
   convertProforma,
   getProforma,
@@ -262,8 +263,8 @@ export default function NewSalePage({ documentMode = "SALE" }) {
   const amendmentBusy = useRef(false);
 
   const user = useMemo(() => readUser(), []);
-
-  const isSuperAdmin = user?.role === "SUPER_ADMIN";
+  const { user: authUser, hasPlatformStoreReach, activeStoreId } = useAuth();
+  const isPlatformSuperAdmin = authUser?.platformOwner === true || hasPlatformStoreReach;
 
   /* =====================================================
        TOASTS (lightweight, no extra dependency)
@@ -425,7 +426,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     ===================================================== */
 
   const [selectedStoreId, setSelectedStoreId] = useState(
-    isSuperAdmin ? "" : String(user?.storeId || ""),
+    isPlatformSuperAdmin ? "" : (activeStoreId != null ? String(activeStoreId) : ""),
   );
 
   const [stores, setStores] = useState([]);
@@ -454,7 +455,8 @@ export default function NewSalePage({ documentMode = "SALE" }) {
         if (data.length > 0) {
           setSelectedStoreId((current) => {
             if (current && data.some((s) => String(s.id) === String(current))) return current;
-            return user?.storeId ? String(user.storeId) : String(data[0].id);
+            if (activeStoreId != null && data.some((s) => String(s.id) === String(activeStoreId))) return String(activeStoreId);
+            return String(data[0].id);
           });
         }
       } catch (error) {
@@ -845,7 +847,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
       return;
     }
     const { salesBulk, ...previousState } = location.state || {};
-    navigate(`${isSuperAdmin ? "/owner" : "/store"}/sales/import-items`, {
+    navigate(`${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/import-items`, {
       state: {
         storeId: selectedStoreId,
         isProforma,
@@ -2283,7 +2285,7 @@ const handleItemCreated = async (result, submitted) => {
             );
         }
         navigate(
-          `${isSuperAdmin ? "/owner" : "/store"}/sales/invoice/${editOrderId}`,
+          `${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/invoice/${editOrderId}`,
           { replace: true },
         );
       } catch (error) {
@@ -2299,7 +2301,7 @@ const handleItemCreated = async (result, submitted) => {
               Number(latest.balanceAmount) === 0
             ) {
               navigate(
-                `${isSuperAdmin ? "/owner" : "/store"}/sales/invoice/${editOrderId}`,
+                `${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/invoice/${editOrderId}`,
                 { replace: true },
               );
               return;
@@ -2448,7 +2450,7 @@ const handleItemCreated = async (result, submitted) => {
           ? await updateProforma(proformaEditId, proformaPayload)
           : await saveProforma(proformaPayload);
         navigate(
-          `${isSuperAdmin ? "/owner" : "/store"}/sales/proforma/${saved.id}`,
+          `${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/proforma/${saved.id}`,
           { replace: true },
         );
         return;
@@ -2579,7 +2581,7 @@ const handleItemCreated = async (result, submitted) => {
 
       if (saveAsDraft) {
         resetFormState();
-        navigate(`${isSuperAdmin ? "/owner" : "/store"}/sales`, {
+        navigate(`${isPlatformSuperAdmin ? "/owner" : "/store"}/sales`, {
           replace: true,
         });
         return;
@@ -2610,7 +2612,7 @@ const handleItemCreated = async (result, submitted) => {
 
       // Open the saved invoice; printing remains an explicit invoice action.
       navigate(
-        `${isSuperAdmin ? "/owner" : "/store"}/sales/invoice/${orderId}`,
+        `${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/invoice/${orderId}`,
         { replace: true },
       );
     } catch (error) {
@@ -2743,7 +2745,7 @@ const handleItemCreated = async (result, submitted) => {
         <div className="ns-top-right">
           <div className="ns-store">
             <Store size={15} className="ns-field-icon" color="#f59e0b" />
-            {isSuperAdmin ? (
+            {isPlatformSuperAdmin ? (
               <select
                 className="ns-input ns-has-icon"
                 value={selectedStoreId}
@@ -2828,8 +2830,8 @@ const handleItemCreated = async (result, submitted) => {
             onClick={() =>
               navigate(
                 isProforma
-                  ? (isSuperAdmin ? "/owner/sales/proforma" : "/store/sales/proforma")
-                  : (isSuperAdmin ? "/owner/sales" : "/store/sales")
+                  ? (isPlatformSuperAdmin ? "/owner/sales/proforma" : "/store/sales/proforma")
+                  : (isPlatformSuperAdmin ? "/owner/sales" : "/store/sales")
               )
             }
             disabled={creatingInvoice}

@@ -1,19 +1,12 @@
 import { useEffect, useState, useCallback } from "react";
 import { printCleanDocument } from "../../utils/cleanPrint";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../../auth/AuthContext";
+import SelectStoreNotice from "../../components/SelectStoreNotice";
 import {
   getCustomerReport,
   getCustomerList,
 } from "../../services/reportService";
-
-/* ── auth helper ── */
-const getUser = () => {
-  try {
-    return JSON.parse(localStorage.getItem("user"));
-  } catch {
-    return null;
-  }
-};
 
 /* ── styles ── */
 const S = {
@@ -72,7 +65,11 @@ function KpiCard({ label, value, icon, iconBg, border }) {
 /* ── main ── */
 export default function CustomerReportPage() {
   const navigate = useNavigate();
-  const storeId = getUser()?.storeId;
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const { activeStoreId } = useAuth();
+  const storeId = searchParams.get("storeId") || activeStoreId;
+  const reportsBase = location.pathname.startsWith("/owner") ? "/owner/reports" : "/store/reports";
 
   const [report,    setReport]    = useState(null);
   const [customers, setCustomers] = useState([]);
@@ -83,7 +80,8 @@ export default function CustomerReportPage() {
 
   const fetchAll = useCallback(async () => {
     if (!storeId) {
-      navigate("/login");
+      setLoading(false);
+      setError("Select an active store to view the customer report.");
       return;
     }
     setLoading(true);
@@ -106,6 +104,9 @@ export default function CustomerReportPage() {
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
   /* guards */
+  // P3 (M4): store-specific report; nothing is loaded without a validated store.
+  if (!storeId) return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its customer report." />;
+
   if (loading) return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: "#f1f5f9" }}>
       <p style={{ color: "#64748b", fontSize: "15px" }}>Loading Customer Report…</p>
@@ -143,7 +144,7 @@ export default function CustomerReportPage() {
           <h1 style={S.pageTitle}>Customer Report</h1>
           <p style={S.pageSubtitle}>Customer purchase history and spending analysis</p>
         </div>
-        <button style={S.backBtn} onClick={() => navigate("/admin/reports")}>← Back</button>
+        <button style={S.backBtn} onClick={() => navigate(reportsBase)}>← Back</button>
       </div>
 
       {/* ── KPI Cards ── */}
@@ -228,7 +229,7 @@ export default function CustomerReportPage() {
                     <td style={S.td}>{i + 1}</td>
                     <td
                       style={S.tdLink}
-                      onClick={() => navigate(`/store/reports/customers/${customer.customerId}`)}
+                      onClick={() => navigate(`${reportsBase}/customers/${customer.customerId}`)}
                     >
                       {customer.customerName}
                     </td>

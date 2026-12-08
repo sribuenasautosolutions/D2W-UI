@@ -34,7 +34,7 @@ const emptyForm = {
     confirmEmail: "",
     phone: "",
     password: "",
-    role: "CASHIER",
+    role: "Store Cashier",
     roleId: "",
     storeId: "",
 };
@@ -65,121 +65,86 @@ function initials(name = "") {
     );
 }
 
-function roleLabel(role) {
-    return (
-        {
-            SUPER_ADMIN: "Super Admin",
-            STORE_OWNER: "Store Owner",
-            CASHIER: "Cashier",
-            SALESPERSON: "Salesperson",
-            PROCUREMENT: "Procurement",
-        }[role] || role
-    );
+// Role display utilities - now using configurable RBAC role names directly
+// The roleName field comes from the new RBAC system (AccessRole.name)
+function getRoleBadge(roleName = "") {
+    const name = (roleName || "").toLowerCase();
+    if (name.includes("super admin")) {
+        return "bg-purple-50 text-purple-700 border-purple-200/80";
+    }
+    if (name.includes("manager") || name.includes("owner")) {
+        return "bg-amber-50 text-amber-700 border-amber-200/80";
+    }
+    if (name.includes("cashier") || name.includes("billing") || name.includes("staff")) {
+        return "bg-blue-50 text-blue-700 border-blue-200/80";
+    }
+    if (name.includes("sales")) {
+        return "bg-emerald-50 text-emerald-700 border-emerald-200/80";
+    }
+    if (name.includes("procurement") || name.includes("inventory")) {
+        return "bg-indigo-50 text-indigo-700 border-indigo-200/80";
+    }
+    return "bg-slate-100 text-slate-700 border-slate-200/80";
 }
 
-function normalizeRoleType(role = "", roleName = "") {
-    const raw = `${roleName || ""} ${role || ""}`.toLowerCase();
-    if (raw.includes("super admin") || raw.includes("super_admin") || raw.includes("admin")) {
-        return "SUPER_ADMIN";
+function getAvatarStyle(roleName = "") {
+    const name = (roleName || "").toLowerCase();
+    if (name.includes("super admin")) {
+        return "bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-xs";
     }
-    if (raw.includes("manager") || raw.includes("store_owner") || raw.includes("owner")) {
-        return "STORE_MANAGER";
+    if (name.includes("manager") || name.includes("owner")) {
+        return "bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-xs";
     }
-    if (raw.includes("cashier") || raw.includes("billing") || raw.includes("staff")) {
-        return "STORE_CASHIER";
+    if (name.includes("cashier") || name.includes("billing") || name.includes("staff")) {
+        return "bg-gradient-to-tr from-blue-600 to-cyan-500 text-white shadow-xs";
     }
-    if (raw.includes("sales") || raw.includes("salesperson")) {
-        return "SALESPERSON";
+    if (name.includes("sales")) {
+        return "bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-xs";
     }
-    if (raw.includes("procurement") || raw.includes("inventory")) {
-        return "PROCUREMENT";
+    if (name.includes("procurement") || name.includes("inventory")) {
+        return "bg-gradient-to-tr from-indigo-600 to-violet-500 text-white shadow-xs";
     }
-    return "OTHER";
+    return "bg-gradient-to-tr from-slate-600 to-slate-700 text-white shadow-xs";
 }
 
-function getRoleBadge(role = "", roleName = "") {
-    const norm = normalizeRoleType(role, roleName);
-    switch (norm) {
-        case "SUPER_ADMIN":
-            return "bg-purple-50 text-purple-700 border-purple-200/80";
-        case "STORE_MANAGER":
-            return "bg-amber-50 text-amber-700 border-amber-200/80";
-        case "STORE_CASHIER":
-            return "bg-blue-50 text-blue-700 border-blue-200/80";
-        case "SALESPERSON":
-            return "bg-emerald-50 text-emerald-700 border-emerald-200/80";
-        case "PROCUREMENT":
-            return "bg-indigo-50 text-indigo-700 border-indigo-200/80";
-        default:
-            return "bg-slate-100 text-slate-700 border-slate-200/80";
+function getRoleIcon(roleName = "") {
+    const name = (roleName || "").toLowerCase();
+    if (name.includes("super admin")) {
+        return ShieldCheck;
     }
+    if (name.includes("manager") || name.includes("owner") || name.includes("procurement")) {
+        return Building2;
+    }
+    if (name.includes("cashier") || name.includes("billing") || name.includes("staff")) {
+        return KeyRound;
+    }
+    if (name.includes("sales")) {
+        return UserRound;
+    }
+    return UserRound;
 }
 
-function getAvatarStyle(role = "", roleName = "") {
-    const norm = normalizeRoleType(role, roleName);
-    switch (norm) {
-        case "SUPER_ADMIN":
-            return "bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-xs";
-        case "STORE_MANAGER":
-            return "bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-xs";
-        case "STORE_CASHIER":
-            return "bg-gradient-to-tr from-blue-600 to-cyan-500 text-white shadow-xs";
-        case "SALESPERSON":
-            return "bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-xs";
-        case "PROCUREMENT":
-            return "bg-gradient-to-tr from-indigo-600 to-violet-500 text-white shadow-xs";
-        default:
-            return "bg-gradient-to-tr from-slate-600 to-slate-700 text-white shadow-xs";
-    }
-}
-
-function getRoleIcon(role = "", roleName = "") {
-    const norm = normalizeRoleType(role, roleName);
-    switch (norm) {
-        case "SUPER_ADMIN":
-            return ShieldCheck;
-        case "STORE_MANAGER":
-            return Building2;
-        case "STORE_CASHIER":
-            return KeyRound;
-        case "SALESPERSON":
-            return UserRound;
-        case "PROCUREMENT":
-            return Building2;
-        default:
-            return UserRound;
-    }
-}
-
-function getRoleDisplay(role = "", roleName = "") {
+function getRoleDisplay(roleName = "") {
     if (roleName && roleName.trim()) {
         return roleName.trim();
     }
-    const norm = normalizeRoleType(role, roleName);
-    switch (norm) {
-        case "SUPER_ADMIN":
-            return "Super Admin";
-        case "STORE_MANAGER":
-            return "Store Manager";
-        case "STORE_CASHIER":
-            return "Store Cashier";
-        case "SALESPERSON":
-            return "Salesperson";
-        case "PROCUREMENT":
-            return "Procurement";
-        default:
-            return roleLabel(role);
-    }
+    return "User";
 }
 
 function UsersPage() {
-    const { user: currentUser, hasPermission } = useAuth();
-    const isSuperAdmin = currentUser?.role === "SUPER_ADMIN";
-    const isStoreOwner = currentUser?.role === "STORE_OWNER";
-    const canCreateUser = isSuperAdmin || isStoreOwner || Boolean(hasPermission?.("EMPLOYEES.CREATE"));
-    const canUpdateUser = isSuperAdmin || isStoreOwner || Boolean(hasPermission?.("EMPLOYEES.UPDATE"));
-    const canManageStoreAccess = isSuperAdmin || Boolean(hasPermission?.("STORE_ACCESS.MANAGE"));
-    const canAssignRoles = isSuperAdmin || isStoreOwner || Boolean(hasPermission?.("ROLES.ASSIGN"));
+    const { user: currentUser, hasPermission, activeStoreId, accessibleStores } = useAuth();
+    // P1: Platform Owner identity only (organization lists, SYSTEM roles and store deletion are
+    // Platform Owner-only on the backend); other capabilities follow backend permissions.
+    const isPlatformSuperAdmin = currentUser?.platformOwner === true;
+    // Write capabilities follow explicit permissions only (EMPLOYEES.VIEW and the legacy
+    // users.store_id never grant write authority). Non-platform store context is the
+    // backend-authorized active store, not the legacy currentUser.storeId.
+    const canCreateUser = isPlatformSuperAdmin || Boolean(hasPermission?.("EMPLOYEES.CREATE"));
+    const canUpdateUser = isPlatformSuperAdmin || Boolean(hasPermission?.("EMPLOYEES.UPDATE"));
+    const activeStoreName =
+        (accessibleStores || []).find((s) => String(s.id ?? s.storeId) === String(activeStoreId))?.storeName || "";
+    const canManageStoreAccess = isPlatformSuperAdmin || Boolean(hasPermission?.("STORE_ACCESS.MANAGE"));
+    const canAssignRoles = isPlatformSuperAdmin || Boolean(hasPermission?.("ROLES.ASSIGN"));
 
     const [users, setUsers] = useState([]);
     const [stores, setStores] = useState([]);
@@ -232,6 +197,7 @@ function UsersPage() {
     const [assignments, setAssignments] = useState([]);
     const [allRoles, setAllRoles] = useState([]);
     const [availableRoles, setAvailableRoles] = useState([]);
+    const [organizations, setOrganizations] = useState([]);
     const [assignUserStores, setAssignUserStores] = useState([]);
     const [selectedRoleId, setSelectedRoleId] = useState("");
     const [selectedAssignStoreId, setSelectedAssignStoreId] = useState("");
@@ -306,7 +272,7 @@ function UsersPage() {
             setAllRoles(fetchedRoles);
             setAvailableRoles(
                 fetchedRoles.filter(
-                    (r) => r.active && (isSuperAdmin || r.scope === "STORE")
+                    (r) => r.active && (isPlatformSuperAdmin || r.scope === "STORE" || r.scope === "ORGANIZATION")
                 )
             );
         } catch (err) {
@@ -315,13 +281,32 @@ function UsersPage() {
         }
     };
 
+    const loadOrganizations = async () => {
+        try {
+            if (isPlatformSuperAdmin) {
+                const res = await api.get("/access-control/organizations");
+                const data = Array.isArray(res.data) ? res.data : [];
+                setOrganizations(data.filter((o) => o && o.id != null));
+            } else {
+                const res = await api.get("/access-control/organizations/my-memberships");
+                const data = (Array.isArray(res.data) ? res.data : []).map((m) => ({
+                    id: m.organizationId,
+                    name: m.organizationName,
+                }));
+                setOrganizations(data.filter((o) => o && o.id != null));
+            }
+        } catch {
+            setOrganizations([]);
+        }
+    };
+
     const loadPage = async () => {
         setLoading(true);
         setError("");
 
         try {
-            const requests = [loadUsers(), loadConfigurableRoles()];
-            if (isSuperAdmin) {
+            const requests = [loadUsers(), loadConfigurableRoles(), loadOrganizations()];
+            if (isPlatformSuperAdmin) {
                 requests.push(loadStores());
             }
             await Promise.all(requests);
@@ -340,7 +325,7 @@ function UsersPage() {
     useEffect(() => {
         loadPage();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isSuperAdmin]);
+    }, [isPlatformSuperAdmin]);
 
     const filteredUsers = useMemo(() => {
         const query = search.trim().toLowerCase();
@@ -363,7 +348,7 @@ function UsersPage() {
                     );
 
             const matchesRole =
-                roleFilter === "ALL" || user.role === roleFilter;
+                roleFilter === "ALL" || (user.roleName && user.roleName.toLowerCase().includes(roleFilter.toLowerCase())) || user.role === roleFilter;
 
             const matchesStore =
                 storeFilter === "ALL" ||
@@ -385,8 +370,8 @@ function UsersPage() {
     const selectedUser = users.find((user) => user.id === selectedId) || null;
 
     const activeUsers = users.filter((user) => user.active).length;
-    const ownerUsers = users.filter((user) => user.role === "STORE_OWNER").length;
-    const cashierUsers = users.filter((user) => user.role === "CASHIER").length;
+    const managerUsers = users.filter((user) => user.roleName && user.roleName.toLowerCase().includes("manager")).length;
+    const cashierUsers = users.filter((user) => user.roleName && user.roleName.toLowerCase().includes("cashier")).length;
 
     const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
     const currentPage = Math.min(page, totalPages);
@@ -406,7 +391,7 @@ function UsersPage() {
         setForm({
             ...emptyForm,
             roleId: defaultRole ? String(defaultRole.id) : "",
-            role: defaultRole && defaultRole.scope === "SYSTEM" ? "SUPER_ADMIN" : "CASHIER",
+            role: defaultRole ? defaultRole.name : "Store Cashier",
         });
         setCreateError("");
         setCreateFieldErrors({});
@@ -437,9 +422,14 @@ function UsersPage() {
             return;
         }
 
+        const selectedRole = availableRoles.find((r) => String(r.id) === String(form.roleId));
+        const isSystemRole = selectedRole?.scope === "SYSTEM";
+        const isOrgRole = selectedRole?.scope === "ORGANIZATION";
+        const requiresStore = !isSystemRole && !isOrgRole;
+
         if (
-            isSuperAdmin &&
-            form.role !== "SUPER_ADMIN" &&
+            isPlatformSuperAdmin &&
+            requiresStore &&
             !form.storeId
         ) {
             setCreateError("Select a store for this user");
@@ -451,15 +441,16 @@ function UsersPage() {
             email: form.email.trim(),
             phone: form.phone,
             password: form.password,
-            role: form.role || "CASHIER",
         };
 
         if (form.roleId) {
             payload.roleId = Number(form.roleId);
         }
 
-        if (isSuperAdmin && form.role !== "SUPER_ADMIN") {
+        if (isPlatformSuperAdmin && requiresStore) {
             payload.storeId = Number(form.storeId);
+        } else if (requiresStore && activeStoreId != null && activeStoreId !== "") {
+            payload.storeId = Number(activeStoreId);
         }
 
         setSaving(true);
@@ -470,9 +461,9 @@ function UsersPage() {
             setForm(emptyForm);
             setCreateOpen(false);
 
-            const msg = isSuperAdmin
+            const msg = isPlatformSuperAdmin
                 ? "User created successfully"
-                : `${roleLabel(form.role)} created and assigned to your store`;
+                : `${form.role} created and assigned to your store`;
             setSuccess(msg);
             toast.success(msg);
 
@@ -496,7 +487,6 @@ function UsersPage() {
             email: user.email || "",
             confirmEmail: user.email || "",
             phone: user.phone || "",
-            role: user.role || "CASHIER",
             roleId: user.roleId ? String(user.roleId) : (matchingRole ? String(matchingRole.id) : ""),
             storeId: user.storeId || "",
             newPassword: "",
@@ -542,9 +532,14 @@ function UsersPage() {
             return;
         }
 
+        const selectedEditRole = availableRoles.find((r) => String(r.id) === String(editForm.roleId));
+        const isEditSystemRole = selectedEditRole?.scope === "SYSTEM";
+        const isEditOrgRole = selectedEditRole?.scope === "ORGANIZATION";
+        const editRequiresStore = !isEditSystemRole && !isEditOrgRole;
+
         if (
-            isSuperAdmin &&
-            editForm.role !== "SUPER_ADMIN" &&
+            isPlatformSuperAdmin &&
+            editRequiresStore &&
             !editForm.storeId
         ) {
             setEditError("Select a store for this user");
@@ -566,8 +561,10 @@ function UsersPage() {
             payload.newPassword = editForm.newPassword;
         }
 
-        if (isSuperAdmin && editForm.role !== "SUPER_ADMIN") {
+        if (isPlatformSuperAdmin && editRequiresStore) {
             payload.storeId = Number(editForm.storeId);
+        } else if (editRequiresStore && activeStoreId != null && activeStoreId !== "") {
+            payload.storeId = Number(activeStoreId);
         }
 
         setSaving(true);
@@ -688,6 +685,12 @@ function UsersPage() {
         return store?.storeName || `Store #${storeId}`;
     };
 
+    const orgName = (organizationId) => {
+        if (!organizationId) return "Organization Scoped";
+        const org = organizations.find((item) => String(item.id) === String(organizationId));
+        return org?.name || `Organization #${organizationId}`;
+    };
+
     const activeAccessStoreIds = new Set(
         accessRecords.filter((record) => record.active).map((record) => String(record.storeId))
     );
@@ -708,7 +711,7 @@ function UsersPage() {
             const fetchedRoles = Array.isArray(rolesRes.data) ? rolesRes.data : [];
             setAllRoles(fetchedRoles);
             setAvailableRoles(
-                fetchedRoles.filter((r) => r.active && (isSuperAdmin || r.scope === "STORE"))
+                fetchedRoles.filter((r) => r.active && (isPlatformSuperAdmin || r.scope === "STORE" || r.scope === "ORGANIZATION"))
             );
             setAssignUserStores(Array.isArray(storesRes.data) ? storesRes.data : []);
         } catch (requestError) {
@@ -788,9 +791,9 @@ function UsersPage() {
             if (role.scope === "STORE") {
                 return activeAssignStoreIds.has(String(role.storeId));
             }
-            return isSuperAdmin;
+            return isPlatformSuperAdmin;
         });
-    }, [availableRoles, activeAssignedRoleIds, activeAssignStoreIds, isSuperAdmin]);
+    }, [availableRoles, activeAssignedRoleIds, activeAssignStoreIds, isPlatformSuperAdmin]);
 
     const assignConfigurableRole = async () => {
         if (!assignUser || !selectedRoleObj) {
@@ -879,6 +882,13 @@ function UsersPage() {
         (store) => !activeAccessStoreIds.has(String(store.id))
     );
 
+    const selectedCreateRole = availableRoles.find((r) => String(r.id) === String(form?.roleId ?? ""));
+    const isSystemRole = selectedCreateRole?.scope === "SYSTEM";
+    const isOrgRole = selectedCreateRole?.scope === "ORGANIZATION";
+    const selectedEditRole = availableRoles.find((r) => String(r.id) === String(editForm?.roleId ?? ""));
+    const isEditSystemRole = selectedEditRole?.scope === "SYSTEM";
+    const isEditOrgRole = selectedEditRole?.scope === "ORGANIZATION";
+
     const kpiList = [
         {
             label: "Total Members",
@@ -905,8 +915,8 @@ function UsersPage() {
             accentBorder: "border-t-[3px] border-t-rose-500",
         },
         {
-            label: "Store Owners",
-            value: ownerUsers,
+            label: "Store Managers",
+            value: managerUsers,
             icon: Building2,
             iconBg: "bg-amber-50",
             iconColor: "text-amber-600",
@@ -941,7 +951,7 @@ function UsersPage() {
                         Organization / Users
                     </span>
                     <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                        {isSuperAdmin ? "User Management" : "Store Employees"}
+                        {isPlatformSuperAdmin ? "User Management" : "Store Employees"}
                     </h1>
                 </div>
 
@@ -953,7 +963,7 @@ function UsersPage() {
                             onClick={openCreate}
                         >
                             <Plus size={16} />
-                            <span>{isSuperAdmin ? "Add User" : "Add Employee"}</span>
+                            <span>{isPlatformSuperAdmin ? "Add User" : "Add Employee"}</span>
                         </button>
                     </div>
                 )}
@@ -1107,15 +1117,15 @@ function UsersPage() {
                             className="bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-medium text-slate-700 px-3 py-2 focus:outline-none focus:border-indigo-500 transition-colors cursor-pointer shadow-2xs"
                         >
                             <option value="ALL">All roles</option>
-                            <option value="SUPER_ADMIN">Super Admin</option>
-                            <option value="STORE_OWNER">Store Manager</option>
-                            <option value="CASHIER">Store Cashier</option>
-                            <option value="SALESPERSON">Salesperson</option>
-                            <option value="PROCUREMENT">Procurement</option>
+                            <option value="Super Admin">Super Administrator</option>
+                            <option value="Store Manager">Store Manager</option>
+                            <option value="Store Cashier">Store Cashier</option>
+                            <option value="Store Salesperson">Salesperson</option>
+                            <option value="Procurement Specialist">Procurement</option>
                         </select>
 
                         {/* STORE FILTER (SUPER ADMIN ONLY) */}
-                        {isSuperAdmin && (
+                        {isPlatformSuperAdmin && (
                             <select
                                 aria-label="Filter by store"
                                 value={storeFilter}
@@ -1181,10 +1191,7 @@ function UsersPage() {
                                             <td className="py-3.5 px-5 sm:px-6 border-r border-slate-200/60">
                                                 <div className="flex items-center gap-3">
                                                     <div
-                                                        className={`w-9 h-9 rounded-xl ${getAvatarStyle(
-                                                            user.role,
-                                                            user.roleName
-                                                        )} font-bold text-xs flex items-center justify-center shrink-0 tracking-wide`}
+                                                        className={`w-9 h-9 rounded-xl ${getAvatarStyle(user.roleName)} font-bold text-xs flex items-center justify-center shrink-0 tracking-wide`}
                                                     >
                                                         {initials(user.name)}
                                                     </div>
@@ -1217,16 +1224,13 @@ function UsersPage() {
                                             {/* ROLE */}
                                             <td className="py-3.5 px-4 border-r border-slate-200/60">
                                                 {(() => {
-                                                    const RoleIcon = getRoleIcon(user.role, user.roleName);
+                                                    const RoleIcon = getRoleIcon(user.roleName);
                                                     return (
                                                         <span
-                                                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${getRoleBadge(
-                                                                user.role,
-                                                                user.roleName
-                                                            )}`}
+                                                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${getRoleBadge(user.roleName)}`}
                                                         >
                                                             <RoleIcon size={12} strokeWidth={2.4} />
-                                                            <span>{getRoleDisplay(user.role, user.roleName)}</span>
+                                                            <span>{getRoleDisplay(user.roleName)}</span>
                                                         </span>
                                                     );
                                                 })()}
@@ -1295,7 +1299,7 @@ function UsersPage() {
                                                             <span>View Details</span>
                                                         </button>
 
-                                                        {canUpdateUser && (isSuperAdmin || !["SUPER_ADMIN", "STORE_OWNER"].includes(user.role)) && (
+                                                        {canUpdateUser && !isPlatformSuperAdmin && (
                                                             <>
                                                                 <button
                                                                     type="button"
@@ -1499,7 +1503,7 @@ function UsersPage() {
                                         Primary Role
                                     </span>
                                     <span className="text-sm font-semibold text-slate-900 block">
-                                        {selectedUser.roleName || roleLabel(selectedUser.role)}
+                                        {selectedUser.roleName || selectedUser.role || "User"}
                                     </span>
                                 </div>
 
@@ -1519,7 +1523,7 @@ function UsersPage() {
                                     Management Actions
                                 </h3>
                                 <div className="flex flex-wrap gap-2.5">
-                                    {canUpdateUser && (isSuperAdmin || !["SUPER_ADMIN", "STORE_OWNER"].includes(selectedUser.role)) && (
+                                    {canUpdateUser && !isPlatformSuperAdmin && (
                                         <>
                                             <button
                                                 type="button"
@@ -1607,7 +1611,7 @@ function UsersPage() {
                         <header className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
                             <div>
                                 <h2 className="text-lg font-semibold text-slate-900">
-                                    {isSuperAdmin ? "Add User" : "Add Employee"}
+                                    {isPlatformSuperAdmin ? "Add User" : "Add Employee"}
                                 </h2>
                                 <p className="text-xs text-slate-500 mt-0.5">
                                     Create login details and assign store access.
@@ -1755,17 +1759,13 @@ function UsersPage() {
                                                     const selectedRole = availableRoles.find((r) => String(r.id) === String(val));
                                                     updateField("roleId", val);
                                                     if (selectedRole) {
-                                                        const fallbackRole = selectedRole.scope === "SYSTEM" ? "SUPER_ADMIN" : "CASHIER";
-                                                        updateField("role", fallbackRole);
-                                                        if (selectedRole.scope === "SYSTEM") {
+                                                        updateField("role", selectedRole.name);
+                                                        if (selectedRole.scope === "SYSTEM" || selectedRole.scope === "ORGANIZATION") {
                                                             updateField("storeId", "");
                                                         }
                                                     }
                                                 } else {
                                                     updateField("role", val);
-                                                    if (val === "SUPER_ADMIN") {
-                                                        updateField("storeId", "");
-                                                    }
                                                 }
                                             }}
                                             className="store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 cursor-pointer"
@@ -1775,7 +1775,7 @@ function UsersPage() {
                                                     <option value="">Select configurable role</option>
                                                     {availableRoles.map((r) => (
                                                         <option key={r.id} value={r.id}>
-                                                            {r.name} ({r.scope}{r.storeId ? ` · ${storeName(r.storeId)}` : ""})
+                                                            {r.name} ({r.scope}{r.storeId ? ` · ${storeName(r.storeId)}` : r.organizationId ? ` · ${orgName(r.organizationId)}` : ""})
                                                         </option>
                                                     ))}
                                                 </>
@@ -1789,9 +1789,9 @@ function UsersPage() {
 
                                     <div>
                                         <label className="block text-sm font-semibold text-black mb-1.5">
-                                            Assigned Store
+                                            {isOrgRole ? "Organization" : "Assigned Store"}
                                         </label>
-                                        {isSuperAdmin && form.role !== "SUPER_ADMIN" ? (
+                                        {isPlatformSuperAdmin && !isSystemRole && !isOrgRole ? (
                                             <select
                                                 required
                                                 value={form.storeId}
@@ -1809,7 +1809,9 @@ function UsersPage() {
                                             </select>
                                         ) : (
                                             <div className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-600">
-                                                {isSuperAdmin ? "Global Organization" : currentUser?.storeName || "Current Store"}
+                                                {isPlatformSuperAdmin
+                                                    ? (isOrgRole ? orgName(selectedCreateRole?.organizationId) : "Global Organization")
+                                                    : activeStoreName || "Current Store"}
                                             </div>
                                         )}
                                     </div>
@@ -2073,14 +2075,13 @@ function UsersPage() {
                                                     setEditForm({
                                                         ...editForm,
                                                         roleId: val,
-                                                        role: selectedRole?.scope === "SYSTEM" ? "SUPER_ADMIN" : "CASHIER",
-                                                        storeId: selectedRole?.scope === "SYSTEM" ? "" : editForm.storeId,
+                                                        role: selectedRole?.name || "",
+                                                        storeId: (selectedRole?.scope === "SYSTEM" || selectedRole?.scope === "ORGANIZATION") ? "" : editForm.storeId,
                                                     });
                                                 } else {
                                                     setEditForm({
                                                         ...editForm,
                                                         role: val,
-                                                        storeId: val === "SUPER_ADMIN" ? "" : editForm.storeId,
                                                     });
                                                 }
                                             }}
@@ -2091,7 +2092,7 @@ function UsersPage() {
                                                     <option value="">Select configurable role</option>
                                                     {availableRoles.map((r) => (
                                                         <option key={r.id} value={r.id}>
-                                                            {r.name} ({r.scope}{r.storeId ? ` · ${storeName(r.storeId)}` : ""})
+                                                            {r.name} ({r.scope}{r.storeId ? ` · ${storeName(r.storeId)}` : r.organizationId ? ` · ${orgName(r.organizationId)}` : ""})
                                                         </option>
                                                     ))}
                                                 </>
@@ -2105,9 +2106,9 @@ function UsersPage() {
 
                                     <div>
                                         <label className="block text-sm font-semibold text-black mb-1.5">
-                                            Assigned Store
+                                            {isEditOrgRole ? "Organization" : "Assigned Store"}
                                         </label>
-                                        {isSuperAdmin && editForm.role !== "SUPER_ADMIN" ? (
+                                        {isPlatformSuperAdmin && !isEditSystemRole && !isEditOrgRole ? (
                                             <select
                                                 required
                                                 value={editForm.storeId}
@@ -2127,7 +2128,9 @@ function UsersPage() {
                                             </select>
                                         ) : (
                                             <div className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-600">
-                                                {isSuperAdmin ? "Global Organization" : currentUser?.storeName || "Current Store"}
+                                                {isPlatformSuperAdmin
+                                                    ? (isEditOrgRole ? orgName(selectedEditRole?.organizationId) : "Global Organization")
+                                                    : activeStoreName || "Current Store"}
                                             </div>
                                         )}
                                     </div>
@@ -2390,7 +2393,12 @@ function UsersPage() {
                                         <option value="">Select configurable role</option>
                                         {assignableRoles.map((role) => (
                                             <option key={role.id} value={role.id}>
-                                                {role.name}{role.storeId ? ` — ${storeName(role.storeId)}` : " — Global System"}
+                                                {role.name} [{role.scope}]
+                                                {role.scope === "STORE" && role.storeId
+                                                    ? ` — ${storeName(role.storeId)}`
+                                                    : role.scope === "ORGANIZATION" && role.organizationId
+                                                        ? ` — ${orgName(role.organizationId)}`
+                                                        : " — Global System"}
                                             </option>
                                         ))}
                                     </select>
@@ -2454,11 +2462,22 @@ function UsersPage() {
                                                             <KeyRound size={16} />
                                                         </div>
                                                         <div>
-                                                            <div className="text-sm font-semibold text-slate-900">
-                                                                {meta?.name || "Configured Role"}
+                                                            <div className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                                                                <span>{meta?.name || "Configured Role"}</span>
+                                                                {meta?.scope && (
+                                                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">
+                                                                        {meta.scope}
+                                                                    </span>
+                                                                )}
                                                             </div>
                                                             <div className="text-xs text-slate-500 mt-0.5">
-                                                                <span>{assignment.storeId ? storeName(assignment.storeId) : "Global System"}</span>
+                                                                <span>
+                                                                    {assignment.storeId
+                                                                        ? storeName(assignment.storeId)
+                                                                        : meta?.organizationId
+                                                                            ? orgName(meta.organizationId)
+                                                                            : "Global System"}
+                                                                </span>
                                                                 {assignment.assignedAt && (
                                                                     <>
                                                                         <span className="text-slate-300 mx-1">·</span>

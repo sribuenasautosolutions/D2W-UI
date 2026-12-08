@@ -29,11 +29,9 @@ const PURCHASE_VIEWS = {
 };
 
 export default function PurchasesPage() {
-    const { user, hasAnyPermission } = useAuth();
-    const isOwner = user?.role === "SUPER_ADMIN";
-    const isStoreOwner = user?.role === "STORE_OWNER";
-    const canViewVendors = isOwner || isStoreOwner || hasAnyPermission?.(["VENDORS.VIEW", "VENDORS.MANAGE"]);
-    const canViewOrders = isOwner || isStoreOwner || hasAnyPermission?.(["PURCHASE_ORDERS.VIEW", "PURCHASE_ORDERS.CREATE"]);
+    const { hasAnyPermission } = useAuth();
+    const canViewVendors = hasAnyPermission?.(["VENDORS.VIEW", "VENDORS.MANAGE"]);
+    const canViewOrders = hasAnyPermission?.(["PURCHASE_ORDERS.VIEW", "PURCHASE_ORDERS.CREATE"]);
 
     const [searchParams] = useSearchParams();
     const requestedView = searchParams.get("view") || "vendors";

@@ -71,13 +71,12 @@ export default function StoreWiseReportPage() {
                         </p>
 
                         <button
-                            onClick={() =>
-                                navigate(
-                                    `/admin/reports/store/${store.id}`
-                                )
-                            }
+                            disabled
+                            title="Coming Soon"
+                            onClick={() => {}}
+                            style={{ opacity: 0.6, cursor: "not-allowed" }}
                         >
-                            View Reports
+                            View Reports (Coming Soon)
                         </button>
 
                     </div>

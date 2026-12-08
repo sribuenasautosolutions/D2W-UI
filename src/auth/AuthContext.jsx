@@ -30,27 +30,6 @@ function normalizePermissions(list) {
     return [...new Set(normalized)];
 }
 
-// Normalize role name - handles variations like "SUPER_ADMIN", "Super Administrator", "SUPER ADMINISTRATOR"
-export function normalizeRoleName(role) {
-    if (!role) return "";
-    const normalized = role.toUpperCase().trim();
-    if (normalized === "SUPER_ADMIN" || normalized === "SUPER ADMINISTRATOR") {
-        return "SUPER_ADMIN";
-    }
-    if (normalized === "STORE_OWNER" || normalized === "STORE MANAGER") {
-        return "STORE_OWNER";
-    }
-    if (normalized === "CASHIER") return "CASHIER";
-    if (normalized === "SALESPERSON" || normalized === "STORE SALESPERSON") {
-        return "SALESPERSON";
-    }
-    if (normalized === "PROCUREMENT" || normalized === "PROCUREMENT SPECIALIST") {
-        return "PROCUREMENT";
-    }
-    if (normalized === "USER") return "USER";
-    return normalized;
-}
-
 function writeStoredPermissions(nextPermissions) {
     const currentStored = readStoredUser();
     if (currentStored) {
@@ -64,19 +43,31 @@ function writeStoredPermissions(nextPermissions) {
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(() => readStoredUser());
     const [activeStoreId, setActiveStoreId] = useState(() => {
-        const initialUser = readStoredUser();
-        // Only use localStorage activeStoreId if user has an assigned store
-        if (initialUser?.storeId != null) {
-            const storedStoreId = localStorage.getItem("activeStoreId");
-            if (storedStoreId) return Number(storedStoreId);
-        }
-        return initialUser?.storeId ?? null;
+        // P3 (M4): restore the previously selected store regardless of the legacy users.store_id;
+        // validateSelectedStore() clears it once accessibleStores load if it is no longer authorized.
+        if (!readStoredUser()) return null;
+        const storedStoreId = localStorage.getItem("activeStoreId");
+        return storedStoreId ? Number(storedStoreId) : null;
     });
     const [permissions, setPermissions] = useState(() =>
         normalizePermissions(readStoredUser()?.permissions)
     );
-    // Use ref for request version to prevent stale async responses
+    const [permissionsLoading, setPermissionsLoading] = useState(false);
+    const [platformScope, setPlatformScope] = useState(null);
+    const [scopeLoading, setScopeLoading] = useState(() => {
+        const initialUser = readStoredUser();
+        return Boolean(initialUser && initialUser.platformOwner !== true);
+    });
+    const [accessibleStores, setAccessibleStores] = useState([]);
+    const [storesLoading, setStoresLoading] = useState(() => Boolean(readStoredUser()));
+    // Use refs for request versions to prevent stale async responses
     const refreshRequestId = useRef(0);
+    const scopeRequestId = useRef(0);
+    const storesRequestId = useRef(0);
+    const activeStoreIdRef = useRef(activeStoreId);
+    useEffect(() => {
+        activeStoreIdRef.current = activeStoreId;
+    }, [activeStoreId]);
 
     const logoutSession = useCallback(() => {
         localStorage.removeItem("token");
@@ -84,8 +75,16 @@ export function AuthProvider({ children }) {
         localStorage.removeItem("activeStoreId");
         setUser(null);
         setPermissions([]);
+        setPermissionsLoading(false);
+        setPlatformScope(null);
+        setScopeLoading(false);
+        setAccessibleStores([]);
+        setStoresLoading(false);
         setActiveStoreId(null);
+        activeStoreIdRef.current = null;
         refreshRequestId.current += 1;
+        scopeRequestId.current += 1;
+        storesRequestId.current += 1;
     }, []);
 
     useEffect(() => {
@@ -102,7 +101,9 @@ export function AuthProvider({ children }) {
             ...loginResponse,
             permissions: nextPermissions,
         };
-        const nextStoreId = loginResponse?.storeId ?? null;
+        // P3 (M4): the legacy login storeId never selects the active store; the selection is
+        // made from backend-authorized accessibleStores (auto-selected when exactly one exists).
+        const nextStoreId = null;
 
         localStorage.setItem("user", JSON.stringify(nextUser));
         if (loginResponse?.token) {
@@ -116,21 +117,34 @@ export function AuthProvider({ children }) {
 
         setUser(nextUser);
         setPermissions(nextPermissions);
+        setPermissionsLoading(false);
+        setPlatformScope(null);
+        setScopeLoading(nextUser.platformOwner !== true);
+        setAccessibleStores([]);
+        setStoresLoading(true);
         setActiveStoreId(nextStoreId);
-        // Increment request ID to invalidate any in-flight refresh requests from previous session
+        activeStoreIdRef.current = nextStoreId;
+        // Increment request IDs to invalidate any in-flight requests from previous session
         refreshRequestId.current += 1;
+        scopeRequestId.current += 1;
+        storesRequestId.current += 1;
     }, []);
 
-    const refreshPermissions = useCallback(async (storeIdOverride) => {
+    const refreshPermissions = useCallback(async (storeIdOverride, showLoading = false) => {
         if (!localStorage.getItem("user")) {
             setPermissions([]);
+            setPermissionsLoading(false);
             return [];
         }
 
-        // Capture the current request ID and identity context
-        const currentRequestId = refreshRequestId.current;
+        // Capture a unique monotonic request ID and identity context
+        const currentRequestId = ++refreshRequestId.current;
         const currentUser = readStoredUser();
-        const currentStoreId = storeIdOverride !== undefined ? storeIdOverride : activeStoreId;
+        const currentStoreId = storeIdOverride !== undefined ? storeIdOverride : activeStoreIdRef.current;
+
+        if (showLoading || !(currentUser?.permissions?.length > 0)) {
+            setPermissionsLoading(true);
+        }
 
         const targetStoreId = currentStoreId;
         try {
@@ -142,7 +156,7 @@ export function AuthProvider({ children }) {
             if (
                 refreshRequestId.current === currentRequestId &&
                 readStoredUser()?.userId === currentUser?.userId &&
-                (storeIdOverride !== undefined ? storeIdOverride : activeStoreId) === currentStoreId
+                activeStoreIdRef.current === currentStoreId
             ) {
                 const nextPermissions = normalizePermissions(response.data);
                 setPermissions(nextPermissions);
@@ -162,8 +176,12 @@ export function AuthProvider({ children }) {
                 }
             }
             throw error;
+        } finally {
+            if (refreshRequestId.current === currentRequestId) {
+                setPermissionsLoading(false);
+            }
         }
-    }, [activeStoreId]);
+    }, []);
 
     useEffect(() => {
         if (user) {
@@ -174,19 +192,29 @@ export function AuthProvider({ children }) {
     const switchActiveStore = useCallback(async (storeId) => {
         const nextStoreId = storeId != null && storeId !== "" ? Number(storeId) : null;
         const currentUser = readStoredUser();
-        const canSwitchAnyStore = permissions.includes("STORES.UPDATE") || permissions.includes("STORES.VIEW");
+        const isPlatformAdminUser =
+            currentUser?.platformOwner !== true && platformScope?.authorized === true;
+        const authorizedStores = isPlatformAdminUser
+            ? (platformScope?.stores || [])
+            : accessibleStores;
 
-        // Block store switching only for store-less users without platform store access
-        if (currentUser?.storeId == null && !canSwitchAnyStore) {
-            setActiveStoreId(null);
-            localStorage.removeItem("activeStoreId");
-            refreshRequestId.current += 1;
-            return refreshPermissions(null);
+        if (nextStoreId != null) {
+            const isAuthorizedTarget = authorizedStores.some(
+                (s) => Number(s.id) === nextStoreId
+            );
+            const canSwitchAnyStore =
+                currentUser?.platformOwner === true &&
+                (permissions.includes("STORES.UPDATE") || permissions.includes("STORES.VIEW"));
+            if (!isAuthorizedTarget && !canSwitchAnyStore) {
+                return permissions;
+            }
         }
 
+        setPermissionsLoading(true);
         setPermissions([]);
         writeStoredPermissions([]);
         setActiveStoreId(nextStoreId);
+        activeStoreIdRef.current = nextStoreId;
 
         if (nextStoreId != null) {
             localStorage.setItem("activeStoreId", String(nextStoreId));
@@ -194,9 +222,8 @@ export function AuthProvider({ children }) {
             localStorage.removeItem("activeStoreId");
         }
 
-        refreshRequestId.current += 1;
-        return refreshPermissions(nextStoreId);
-    }, [permissions, refreshPermissions]);
+        return refreshPermissions(nextStoreId, true);
+    }, [accessibleStores, permissions, platformScope, refreshPermissions]);
 
     const hasPermission = useCallback(
         (code) => Boolean(code) && permissions.includes(code),
@@ -209,17 +236,129 @@ export function AuthProvider({ children }) {
     );
 
     const hasGlobalStoreManagementAuthority = useCallback(() => {
-        return Boolean(user && permissions.includes("STORES.UPDATE"));
+        return Boolean(user && (user.platformOwner === true || permissions.includes("STORES.UPDATE")));
     }, [user, permissions]);
+
+    // P1 11.5: load Platform Admin scope (GET /platform-admins/me/scope) and backend-authorized
+    // accessibleStores in a single coordinated effect so stale activeStoreId is cleared and
+    // Platform Admins never rely on GET /access-control/stores (which may require ROLES.VIEW).
+    useEffect(() => {
+        if (!user) {
+            setPlatformScope(null);
+            setScopeLoading(false);
+            setAccessibleStores([]);
+            setStoresLoading(false);
+            return undefined;
+        }
+
+        const currentScopeReq = ++scopeRequestId.current;
+        const currentStoresReq = ++storesRequestId.current;
+        const targetUserId = user.userId;
+        let cancelled = false;
+
+        const validateSelectedStore = (validList) => {
+            const currentId = activeStoreIdRef.current;
+            if (currentId != null && !validList.some((s) => Number(s.id) === Number(currentId))) {
+                setActiveStoreId(null);
+                activeStoreIdRef.current = null;
+                localStorage.removeItem("activeStoreId");
+                refreshPermissions(null, true).catch(() => {});
+                return;
+            }
+            // P3 (M4): with no selection and exactly one authorized store, select it explicitly.
+            if (currentId == null && validList.length === 1 && validList[0]?.id != null) {
+                const onlyId = Number(validList[0].id);
+                setActiveStoreId(onlyId);
+                activeStoreIdRef.current = onlyId;
+                localStorage.setItem("activeStoreId", String(onlyId));
+                refreshPermissions(onlyId, true).catch(() => {});
+            }
+        };
+
+        const fetchAuthorizedStores = async () => {
+            setStoresLoading(true);
+            try {
+                const res = await api.get("/access-control/stores");
+                if (cancelled || storesRequestId.current !== currentStoresReq || readStoredUser()?.userId !== targetUserId) {
+                    return;
+                }
+                const list = Array.isArray(res.data) ? res.data : [];
+                setAccessibleStores(list);
+                validateSelectedStore(list);
+            } catch {
+                if (cancelled || storesRequestId.current !== currentStoresReq) {
+                    return;
+                }
+                // 403 or empty failure never grants store access
+                setAccessibleStores([]);
+                validateSelectedStore([]);
+            } finally {
+                if (!cancelled && storesRequestId.current === currentStoresReq) {
+                    setStoresLoading(false);
+                }
+            }
+        };
+
+        if (user.platformOwner === true) {
+            setPlatformScope(null);
+            setScopeLoading(false);
+            fetchAuthorizedStores();
+            return () => { cancelled = true; };
+        }
+
+        setScopeLoading(true);
+        setStoresLoading(true);
+
+        api.get("/platform-admins/me/scope")
+            .then((response) => {
+                if (cancelled || scopeRequestId.current !== currentScopeReq || readStoredUser()?.userId !== targetUserId) {
+                    return;
+                }
+                const scopeData = response?.data || { authorized: false, organizations: [], stores: [] };
+                setPlatformScope(scopeData);
+                setScopeLoading(false);
+
+                if (scopeData.authorized === true) {
+                    const mappedStores = (scopeData.stores || []).map((s) => ({
+                        id: s.id,
+                        storeName: s.name,
+                        storeCode: s.code,
+                    }));
+                    setAccessibleStores(mappedStores);
+                    setStoresLoading(false);
+                    validateSelectedStore(mappedStores);
+                } else {
+                    fetchAuthorizedStores();
+                }
+            })
+            .catch(() => {
+                if (cancelled || scopeRequestId.current !== currentScopeReq || readStoredUser()?.userId !== targetUserId) {
+                    return;
+                }
+                setPlatformScope(null);
+                setScopeLoading(false);
+                fetchAuthorizedStores();
+            });
+
+        return () => { cancelled = true; };
+    }, [user, refreshPermissions]);
+
+    const hasPlatformStoreReach = (platformScope?.stores?.length || 0) > 0;
 
     const value = useMemo(
         () => ({
             user,
             permissions,
+            permissionsLoading,
             activeStoreId,
             hasPermission,
             hasAnyPermission,
             hasGlobalStoreManagementAuthority,
+            platformScope,
+            scopeLoading,
+            accessibleStores,
+            storesLoading,
+            hasPlatformStoreReach,
             loginSession,
             logoutSession,
             refreshPermissions,
@@ -228,10 +367,16 @@ export function AuthProvider({ children }) {
         [
             user,
             permissions,
+            permissionsLoading,
             activeStoreId,
             hasPermission,
             hasAnyPermission,
             hasGlobalStoreManagementAuthority,
+            platformScope,
+            scopeLoading,
+            accessibleStores,
+            storesLoading,
+            hasPlatformStoreReach,
             loginSession,
             logoutSession,
             refreshPermissions,

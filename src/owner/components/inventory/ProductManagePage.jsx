@@ -45,7 +45,9 @@ const ProductManagePage = () => {
   const storeId = searchParams.get("storeId") || "";
   const navigate = useNavigate();
   const location = useLocation();
-  const { hasPermission } = useAuth();
+  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach } = useAuth();
+
+  const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
 
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -203,7 +205,7 @@ const ProductManagePage = () => {
         });
       }
 
-      navigate(location.state?.returnTo || (currentUser.role === "STORE_OWNER" ? "/store/inventory" : "/owner/inventory"), {
+      navigate(location.state?.returnTo || (isPlatformSuperAdmin ? "/owner/inventory" : "/store/inventory"), {
         replace: true,
         state: { inventoryOverview: { inventoryId: Number(inventoryId), storeId } },
       });

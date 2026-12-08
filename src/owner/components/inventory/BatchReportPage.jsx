@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getBatchReport } from "../../../services/inventoryService";
-import { getActiveStoresCached } from "../../../services/storeService";
+import { useAuth } from "../../../auth/AuthContext";
+import SelectStoreNotice from "../../../components/SelectStoreNotice";
 import { createBatchReportPdf } from "./batchReportPdf";
 import BatchPdfPreview from "./BatchPdfPreview";
 
@@ -355,14 +356,6 @@ const S = {
    HELPERS
    ============================================================ */
 
-function getUser() {
-    try {
-        return JSON.parse(localStorage.getItem("user")) || {};
-    } catch {
-        return {};
-    }
-}
-
 function formatCurrency(value) {
     const num = Number(value);
     if (Number.isNaN(num)) return "₹0.00";
@@ -551,22 +544,28 @@ function BatchReportPage() {
     const [pdfBusy, setPdfBusy] = useState(false);
     useEffect(() => () => { if (pdfPreview?.url) URL.revokeObjectURL(pdfPreview.url); }, [pdfPreview]);
 
-    const user = getUser();
-    const isOwner = (user.role || "").toUpperCase() === "SUPER_ADMIN";
-    const [stores, setStores] = useState([]);
-    const [selectedStoreId, setSelectedStoreId] = useState(user.storeId ? String(user.storeId) : "");
+    // P3 (M4): the store list comes from backend-authorized accessibleStores and the default is
+    // the validated activeStoreId, never the legacy users.store_id.
+    const { activeStoreId, accessibleStores } = useAuth();
+    const stores = Array.isArray(accessibleStores) ? accessibleStores : [];
+    const [selectedStoreId, setSelectedStoreId] = useState(activeStoreId != null ? String(activeStoreId) : "");
+    const canSwitchStore = stores.length > 1;
 
     useEffect(() => {
-        if (!isOwner) return;
-       getActiveStoresCached()
-            .then(({ data }) => setStores(Array.isArray(data?.content) ? data.content : []))
-            .catch(() => setError("Unable to load stores."));
-    }, [isOwner]);
+        setSelectedStoreId(activeStoreId != null ? String(activeStoreId) : "");
+    }, [activeStoreId]);
 
     /* ---- existing data load logic (unchanged, only wrapped with loading/error UI state) ---- */
   const loadBatches = async () => {
     const request = Symbol();
     batchRequest.current = request;
+    // P3 (M4): batches are loaded only for an explicit, validated store (no tenant-wide listing).
+    if (!selectedStoreId) {
+        setBatches([]);
+        setError(null);
+        setLoading(false);
+        return;
+    }
     try {
         setLoading(true);
         setError(null);
@@ -605,7 +604,7 @@ function BatchReportPage() {
     const storeOptions = useMemo(() => uniqueValues(batches, "storeName"), [batches]);
 
     const hasCategoryData = categoryOptions.length > 0;
-    const hasStoreData = isOwner && storeOptions.length > 0;
+    const hasStoreData = canSwitchStore && storeOptions.length > 0;
 
     /* ---- existing search logic, extended with the additional filters ---- */
     const filteredBatches = useMemo(() => {
@@ -749,6 +748,11 @@ function BatchReportPage() {
        RENDER
        ============================================================ */
 
+    // P3 (M4): no tenant-wide "All Stores" listing; a store must be selected first.
+    if (!selectedStoreId) {
+        return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its batch report." />;
+    }
+
     return (
         <div style={S.page}>
             {pdfPreview && <BatchPdfPreview {...pdfPreview} onClose={() => setPdfPreview(null)} />}
@@ -776,7 +780,7 @@ function BatchReportPage() {
                     <h1 style={S.title}>Batch Report</h1>
                 </div>
                 <div style={{ ...S.headerActions }} className="no-print">
-                    {isOwner && (
+                    {canSwitchStore && (
                         <select
                             style={S.select}
                             value={selectedStoreId}
@@ -785,7 +789,6 @@ function BatchReportPage() {
                                 setPage(1);
                             }}
                         >
-                            <option value="">All Stores</option>
                             {stores.map((store) => (
                                 <option key={store.id} value={store.id}>{store.storeName}</option>
                             ))}
@@ -933,7 +936,7 @@ function BatchReportPage() {
                 ) : error ? (
                     <ErrorCard message={error} onRetry={loadBatches} />
                 ) : sortedBatches.length === 0 ? (
-                    <EmptyState hasFilters={!!(searchText || brandFilter || categoryFilter || productFilter || storeFilter || statusFilter || dateFrom || dateTo)} onReset={handleReset} addStockPath={isOwner ? "/owner/purchases?view=bills" : "/store/purchases?view=bills"} />
+                    <EmptyState hasFilters={!!(searchText || brandFilter || categoryFilter || productFilter || storeFilter || statusFilter || dateFrom || dateTo)} onReset={handleReset} addStockPath={canSwitchStore ? "/owner/purchases?view=bills" : "/store/purchases?view=bills"} />
                 ) : (
                     <>
                         <div style={S.tableScroll}>

@@ -7,6 +7,7 @@ import {
     getWhatsappStatus,
 } from "../../../services/whatsappService";
 import { getAllStores } from "../../../services/storeService";
+import { useAuth } from "../../../auth/AuthContext";
 import "./WhatsAppConnect.css";
 
 const REASON_TEXT = {
@@ -24,19 +25,26 @@ function reasonText(reason) {
     return REASON_TEXT[reason] || "";
 }
 
-function readUser() {
-    try {
-        return JSON.parse(localStorage.getItem("user") || "{}");
-    } catch {
-        return {}; // broken saved login: behave as a normal Store Owner
-    }
-}
-
 export default function WhatsAppConnect() {
     const navigate = useNavigate();
     const location = useLocation();
-    const user = readUser();
-    const isSuperAdmin = user.role === "SUPER_ADMIN";
+    const { user, hasPermission } = useAuth();
+
+    const canManageWhatsApp = hasPermission("WHATSAPP.MANAGE");
+    const canSwitchStore = hasPermission("STORES.VIEW") || hasPermission("STORES.UPDATE");
+
+    // Gate the entire WhatsApp connect page with WHATSAPP.MANAGE permission
+    if (!canManageWhatsApp) {
+        return (
+            <section className="wa-page">
+                <div className="wc-empty">
+                    <div className="wc-alert">
+                        Access denied. WHATSAPP.MANAGE permission required.
+                    </div>
+                </div>
+            </section>
+        );
+    }
 
     const [stores, setStores] = useState([]);
     const [storeId, setStoreId] = useState("");
@@ -47,11 +55,11 @@ export default function WhatsAppConnect() {
     const timer = useRef(null);
 
     const leadsPath = location.pathname.replace(/\/whatsapp\/?$/, "");
-    const effectiveStoreId = isSuperAdmin ? storeId : null;
+    const effectiveStoreId = canSwitchStore ? storeId : null;
 
-    // Super Admin: load the store list once.
+    // Load store list if user has permission to switch stores
     useEffect(() => {
-        if (!isSuperAdmin) return;
+        if (!canSwitchStore) return;
         let active = true;
         getAllStores()
             .then((rows) => {
@@ -69,10 +77,10 @@ export default function WhatsAppConnect() {
         return () => {
             active = false;
         };
-    }, [isSuperAdmin]);
+    }, [canSwitchStore]);
 
     const refresh = useCallback(async () => {
-        if (isSuperAdmin && !storeId) return null;
+        if (canSwitchStore && !storeId) return null;
         try {
             const data = await getWhatsappStatus(effectiveStoreId);
             setInfo(data);
@@ -84,11 +92,11 @@ export default function WhatsAppConnect() {
         } finally {
             setLoading(false);
         }
-    }, [isSuperAdmin, storeId, effectiveStoreId]);
+    }, [canSwitchStore, storeId, effectiveStoreId]);
 
     // Poll fast while waiting for a scan, slowly otherwise.
     useEffect(() => {
-        if (isSuperAdmin && !storeId) return undefined;
+        if (canSwitchStore && !storeId) return undefined;
         let stopped = false;
         setLoading(true);
         setInfo(null);
@@ -105,7 +113,7 @@ export default function WhatsAppConnect() {
             stopped = true;
             clearTimeout(timer.current);
         };
-    }, [refresh, isSuperAdmin, storeId]);
+    }, [refresh, canSwitchStore, storeId]);
 
     const handleConnect = async () => {
         setBusy(true);
@@ -149,7 +157,7 @@ export default function WhatsAppConnect() {
                 messages work from the POS, including on the phone.
             </p>
 
-            {isSuperAdmin && (
+            {canSwitchStore && (
                 <label className="wa-field">
                     <span>Store</span>
                     <select value={storeId} onChange={(e) => setStoreId(e.target.value)} disabled={busy}>

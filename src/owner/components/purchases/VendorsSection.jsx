@@ -33,13 +33,12 @@ function csvValue(value) {
 }
 
 export default function VendorsSection() {
-    const { user: authUser, hasPermission } = useAuth();
-    const user = authUser || getUser();
-    const isSuperAdmin = user.role === "SUPER_ADMIN";
-    const isStoreOwner = user.role === "STORE_OWNER";
-    const canManageVendors = isSuperAdmin || isStoreOwner || hasPermission?.("VENDORS.MANAGE");
+    const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach, activeStoreId } = useAuth();
+    const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+    // Pure permission-based authorization for vendor management
+    const canManageVendors = hasPermission?.("VENDORS.MANAGE");
     const [stores, setStores] = useState([]);
-    const [storeId, setStoreId] = useState(user.storeId ? String(user.storeId) : "");
+    const [storeId, setStoreId] = useState(activeStoreId != null ? String(activeStoreId) : "");
     const [vendors, setVendors] = useState([]);
     const [query, setQuery] = useState("");
     const [loading, setLoading] = useState(false);

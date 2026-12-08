@@ -10,7 +10,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { useCart } from "../../pos/context/CartContext";
 import { useAuth } from "../../auth/AuthContext";
-import { getAllStores } from "../../services/storeService";
+import { getActiveStoresCached } from "../../services/storeService";
 
 function POSPage() {
     const navigate = useNavigate();
@@ -25,25 +25,21 @@ function POSPage() {
     const [heldBills, setHeldBills] = useState([]);
     const [showHeldBills, setShowHeldBills] = useState(false);
     const { replaceCart, clearCart } = useCart();
-    const { switchActiveStore } = useAuth();
-    const user = JSON.parse(localStorage.getItem("user") || "null");
-    const [stores,setStores]=useState([]);
-    const [selectedStoreId,setSelectedStoreId]=useState(
-        user?.role === "SUPER_ADMIN"
-            ? localStorage.getItem("pos_store_id") || ""
-            : user?.storeId || ""
-    );
+    const { switchActiveStore, activeStoreId, user, hasPlatformStoreReach } = useAuth();
+    const [stores, setStores] = useState([]);
 
     const productsPerPage = 9;
     useEffect(() => {
-        const user = JSON.parse(localStorage.getItem("user"));
         if (!user) {
             navigate("/login");
             return;
         }
-        if(user?.role === "SUPER_ADMIN") getAllStores().then(v=>setStores(Array.isArray(v)?v:(v?.content||[]))).catch(console.error);
-        else localStorage.removeItem("pos_store_id");
-        if(selectedStoreId) loadStoreInventory(1);
+        // Load accessible stores for store selector (only for platform super admin)
+        const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+        if (isPlatformSuperAdmin) {
+            getActiveStoresCached().then(v => setStores(Array.isArray(v) ? v : (v?.content || []))).catch(console.error);
+        }
+        if (activeStoreId) loadStoreInventory(1);
         try {
             const editableDrafts = JSON.parse(localStorage.getItem("pos_held_payments") || "[]")
                 .filter((entry) => entry.draftId && Array.isArray(entry.cartItems));
@@ -51,7 +47,7 @@ function POSPage() {
             setHeldBills(editableDrafts);
         }
         catch { setHeldBills([]); }
-    }, [navigate]);
+    }, [navigate, user, activeStoreId, hasPlatformStoreReach]);
 
     useEffect(() => {
         if (selectedVariant) loadProducts();
@@ -60,7 +56,7 @@ function POSPage() {
     const loadProducts = async () => {
         try {
             setLoadingProducts(true);
-            const data = await getProductsByVariant(selectedVariant);
+            const data = await getProductsByVariant(selectedVariant, activeStoreId);
             setProducts(data);
             setServerTotalPages(0);
         } catch (error) {
@@ -73,7 +69,7 @@ function POSPage() {
     const loadStoreInventory = async (page = currentPage) => {
         try {
             setLoadingProducts(true);
-            const data = await getAllProducts(page - 1, productsPerPage);
+            const data = await getAllProducts(page - 1, productsPerPage, activeStoreId);
             setProducts(data.content || []);
             setServerTotalPages(data.totalPages || 0);
         } catch (error) {
@@ -107,7 +103,7 @@ const handleSearchChange = (text) => {
         const controller = new AbortController();
         searchController.current = controller;
         try {
-            const data = await searchProducts(text, selectedStoreId, controller.signal);
+            const data = await searchProducts(text, activeStoreId, controller.signal);
             if (!controller.signal.aborted) setSearchResults(data);
         } catch (error) {
             if (error?.code !== "ERR_CANCELED" && error?.name !== "CanceledError") console.error(error);
@@ -162,11 +158,9 @@ const handleSearchChange = (text) => {
             onHeldBills={() => setShowHeldBills(true)}
             heldBillsCount={heldBills.length}
             stores={stores}
-            selectedStoreId={selectedStoreId}
+            selectedStoreId={activeStoreId}
             onStoreChange={(id) => {
-                if (String(id) !== String(selectedStoreId)) clearCart();
-                setSelectedStoreId(id);
-                localStorage.setItem("pos_store_id", id);
+                if (String(id) !== String(activeStoreId)) clearCart();
                 switchActiveStore?.(id).catch(console.error);
                 setProducts([]);
                 setSearchResults([]);
@@ -190,7 +184,7 @@ const handleSearchChange = (text) => {
 
             {/* SLOT 1 — Products area */}
             <div>
-                {!selectedStoreId && <div style={{padding:"48px 24px",textAlign:"center",background:"#fff",border:"1px dashed #93c5fd",borderRadius:12,color:"#475569"}}><strong style={{display:"block",fontSize:18,color:"#0f172a",marginBottom:8}}>Select a store to start POS</strong>Product search and inventory will load only from the selected store.</div>}
+                {!activeStoreId && <div style={{padding:"48px 24px",textAlign:"center",background:"#fff",border:"1px dashed #93c5fd",borderRadius:12,color:"#475569"}}><strong style={{display:"block",fontSize:18,color:"#0f172a",marginBottom:8}}>Select a store to start POS</strong>Product search and inventory will load only from the selected store.</div>}
                 {(selectedVariant || searchText) && (
                     <div style={{ marginBottom: "14px" }}>
                         <div style={{ fontSize: "14px", fontWeight: "600", color: "#1e293b" }}>

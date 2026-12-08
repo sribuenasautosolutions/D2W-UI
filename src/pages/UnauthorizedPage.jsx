@@ -15,19 +15,37 @@ function UnauthorizedPage() {
             navigate("/login");
             return;
         }
-        const role = (user.role || "").toUpperCase();
-        if (role === "SUPER_ADMIN" || role === "SUPER ADMINISTRATOR") {
+        const isPlatformOwner = user?.platformOwner === true;
+        const role = (user.role || "").toLowerCase();
+        const perms = user?.permissions || [];
+
+        if (isPlatformOwner) {
+            navigate("/owner/platform-admin");
+        } else if (role.includes("super admin")) {
             navigate("/owner/dashboard");
-        } else if (role === "STORE_OWNER" || role === "STORE MANAGER") {
+        } else if (role.includes("store manager") || role.includes("owner")) {
             navigate("/store/dashboard");
-        } else if (role === "CASHIER" || role === "STORE CASHIER") {
+        } else if (role.includes("cashier")) {
             navigate("/pos");
-        } else if (role === "PROCUREMENT" || role === "PROCUREMENT SPECIALIST") {
-            navigate("/store/purchases");
-        } else if (role === "SALESPERSON" || role === "STORE SALESPERSON") {
+        } else if (role.includes("procurement")) {
+            // Check if user actually has procurement permissions to avoid redirect loops
+            if (perms.includes("PURCHASE_ORDERS.VIEW") || perms.includes("VENDORS.VIEW")) {
+                navigate("/store/purchases");
+            } else if (perms.includes("LEADS.VIEW") || perms.includes("LEADS.PROCUREMENT")) {
+                navigate("/procurement/sales/leads");
+            } else if (perms.includes("INVENTORY.VIEW")) {
+                navigate("/store/inventory");
+            } else {
+                navigate("/unauthorized");
+            }
+        } else if (role.includes("sales")) {
             navigate("/salesperson/sales/leads");
-        } else {
+        } else if (perms.includes("DASHBOARD.VIEW") || perms.includes("STORES.VIEW") || perms.includes("STORES.UPDATE")) {
             navigate("/owner/dashboard");
+        } else if (perms.includes("INVENTORY.VIEW") || perms.includes("PURCHASE_ORDERS.VIEW") || perms.includes("SALES.VIEW")) {
+            navigate("/store/dashboard");
+        } else {
+            navigate("/unauthorized");
         }
     };
 

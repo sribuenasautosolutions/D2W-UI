@@ -77,8 +77,9 @@ export const updateInventoryBatch = async (batchId, payload) => {
 };
 
 // Transactions tab — history of stock movement for this product.
-export const getTransactionsByProduct = async (productId) => {
-  const response = await api.get(`/inventory-transactions/product/${productId}`);
+export const getTransactionsByProduct = async (productId, storeId) => {
+  // P3 (L4): the backend requires an explicit storeId for product transaction history.
+  const response = await api.get(`/inventory-transactions/product/${productId}`, { params: { storeId } });
   return response.data;
 };
 

@@ -8,8 +8,8 @@ import { createInventoryAdjustment } from "../../../services/inventoryTransactio
 const reasons = ["DAMAGED", "LOST", "PHYSICAL_COUNT", "MANUAL_CORRECTION"];
 
 export default function InventoryAdjustmentSection() {
-  const { hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
-  const isPlatformAdmin = hasGlobalStoreManagementAuthority();
+  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach } = useAuth();
+  const isPlatformAdmin = user?.platformOwner === true || hasPlatformStoreReach;
   const canAdjust = hasPermission("INVENTORY.ADJUST");
 
   const [stores, setStores] = useState([]);

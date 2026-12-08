@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Loader2, Pencil, X } from "lucide-react";
+import { useAuth } from "../../../auth/AuthContext";
 import {
     downloadLeadEstimation,
     getLeadById,
@@ -31,15 +32,6 @@ const TABS = [
     { key: "estimation", label: "Estimation" },
     { key: "history", label: "History" },
 ];
-
-const canUseWhatsApp = () => {
-    try {
-        const role = JSON.parse(localStorage.getItem("user") || "{}").role;
-        return role === "SUPER_ADMIN" || role === "STORE_OWNER";
-    } catch {
-        return false;
-    }
-};
 
 const errorText = (err, fallback) =>
     err?.response?.data?.message || err?.response?.data?.error || fallback;
@@ -329,6 +321,10 @@ function HistoryTab({ lead }) {
 
 /* ---------- the drawer ---------- */
 export default function LeadWorkspaceDrawer({ lead, stage, userRole, initialTab = null, onClose, onUpdated, onToast, onEditLead, onChatActivity }) {
+    const { user, hasPermission, hasPlatformStoreReach } = useAuth();
+    const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+    const showChat = isSuperAdmin || Boolean(hasPermission?.("WHATSAPP.VIEW"));
+
     const [full, setFull] = useState(null);
     const [conversation, setConversation] = useState(undefined); // undefined = loading, null = no chat
     const [tab, setTab] = useState(() => {
@@ -344,11 +340,6 @@ export default function LeadWorkspaceDrawer({ lead, stage, userRole, initialTab 
     const [lostNote, setLostNote] = useState("");
     const [busy, setBusy] = useState(false);
     const [lostError, setLostError] = useState("");
-
-    // Shared state with embedded procurement and follow-up drawer
-    const [workspaceItemsCount, setWorkspaceItemsCount] = useState(lead.items?.length || 0);
-    const [isEditingCustomer, setIsEditingCustomer] = useState(false);
-    const showChat = canUseWhatsApp();
 
     const leadId = lead.id;
     const closed = stage === "WON" || stage === "LOST";

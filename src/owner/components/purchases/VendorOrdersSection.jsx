@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "../../../auth/AuthContext";
 import {
   CalendarX,
   Clock,
@@ -17,15 +18,6 @@ const today = () =>
 const messageOf = (error) =>
   error?.response?.data?.message || "Unable to load vendor orders";
 
-// Same user-read pattern used across the app (see CurrentStockSection.jsx)
-function readUser() {
-  try {
-    return JSON.parse(localStorage.getItem("user")) || {};
-  } catch {
-    return {};
-  }
-}
-
 // Explicit column widths (each set sums to 100%)
 // detail : Lead · Vendor · Store · Part/Product · Qty · Vendor Qty · ETA · Status
 const DETAIL_COLS = ["14%", "13%", "12%", "21%", "9%", "11%", "10%", "10%"];
@@ -33,6 +25,9 @@ const DETAIL_COLS = ["14%", "13%", "12%", "21%", "9%", "11%", "10%", "10%"];
 const SUMMARY_COLS = ["16%", "14%", "24%", "10%", "16%", "10%", "10%"];
 
 export default function VendorOrdersSection() {
+  const { user, hasPermission, hasPlatformStoreReach } = useAuth();
+  const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+
   const [date, setDate] = useState(today());
   const [data, setData] = useState({ orders: [], summary: [] });
   const [vendor, setVendor] = useState("");
@@ -40,10 +35,6 @@ export default function VendorOrdersSection() {
   const [view, setView] = useState("detail");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  // ---- role gate ----
-  const [user] = useState(readUser);
-  const isSuperAdmin = user.role === "SUPER_ADMIN";
 
   const load = async () => {
     setLoading(true);

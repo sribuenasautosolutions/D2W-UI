@@ -1,15 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Boxes, Building2, CalendarCheck, ChevronLeft, ChevronRight, IndianRupee, Package, RefreshCw, Search, ShoppingBag, TrendingUp, Users } from "lucide-react";
 import { useAuth } from "../../auth/AuthContext";
+import SelectStoreNotice from "../../components/SelectStoreNotice";
 import { getDashboard, getStoreDashboard, getStorePerformance } from "../../services/dashboardService";
+import { getOwnPlatformScope } from "../../services/platformAdminService";
+import MyPlatformScopePanel from "../components/platformAdmins/MyPlatformScopePanel";
 import "./DashboardHome.css";
 
 const number = (value) => Number(value || 0).toLocaleString("en-IN");
-const money = (value) => `\u20B9 ${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+const money = (value) => `₹ ${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 export default function DashboardHome() {
-  const { hasPermission } = useAuth();
-  const isSuperAdmin = Boolean(hasPermission?.("STORES.UPDATE"));
+  const { user, hasPermission, activeStoreId } = useAuth();
+  // P1: no legacy role-name identity. Cross-store performance is shown to the Platform Owner, and to a
+  // Platform Admin whose backend-resolved scope (/platform-admins/me/scope) reaches stores and who
+  // holds DASHBOARD.VIEW; the backend aggregates only over that scope and enforces it.
+  const isPlatformOwner = user?.platformOwner === true;
+  const [ownScope, setOwnScope] = useState(null);
+  useEffect(() => {
+    if (!user || isPlatformOwner) { setOwnScope(null); return undefined; }
+    let cancelled = false;
+    getOwnPlatformScope()
+      .then((data) => { if (!cancelled) setOwnScope(data); })
+      .catch(() => { if (!cancelled) setOwnScope(null); });
+    return () => { cancelled = true; };
+  }, [user, isPlatformOwner]);
+  const canViewStorePerformance = isPlatformOwner
+    || ((ownScope?.stores?.length || 0) > 0 && hasPermission?.("DASHBOARD.VIEW") === true);
   const [dashboard, setDashboard] = useState(null);
   const [stores, setStores] = useState([]);
   const [selectedStoreId, setSelectedStoreId] = useState("");
@@ -27,9 +44,10 @@ export default function DashboardHome() {
     setLoading(true);
     setError("");
     try {
-      const dashboardData = await getDashboard();
+      // P3 (M4): totals are loaded only for the validated active store.
+      const dashboardData = activeStoreId != null ? await getDashboard(activeStoreId) : null;
       setDashboard(dashboardData);
-      if (isSuperAdmin) {
+      if (canViewStorePerformance) {
         try {
           const storeData = await getStorePerformance();
           setStores(Array.isArray(storeData) ? storeData : []);
@@ -42,7 +60,7 @@ export default function DashboardHome() {
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Unable to load dashboard data.");
     } finally { setLoading(false); }
-  }, [isSuperAdmin]);
+  }, [canViewStorePerformance, activeStoreId]);
 
   useEffect(() => { loadDashboard(); }, [loadDashboard]);
   useEffect(() => { setPage(0); }, [search, type, sort]);
@@ -98,12 +116,13 @@ export default function DashboardHome() {
   const cards = selectedStoreId ? storeCards : organizationCards;
 
   return <section className="erp-dashboard">
-    <header className="erp-dashboard__header"><div><span>{selectedStoreId ? "Store overview" : "Organization overview"}</span><h1>{storeDashboard?.storeName || "Dashboard"}</h1><p>{storeDashboard ? `${storeDashboard.storeCode || "No store code"} | ${storeDashboard.storeType?.replaceAll("_", " ") || "Store"}` : "Live operational totals across the D2W network."}</p></div><div className="erp-dashboard__actions">{isSuperAdmin && <select aria-label="Dashboard store" value={selectedStoreId} onChange={(event) => setSelectedStoreId(event.target.value)}><option value="">All Stores</option>{stores.map((store) => <option key={store.storeId} value={store.storeId}>{store.storeName} ({store.storeCode})</option>)}</select>}<button type="button" title="Refresh dashboard" onClick={loadDashboard} disabled={loading || storeLoading}><RefreshCw size={16} className={loading || storeLoading ? "is-spinning" : ""} />Refresh</button></div></header>
+    <header className="erp-dashboard__header"><div><span>{selectedStoreId ? "Store overview" : "Organization overview"}</span><h1>{storeDashboard?.storeName || "Dashboard"}</h1><p>{storeDashboard ? `${storeDashboard.storeCode || "No store code"} | ${storeDashboard.storeType?.replaceAll("_", " ") || "Store"}` : "Live operational totals across the D2W network."}</p></div><div className="erp-dashboard__actions">{canViewStorePerformance && <select aria-label="Dashboard store" value={selectedStoreId} onChange={(event) => setSelectedStoreId(event.target.value)}><option value="">All Stores</option>{stores.map((store) => <option key={store.storeId} value={store.storeId}>{store.storeName} ({store.storeCode})</option>)}</select>}<button type="button" title="Refresh dashboard" onClick={loadDashboard} disabled={loading || storeLoading}><RefreshCw size={16} className={loading || storeLoading ? "is-spinning" : ""} />Refresh</button></div></header>
     {error && <div className="erp-dashboard__error">{error}</div>}
+    <MyPlatformScopePanel scope={ownScope} />
     {loading && !dashboard ? <div className="erp-dashboard__state">Loading dashboard...</div> : <>
-      {storeLoading ? <div className="erp-dashboard__state">Loading store dashboard...</div> : <div className="erp-dashboard__kpis">{cards.map(({ label, value, icon: Icon, tone }) => <article className={`erp-kpi erp-kpi--${tone}`} key={label}><div className="erp-kpi__icon"><Icon size={19} /></div><div><span>{label}</span><strong>{value}</strong></div></article>)}</div>}
+      {storeLoading ? <div className="erp-dashboard__state">Loading store dashboard...</div> : (!selectedStoreId && activeStoreId == null) ? <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its dashboard totals." /> : <div className="erp-dashboard__kpis">{cards.map(({ label, value, icon: Icon, tone }) => <article className={`erp-kpi erp-kpi--${tone}`} key={label}><div className="erp-kpi__icon"><Icon size={19} /></div><div><span>{label}</span><strong>{value}</strong></div></article>)}</div>}
       <div className="erp-dashboard__focus"><div><span>Inventory attention</span><strong>{number(storeDashboard?.outOfStockItems ?? dashboard?.outOfStockItems)} products require restocking</strong><p>{storeDashboard ? `Stock alerts for ${storeDashboard.storeName}.` : "Open Inventory to review affected stores and receive stock."}</p></div><AlertTriangle size={23} /></div>
-      {isSuperAdmin && <section className="store-performance">
+      {canViewStorePerformance && <section className="store-performance">
         <header><div><h2>Store performance</h2><p>Sales and inventory health by active store.</p></div><span>{filteredStores.length} stores</span></header>
         <div className="store-performance__tools"><label><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search store or code" /></label><select value={type} onChange={(event) => setType(event.target.value)}><option value="">All store types</option>{[...new Set(stores.map((store) => store.storeType).filter(Boolean))].map((value) => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</select><div className="store-performance__rank" aria-label="Sort stores by metric"><span>Sort stores by</span>{[{ key: "revenue", label: "Revenue" }, { key: "totalOrders", label: "Orders" }, { key: "totalStock", label: "Stock" }, { key: "inventoryValue", label: "Inventory value" }, { key: "outOfStockItems", label: "Out of stock" }].map((metric) => <button type="button" key={metric.key} className={sort === metric.key ? "is-active" : ""} onClick={() => setSort(metric.key)}>{metric.label}</button>)}</div></div>
         <div className="store-performance__table-wrap"><table><thead><tr><th>Store</th><th>Type</th><th>Completed Orders</th><th>Revenue</th><th>Selling Value</th><th>Stock Qty</th><th>Low Stock</th><th>Out of Stock</th></tr></thead><tbody>{visibleStores.map((store) => <tr key={store.storeId}><td><strong>{store.storeName}</strong><small>{store.storeCode || "-"}</small></td><td><span className="store-type-badge">{store.storeType?.replaceAll("_", " ") || "-"}</span></td><td>{number(store.totalOrders)}</td><td><strong>{money(store.revenue)}</strong></td><td>{money(store.inventoryValue)}</td><td>{number(store.totalStock)}</td><td className={Number(store.lowStockItems) > 0 ? "is-warning" : ""}>{number(store.lowStockItems)}</td><td className={Number(store.outOfStockItems) > 0 ? "is-danger" : ""}>{number(store.outOfStockItems)}</td></tr>)}{!visibleStores.length && <tr><td colSpan="8" className="store-performance__empty">No stores match these filters.</td></tr>}</tbody></table></div>

@@ -16,6 +16,7 @@ import {
 
 import { searchCustomersByStore } from "../../../services/customerService";
 import { getSalespersons } from "../../../services/salespersonService";
+import { useAuth } from "../../../auth/AuthContext";
 
 import ProcurementItemCard from "./ProcurementItemCard";
 
@@ -151,6 +152,14 @@ export default function LeadDetails() {
  const { id } = useParams();
   const location = useLocation();
   const viewOnly = new URLSearchParams(location.search).get("view") === "readonly";
+  const { hasPermission } = useAuth();
+
+  // Permission checks
+  const canUpdateLead = hasPermission("LEADS.UPDATE");
+  const canProcurement = hasPermission("LEADS.PROCUREMENT");
+  const canEstimate = hasPermission("LEADS.ESTIMATE");
+  const canViewLeads = hasPermission("LEADS.VIEW");
+
   const [followUpHistory, setFollowUpHistory] = useState([]);
   const [estimations, setEstimations] = useState([]);
   const [historyError, setHistoryError] = useState("");
@@ -224,12 +233,12 @@ export default function LeadDetails() {
     status === "PROCUREMENT_COMPLETED";
 
   const editableLead =
-    status === "NEW" && !viewOnly;
+    status === "NEW" && !viewOnly && canUpdateLead;
 
 
   const readOnlyProcurement =
     viewOnly || closed ||
-    completed;
+    completed || !canProcurement;
 
 
   /* =====================================================
@@ -951,7 +960,7 @@ export default function LeadDetails() {
           )}
 
 
-          {!readOnlyProcurement && (
+          {!readOnlyProcurement && canProcurement && (
             <>
               <button
                 type="button"
@@ -980,7 +989,7 @@ export default function LeadDetails() {
           )}
 
 
-          {completed && !viewOnly && (
+          {completed && !viewOnly && canProcurement && (
             <button
               type="button"
               className="lead-secondary-button"
@@ -991,6 +1000,29 @@ export default function LeadDetails() {
             >
               Reopen Procurement
             </button>
+          )}
+
+          {/* ESTIMATION ACTIONS */}
+          {!viewOnly && canEstimate && (
+            <>
+              <button
+                type="button"
+                className="lead-secondary-button"
+                onClick={() => window.open(`/api/leads/${lead.id}/estimations/preview`, '_blank')}
+                disabled={busy}
+              >
+                Preview Estimation
+              </button>
+
+              <button
+                type="button"
+                className="lead-primary-button"
+                onClick={() => window.open(`/api/leads/${lead.id}/estimations`, '_blank')}
+                disabled={busy}
+              >
+                Create Estimation
+              </button>
+            </>
           )}
 
         </div>

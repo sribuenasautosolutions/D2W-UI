@@ -21,30 +21,34 @@ function AppRoutesNew() {
         element={<Navigate to="/login" replace />}
       />
 
-     <Route
-    path="/login"
-    element={
-        <PublicRoute>
-            <LoginPage />
-        </PublicRoute>
-    }
-/>
-<Route
-    path="/unauthorized"
-    element={<UnauthorizedPage />}
-/>
+      <Route
+        path="/login"
+        element={
+            <PublicRoute>
+                <LoginPage />
+            </PublicRoute>
+        }
+      />
+      <Route
+        path="/unauthorized"
+        element={<UnauthorizedPage />}
+      />
 
       <Route
         path="/owner/*"
         element={
           <ProtectedRoute
-            allowedRoles={["SUPER_ADMIN", "STORE_OWNER", "CASHIER", "SALESPERSON", "PROCUREMENT"]}
             requiredPermissions={[
               "EMPLOYEES.VIEW", "STORES.VIEW", "STORES.UPDATE", "CATALOGUE.VIEW", "VEHICLES.VIEW",
               "INVENTORY.VIEW", "PURCHASE_ORDERS.VIEW", "SALES.VIEW",
               "CUSTOMERS.VIEW", "LEADS.VIEW", "REPORTS.VIEW", "DASHBOARD.VIEW",
               "ROLES.VIEW", "PERMISSIONS.VIEW"
             ]}
+            // Let an active Organization Primary Admin and an appointment-delegated Platform Admin
+            // reach OwnerRoutes; every child route keeps its own guard, and only
+            // /owner/organization-admin opts into these two exceptions there.
+            allowPrimaryAdmin
+            allowOrgAdminAppointment
           >
             <OwnerRoutes />
           </ProtectedRoute>
@@ -55,7 +59,6 @@ function AppRoutesNew() {
         path="/store/*"
         element={
           <ProtectedRoute
-            allowedRoles={["STORE_OWNER", "CASHIER"]}
             requiredPermissions={[
               "INVENTORY.VIEW", "PURCHASE_ORDERS.VIEW", "SALES.VIEW",
               "CUSTOMERS.VIEW", "LEADS.VIEW", "REPORTS.VIEW", "EMPLOYEES.VIEW",
@@ -71,7 +74,6 @@ function AppRoutesNew() {
         path="/pos/*"
         element={
           <ProtectedRoute
-            allowedRoles={["SUPER_ADMIN", "STORE_OWNER", "CASHIER", "SALESPERSON"]}
             requiredPermissions={["SALES.VIEW", "SALES.CREATE", "SALES.PAYMENT"]}
           >
             <POSRoutes />
@@ -80,12 +82,12 @@ function AppRoutesNew() {
       />
 
       <Route path="/salesperson/*" element={
-        <ProtectedRoute allowedRoles={["SALESPERSON"]} requiredPermissions={["LEADS.VIEW", "SALES.VIEW"]}><LeadStaffRoutes role="SALESPERSON" /></ProtectedRoute>
+        <ProtectedRoute requiredPermissions={["LEADS.VIEW", "SALES.VIEW"]}><LeadStaffRoutes role="Store Salesperson" /></ProtectedRoute>
       } />
       <Route path="/procurement/*" element={
-        <ProtectedRoute allowedRoles={["PROCUREMENT"]} requiredPermissions={["LEADS.VIEW", "LEADS.PROCUREMENT"]}><LeadStaffRoutes role="PROCUREMENT" /></ProtectedRoute>
+        <ProtectedRoute requiredPermissions={["LEADS.VIEW", "LEADS.PROCUREMENT"]}><LeadStaffRoutes role="Procurement Specialist" /></ProtectedRoute>
       } />
-
+      <Route path="*" element={<Navigate to="/unauthorized" replace />} />
     </Routes>
     </Suspense>
   );

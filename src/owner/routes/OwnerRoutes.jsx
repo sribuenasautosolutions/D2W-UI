@@ -1,8 +1,9 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { lazy, Suspense } from "react";
 
 import DashboardLayout from "../layouts/DashboardLayout";
 import ProtectedRoute from "../../auth/ProtectedRoute";
+import PlatformOwnerRoute from "../../auth/PlatformOwnerRoute";
 
 const LeadOfferPage = lazy(() => import("../../sales/pages/LeadOfferPage"));
 const DashboardHome = lazy(() => import("../pages/DashboardHome"));
@@ -73,10 +74,52 @@ const RoleManagementPage = lazy(
   () => import("../pages/RoleManagementPage")
 );
 
+const PlatformAdminPage = lazy(
+  () => import("../pages/PlatformAdminPage")
+);
+
+const PlatformUsersPage = lazy(
+  () => import("../pages/PlatformUsersPage")
+);
+
+const PlatformAdminsPage = lazy(
+  () => import("../pages/PlatformAdminsPage")
+);
+
+const PlatformAdminDetailPage = lazy(
+  () => import("../pages/PlatformAdminDetailPage")
+);
+
+const OrganizationAdminPage = lazy(
+  () => import("../pages/OrganizationAdminPage")
+);
+
+const StoreWiseReportPage = lazy(() => import("../../store/pages/StoreWiseReportPage"));
+const InventoryReportPage = lazy(() => import("../../store/pages/inventoryReportPage"));
+const SalesReportPage = lazy(() => import("../../store/pages/SalesReportPage"));
+const LowStockReportPage = lazy(() => import("../../store/pages/LowStockReportPage"));
+const CustomerReportPage = lazy(() => import("../../store/pages/CustomerReportPage"));
+const CustomerDetailsPage = lazy(() => import("../../store/pages/CustomerDetailsPage"));
+
+const PlatformDashboardPage = lazy(
+  () => import("../pages/PlatformDashboardPage")
+);
+
 function OwnerRoutes() {
   return (
     <Suspense fallback={<div>Loading...</div>}>
       <Routes>
+        <Route
+          path="/platform-dashboard"
+          element={
+            <PlatformOwnerRoute>
+              <DashboardLayout>
+                <PlatformDashboardPage />
+              </DashboardLayout>
+            </PlatformOwnerRoute>
+          }
+        />
+
         <Route
           path="/sales/proforma/:id/lead"
           element={
@@ -91,7 +134,7 @@ function OwnerRoutes() {
         <Route
           path="/dashboard"
           element={
-            <ProtectedRoute requiredPermissions={["DASHBOARD.VIEW", "STORES.UPDATE"]}>
+            <ProtectedRoute requiredPermissions={["DASHBOARD.VIEW"]}>
               <DashboardLayout>
                 <DashboardHome />
               </DashboardLayout>
@@ -178,7 +221,9 @@ function OwnerRoutes() {
           path="/sales/edit/:orderId"
           element={
             <ProtectedRoute requiredPermissions={["SALES.CREATE", "SALES.VIEW"]}>
-              <NewSalePage />
+              <DashboardLayout>
+                <NewSalePage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -186,7 +231,9 @@ function OwnerRoutes() {
           path="/sales/new"
           element={
             <ProtectedRoute requiredPermissions={["SALES.CREATE"]}>
-              <NewSalePage />
+              <DashboardLayout>
+                <NewSalePage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -195,7 +242,9 @@ function OwnerRoutes() {
           path="/sales/import-items"
           element={
             <ProtectedRoute requiredPermissions={["SALES.CREATE"]}>
-              <SaleBulkUploadPage />
+              <DashboardLayout>
+                <SaleBulkUploadPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -215,7 +264,9 @@ function OwnerRoutes() {
           path="/sales/proforma/new"
           element={
             <ProtectedRoute requiredPermissions={["PROFORMA.CREATE"]}>
-              <NewSalePage documentMode="PROFORMA" />
+              <DashboardLayout>
+                <NewSalePage documentMode="PROFORMA" />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -224,7 +275,9 @@ function OwnerRoutes() {
           path="/sales/proforma/:id/edit"
           element={
             <ProtectedRoute requiredPermissions={["PROFORMA.CREATE"]}>
-              <NewSalePage documentMode="PROFORMA" />
+              <DashboardLayout>
+                <NewSalePage documentMode="PROFORMA" />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -233,7 +286,9 @@ function OwnerRoutes() {
           path="/sales/proforma/:id"
           element={
             <ProtectedRoute requiredPermissions={["PROFORMA.VIEW"]}>
-              <ProformaViewPage />
+              <DashboardLayout>
+                <ProformaViewPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -262,44 +317,14 @@ function OwnerRoutes() {
           }
         />
 
-        <Route
-          path="/sales/leads/chats"
-          element={
-            <ProtectedRoute requiredPermissions={["LEADS.VIEW", "WHATSAPP.VIEW"]}>
-              <DashboardLayout>
-                <WhatsAppChats />
-              </DashboardLayout>
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/sales/leads/whatsapp"
-          element={
-            <ProtectedRoute requiredPermissions={["LEADS.VIEW", "WHATSAPP.VIEW"]}>
-              <DashboardLayout>
-                <WhatsAppConnect />
-              </DashboardLayout>
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/sales/leads/new"
-          element={
-            <ProtectedRoute requiredPermissions={["LEADS.CREATE"]}>
-              <DashboardLayout>
-                <LeadCreate />
-              </DashboardLayout>
-            </ProtectedRoute>
-          }
-        />
 
         <Route
           path="/sales/payment/:orderId"
           element={
             <ProtectedRoute requiredPermissions={["SALES.PAYMENT", "SALES.VIEW"]}>
-              <PaymentPage />
+              <DashboardLayout>
+                <PaymentPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -308,7 +333,9 @@ function OwnerRoutes() {
           path="/sales/invoice/:orderId"
           element={
             <ProtectedRoute requiredPermissions={["SALES.VIEW"]}>
-              <InvoicePage />
+              <DashboardLayout>
+                <InvoicePage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />
@@ -319,6 +346,72 @@ function OwnerRoutes() {
             <ProtectedRoute requiredPermissions={["REPORTS.VIEW"]}>
               <DashboardLayout>
                 <ReportsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/reports/store-wise"
+          element={
+            <ProtectedRoute requiredPermissions={["REPORTS.VIEW"]}>
+              <DashboardLayout>
+                <StoreWiseReportPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/reports/inventory"
+          element={
+            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "INVENTORY.VIEW"]}>
+              <DashboardLayout>
+                <InventoryReportPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/reports/sales"
+          element={
+            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "SALES.VIEW"]}>
+              <DashboardLayout>
+                <SalesReportPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/reports/low-stock"
+          element={
+            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "INVENTORY.VIEW"]}>
+              <DashboardLayout>
+                <LowStockReportPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/reports/customers"
+          element={
+            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "CUSTOMERS.VIEW"]}>
+              <DashboardLayout>
+                <CustomerReportPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/reports/customers/:id"
+          element={
+            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "CUSTOMERS.VIEW"]}>
+              <DashboardLayout>
+                <CustomerDetailsPage />
               </DashboardLayout>
             </ProtectedRoute>
           }
@@ -357,6 +450,67 @@ function OwnerRoutes() {
             </ProtectedRoute>
           }
         />
+
+        <Route
+          path="/platform-admin"
+          element={
+            <ProtectedRoute requiredPermissions={["STORES.VIEW", "STORES.UPDATE"]}>
+              <DashboardLayout>
+                <PlatformAdminPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* P1 §11: Platform Admin authorizations — Platform Owner only */}
+        <Route
+          path="/platform-admins"
+          element={
+            <PlatformOwnerRoute>
+              <DashboardLayout>
+                <PlatformAdminsPage />
+              </DashboardLayout>
+            </PlatformOwnerRoute>
+          }
+        />
+
+        <Route
+          path="/platform-admins/:id"
+          element={
+            <PlatformOwnerRoute>
+              <DashboardLayout>
+                <PlatformAdminDetailPage />
+              </DashboardLayout>
+            </PlatformOwnerRoute>
+          }
+        />
+
+        <Route
+          path="/platform-users"
+          element={
+            <PlatformOwnerRoute>
+              <DashboardLayout>
+                <PlatformUsersPage />
+              </DashboardLayout>
+            </PlatformOwnerRoute>
+          }
+        />
+
+        <Route
+          path="/organization-admin"
+          element={
+            <ProtectedRoute
+              requiredPermissions={["EMPLOYEES.VIEW", "EMPLOYEES.CREATE", "EMPLOYEES.UPDATE", "ROLES.ASSIGN", "STORE_ACCESS.MANAGE", "PERMISSIONS.MANAGE"]}
+              allowOrgAdminAppointment
+              allowPrimaryAdmin
+            >
+              <DashboardLayout>
+                <OrganizationAdminPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+      <Route path="*" element={<Navigate to="/unauthorized" replace />} />
       </Routes>
     </Suspense>
   );

@@ -27,6 +27,7 @@ import {
     createLeadFollowUpActivity,
     getLeadFollowUpActivities,
 } from "../../../services/leadService";
+import { useAuth } from "../../../auth/AuthContext";
 
 import { procurementWork } from "./leadWorkflowUtils";
 
@@ -181,6 +182,13 @@ function LeadProcurementDrawer({
     onToggleCustomerEdit,
     onItemCountChange,
 }) {
+    const { hasPermission } = useAuth();
+
+    // Permission checks
+    const canProcurement = hasPermission("LEADS.PROCUREMENT");
+    const canViewLeads = hasPermission("LEADS.VIEW");
+    const canUpdateLead = hasPermission("LEADS.UPDATE");
+
     const [loading, setLoading] = useState(true);
     const [savingItemId, setSavingItemId] = useState(null);
     const [completing, setCompleting] = useState(false);
@@ -279,7 +287,7 @@ function LeadProcurementDrawer({
     const [activeEntryTab, setActiveEntryTab] = useState("single");
     const lookupVersions = useRef({});
     const lookupTimers = useRef({});
-    const readOnly = userRole === "SALESPERSON"
+    const readOnly = !canProcurement
         || Boolean(procurementLead && !["NEW", "PROCUREMENT"].includes(procurementLead.status));
 
     /* ---- UI-only state: customer edit toggle, activity, pipeline ---- */

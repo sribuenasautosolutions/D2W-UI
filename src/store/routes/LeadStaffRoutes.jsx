@@ -8,7 +8,7 @@ const LeadDetails = lazy(() => import("../../owner/components/leads/LeadDetails"
 const LeadCreate = lazy(() => import("../../owner/components/leads/LeadCreate"));
 
 export default function LeadStaffRoutes({ role }) {
-  const base = role === "SALESPERSON" ? "/salesperson" : "/procurement";
+  const base = role === "Store Salesperson" ? "/salesperson" : "/procurement";
   return (
     <Suspense fallback={<div>Loading…</div>}>
       <Routes>
@@ -17,21 +17,28 @@ export default function LeadStaffRoutes({ role }) {
         <Route
           path="/sales/leads"
           element={
-            <DashboardLayout>
-              <Suspense fallback={<div className="ref-kanban-empty-wrap" style={{ minHeight: "50vh", display: "flex", alignItems: "center", justifyContent: "center" }}><strong>Loading leads module...</strong></div>}>
-                <LeadList />
-              </Suspense>
-            </DashboardLayout>
+            <ProtectedRoute requiredPermissions={["LEADS.VIEW"]}>
+              <DashboardLayout>
+                <Suspense fallback={<div className="ref-kanban-empty-wrap" style={{ minHeight: "50vh", display: "flex", alignItems: "center", justifyContent: "center" }}><strong>Loading leads module...</strong></div>}>
+                  <LeadList />
+                </Suspense>
+              </DashboardLayout>
+            </ProtectedRoute>
           }
         />
-        <Route path="/sales/leads/:id" element={<DashboardLayout><LeadDetails /></DashboardLayout>} />
-        {["SALESPERSON", "PROCUREMENT"].includes(role) && (
-          <Route path="/sales/leads/new" element={
-            <ProtectedRoute allowedRoles={["SALESPERSON", "PROCUREMENT"]}>
-              <DashboardLayout><LeadCreate /></DashboardLayout>
+        <Route
+          path="/sales/leads/:id"
+          element={
+            <ProtectedRoute requiredPermissions={["LEADS.VIEW"]}>
+              <DashboardLayout><LeadDetails /></DashboardLayout>
             </ProtectedRoute>
-          } />
-        )}
+          }
+        />
+        <Route path="/sales/leads/new" element={
+          <ProtectedRoute requiredPermissions={["LEADS.CREATE"]}>
+            <DashboardLayout><LeadCreate /></DashboardLayout>
+          </ProtectedRoute>
+        } />
         <Route path="*" element={<Navigate to={`${base}/sales/leads`} replace />} />
       </Routes>
     </Suspense>
