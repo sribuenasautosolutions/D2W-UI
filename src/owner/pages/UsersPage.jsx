@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
     Building2,
     ChevronLeft,
@@ -227,9 +227,13 @@ function UsersPage() {
         });
     };
 
+    // FND-20: only the latest load may apply its result (a store switch starts a new one).
+    const usersRequestSeq = useRef(0);
     const loadUsers = async () => {
+        const seq = ++usersRequestSeq.current;
         const response = await api.get("/users");
         const data = Array.isArray(response.data) ? response.data : [];
+        if (seq !== usersRequestSeq.current) return data;
         setUsers(data);
         setSelectedId((current) =>
             data.some((user) => user.id === current) ? current : null
@@ -322,10 +326,14 @@ function UsersPage() {
         }
     };
 
+    // FND-20: permissions (and so the employees, roles and actions shown) depend on the active store;
+    // reload when it changes and drop selections made in the previous store's context.
     useEffect(() => {
+        setSelectedId(null);
+        setActionMenuUserId(null);
         loadPage();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isPlatformSuperAdmin]);
+    }, [isPlatformSuperAdmin, activeStoreId]);
 
     const filteredUsers = useMemo(() => {
         const query = search.trim().toLowerCase();

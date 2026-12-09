@@ -2,9 +2,9 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { resolveAuthContextFlags } from "../utils/navigationResolver";
 
-function ProtectedRoute({ children, requiredPermissions, allowOrgAdminAppointment = false, allowPrimaryAdmin = false }) {
+function ProtectedRoute({ children, requiredPermissions, requiredAllPermissions, allowOrgAdminAppointment = false, allowPrimaryAdmin = false }) {
 
-    const { user, permissions, platformScope, permissionsLoading, scopeLoading, storesLoading, hasAnyPermission } = useAuth();
+    const { user, permissions, platformScope, permissionsLoading, scopeLoading, storesLoading, hasAnyPermission, hasPermission } = useAuth();
 
     // Not logged in
     if (!user) {
@@ -43,6 +43,14 @@ function ProtectedRoute({ children, requiredPermissions, allowOrgAdminAppointmen
         if (!permissionAllowed && !appointmentAllowed && !primaryAdminAllowed) {
             return <Navigate to="/unauthorized" replace />;
         }
+    }
+
+    // Store RBAC F1: routes whose page needs several permissions together (for example POS
+    // checkout: SALES.CREATE and SALES.PAYMENT) list them here; every one is required. No
+    // appointment / primary-admin exception applies. The backend still authorizes every call.
+    if (Array.isArray(requiredAllPermissions) && requiredAllPermissions.length > 0
+        && !requiredAllPermissions.every((code) => hasPermission(code))) {
+        return <Navigate to="/unauthorized" replace />;
     }
 
     // If no permission restriction, allow authenticated users through

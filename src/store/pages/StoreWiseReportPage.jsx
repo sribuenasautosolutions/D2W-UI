@@ -1,33 +1,14 @@
-import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getAllStores } from "../../services/storeService";
+import { useAuth } from "../../auth/AuthContext";
 
 export default function StoreWiseReportPage() {
 
     const navigate = useNavigate();
 
-    const [stores, setStores] = useState([]);
-
-    useEffect(() => {
-
-        loadStores();
-
-    }, []);
-
-    const loadStores = async () => {
-
-        try {
-
-            const data =
-                await getAllStores();
-
-            setStores(data);
-
-        } catch (error) {
-
-            console.log(error);
-        }
-    };
+    // Backend-authorized stores the session can reach, loaded once by AuthContext. The page used to
+    // call GET /stores and map over its paged response object, which threw "stores.map is not a
+    // function" on every successful load.
+    const { accessibleStores: stores } = useAuth();
 
     return (
 

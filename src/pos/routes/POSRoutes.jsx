@@ -17,7 +17,8 @@ function POSRoutes() {
           path="/"
           element={
             <ProtectedRoute
-              requiredPermissions={["SALES.CREATE", "SALES.VIEW"]}
+              // The POS screen builds a sale; read-only invoice viewing stays on /pos/invoice/:orderId.
+              requiredPermissions={["SALES.CREATE"]}
             >
               <POSPage />
             </ProtectedRoute>
@@ -27,7 +28,7 @@ function POSRoutes() {
           path="/checkout"
           element={
             <ProtectedRoute
-              requiredPermissions={["SALES.CREATE", "SALES.PAYMENT"]}
+              requiredAllPermissions={["SALES.CREATE", "SALES.PAYMENT"]}
             >
               <CheckoutPage />
             </ProtectedRoute>

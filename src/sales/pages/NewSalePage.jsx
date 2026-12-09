@@ -20,7 +20,6 @@ import {
   Plus, RotateCcw, Search, Store, Trash2, Upload, X,
 } from "lucide-react";
 
-import { getAllStores } from "../../services/storeService";
 import {
   getCurrentStockPage,
   getManagementBatches,
@@ -263,7 +262,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
   const amendmentBusy = useRef(false);
 
   const user = useMemo(() => readUser(), []);
-  const { user: authUser, hasPlatformStoreReach, activeStoreId } = useAuth();
+  const { user: authUser, hasPlatformStoreReach, activeStoreId, accessibleStores, storesLoading } = useAuth();
   const isPlatformSuperAdmin = authUser?.platformOwner === true || hasPlatformStoreReach;
 
   /* =====================================================
@@ -429,51 +428,22 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     isPlatformSuperAdmin ? "" : (activeStoreId != null ? String(activeStoreId) : ""),
   );
 
-  const [stores, setStores] = useState([]);
-
-  const [storeLoading, setStoreLoading] = useState(false);
-
-  const [storeError, setStoreError] = useState("");
+  // Store choices are the backend-authorized stores the session can reach (loaded once by
+  // AuthContext from /access-control/stores or the Platform Admin scope). GET /stores was used
+  // before: it needs STORES.VIEW (403 for many sellers) and returned only its first 20 rows.
+  const stores = accessibleStores;
+  const storeLoading = storesLoading;
+  const storeError =
+    isPlatformSuperAdmin && !storesLoading && stores.length === 0 ? "No stores are available to you." : "";
 
   useEffect(() => {
-    let live = true;
-    const loadStores = async () => {
-      setStoreLoading(true);
-      setStoreError("");
-
-      try {
-        const response = await getAllStores();
-        if (!live) return;
-
-        const data = Array.isArray(response)
-          ? response
-          : Array.isArray(response?.content)
-            ? response.content
-            : [];
-
-        setStores(data);
-        if (data.length > 0) {
-          setSelectedStoreId((current) => {
-            if (current && data.some((s) => String(s.id) === String(current))) return current;
-            if (activeStoreId != null && data.some((s) => String(s.id) === String(activeStoreId))) return String(activeStoreId);
-            return String(data[0].id);
-          });
-        }
-      } catch (error) {
-        console.error("Failed to load stores:", error);
-        if (!live) return;
-        setStores([]);
-        setStoreError(
-          error?.response?.data?.message || "Unable to load stores.",
-        );
-      } finally {
-        if (live) setStoreLoading(false);
-      }
-    };
-
-    loadStores();
-    return () => { live = false; };
-  }, [user]);
+    if (stores.length === 0) return;
+    setSelectedStoreId((current) => {
+      if (current && stores.some((s) => String(s.id) === String(current))) return current;
+      if (activeStoreId != null && stores.some((s) => String(s.id) === String(activeStoreId))) return String(activeStoreId);
+      return String(stores[0].id);
+    });
+  }, [stores, activeStoreId]);
 
   /* Discount entry mode for the whole table: PERCENT (default) or AMOUNT */
   const [discountType, setDiscountType] = useState("PERCENT");
@@ -914,7 +884,9 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     }
 
     try {
-      const results = await fetchStock(cleanText);
+      // `cleanText` was never defined here: the ReferenceError was swallowed by the catch below,
+      // so the part-number search never showed suggestions.
+      const results = await fetchStock(trimmed);
       if (requestId !== rowSearchRequest.current) return;
       if (Array.isArray(results) && results.length > 0) {
         setRowSearch({ itemIndex, ...position, results, loading: false, error: "" });

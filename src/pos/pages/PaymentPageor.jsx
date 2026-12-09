@@ -4,6 +4,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { getInvoice } from "../../services/orderService";
 import { calculatePayment, addPayment, previewPosPayment, checkoutPosPayment } from "../../services/paymentService";
 import { useCart } from "../context/CartContext";
+import { readHeldPayments, writeHeldPayments } from "../utils/heldPayments";
 
 /* ============================================================
    CONSTANTS
@@ -25,7 +26,6 @@ const CALC_DEBOUNCE_MS = 400;
 const ITEMS_PER_PAGE = 5;
 
 
-const HELD_PAYMENTS_KEY = "pos_held_payments";
 
 /* ============================================================
    HELPERS (display only — no money math happens here)
@@ -77,22 +77,11 @@ const newRow = (prefillAmount = "") => ({
   remarks: "",
 });
 
-/* ---------- held-payments localStorage helpers ---------- */
+/* ---------- held-payments localStorage helpers (scoped by user and store) ---------- */
 
-const getHeldPayments = () => {
-  try {
-    return JSON.parse(localStorage.getItem(HELD_PAYMENTS_KEY)) || [];
-  } catch {
-    return [];
-  }
-};
-
-const saveHeldPayments = (list) => {
-  localStorage.setItem(HELD_PAYMENTS_KEY, JSON.stringify(list));
-};
-
-const removeHeldPayment = (orderId) => {
-  saveHeldPayments(getHeldPayments().filter((x) => String(x.orderId) !== String(orderId)));
+const removeHeldPayment = (userKey, storeId, orderId) => {
+  writeHeldPayments(userKey, storeId,
+    readHeldPayments(userKey, storeId).filter((x) => String(x.orderId) !== String(orderId)));
 };
 
 /* ============================================================
@@ -110,7 +99,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
   const invoicePath = `${salesBase || "/pos"}/invoice/${orderId}`;
   const newSalePath = salesBase ? `${salesBase}/new` : "/pos";
   const { clearCart } = useCart();
-  const { user: authUser, hasPermission } = useAuth();
+  const { user: authUser, hasPermission, activeStoreId } = useAuth();
   const canRecordPayment = hasPermission?.("SALES.PAYMENT");
   const user = getUser();
 
@@ -408,7 +397,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
         paymentCompleted: Number(response.balanceAmount) <= 0,
       }));
       setSaved(true);
-      removeHeldPayment(completedOrderId);
+      removeHeldPayment(authUser?.userId ?? authUser?.id, activeStoreId, completedOrderId);
 
       // FIX: the sale is only truly complete once payment is saved — so
       // this is the correct moment to clear the cart, not before (Checkout

@@ -150,6 +150,7 @@ export default function LeadKanbanCard({
                             {unread > 0 ? unread : ""}
                         </button>
                     )}
+                    {onEdit && (
                     <button
                         type="button"
                         className="ref-lead-edit-btn"
@@ -157,11 +158,12 @@ export default function LeadKanbanCard({
                         aria-label={`Edit ${name}`}
                         onClick={(e) => {
                             e.stopPropagation();
-                            onEdit?.(lead);
+                            onEdit(lead);
                         }}
                     >
                         <Pencil size={12} />
                     </button>
+                    )}
                 </div>
             </div>
 

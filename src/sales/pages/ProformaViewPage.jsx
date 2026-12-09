@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Mail, MapPin, Pencil, Phone, Printer } from "lucide-react";
 import { getProforma, toProformaSaleSource } from "../../services/proformaService";
+import { useAuth } from "../../auth/AuthContext";
 import d2wLogo from "../../assets/deals2wheels-logo100.png";
 import "./ProformaPage.css";
 
@@ -131,6 +132,10 @@ export default function ProformaViewPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const base = location.pathname.startsWith("/owner/") ? "/owner/sales" : "/store/sales";
+  // Store RBAC F2: Edit needs PROFORMA.CREATE; Convert needs PROFORMA.CONVERT and SALES.CREATE.
+  const { hasPermission } = useAuth();
+  const canEditProforma = hasPermission?.("PROFORMA.CREATE") === true;
+  const canConvertProforma = hasPermission?.("PROFORMA.CONVERT") === true && hasPermission?.("SALES.CREATE") === true;
   const { themeKey, setTheme } = useInvoiceTheme();
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -171,8 +176,8 @@ export default function ProformaViewPage() {
           Mask part numbers
         </label>
         <button className="quiet" onClick={() => printCleanDocument()}><Printer size={15}/> PDF / Print</button>
-        {!record.sourceLeadId && record.status === "SAVED" && <button className="quiet" onClick={() => navigate(`${base}/proforma/${record.id}/edit`)}><Pencil size={15}/> Edit</button>}
-        {!record.sourceLeadId && record.status === "SAVED" && <button onClick={convert}>Convert to Sale</button>}
+        {canEditProforma && !record.sourceLeadId && record.status === "SAVED" && <button className="quiet" onClick={() => navigate(`${base}/proforma/${record.id}/edit`)}><Pencil size={15}/> Edit</button>}
+        {canConvertProforma && !record.sourceLeadId && record.status === "SAVED" && <button onClick={convert}>Convert to Sale</button>}
       </div>
     </header>
 

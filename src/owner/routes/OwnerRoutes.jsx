@@ -220,7 +220,8 @@ function OwnerRoutes() {
         <Route
           path="/sales/edit/:orderId"
           element={
-            <ProtectedRoute requiredPermissions={["SALES.CREATE", "SALES.VIEW"]}>
+            // Editing an invoice is an amendment: the backend requires SALES.CREATE in the invoice's store.
+            <ProtectedRoute requiredPermissions={["SALES.CREATE"]}>
               <DashboardLayout>
                 <NewSalePage />
               </DashboardLayout>
@@ -321,7 +322,7 @@ function OwnerRoutes() {
         <Route
           path="/sales/payment/:orderId"
           element={
-            <ProtectedRoute requiredPermissions={["SALES.PAYMENT", "SALES.VIEW"]}>
+            <ProtectedRoute requiredPermissions={["SALES.PAYMENT"]}>
               <DashboardLayout>
                 <PaymentPage />
               </DashboardLayout>
@@ -365,7 +366,7 @@ function OwnerRoutes() {
         <Route
           path="/reports/inventory"
           element={
-            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "INVENTORY.VIEW"]}>
+            <ProtectedRoute requiredAllPermissions={["REPORTS.VIEW", "INVENTORY.VIEW"]}>
               <DashboardLayout>
                 <InventoryReportPage />
               </DashboardLayout>
@@ -376,7 +377,7 @@ function OwnerRoutes() {
         <Route
           path="/reports/sales"
           element={
-            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "SALES.VIEW"]}>
+            <ProtectedRoute requiredPermissions={["REPORTS.VIEW"]}>
               <DashboardLayout>
                 <SalesReportPage />
               </DashboardLayout>
@@ -387,7 +388,7 @@ function OwnerRoutes() {
         <Route
           path="/reports/low-stock"
           element={
-            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "INVENTORY.VIEW"]}>
+            <ProtectedRoute requiredAllPermissions={["REPORTS.VIEW", "INVENTORY.VIEW"]}>
               <DashboardLayout>
                 <LowStockReportPage />
               </DashboardLayout>
@@ -398,7 +399,7 @@ function OwnerRoutes() {
         <Route
           path="/reports/customers"
           element={
-            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "CUSTOMERS.VIEW"]}>
+            <ProtectedRoute requiredPermissions={["REPORTS.VIEW"]}>
               <DashboardLayout>
                 <CustomerReportPage />
               </DashboardLayout>
@@ -409,7 +410,7 @@ function OwnerRoutes() {
         <Route
           path="/reports/customers/:id"
           element={
-            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "CUSTOMERS.VIEW"]}>
+            <ProtectedRoute requiredPermissions={["REPORTS.VIEW"]}>
               <DashboardLayout>
                 <CustomerDetailsPage />
               </DashboardLayout>
@@ -454,11 +455,13 @@ function OwnerRoutes() {
         <Route
           path="/platform-admin"
           element={
-            <ProtectedRoute requiredPermissions={["STORES.VIEW", "STORES.UPDATE"]}>
+            // Organization management (its navigation entry is Platform Owner only; quotas and
+            // organization changes are Platform Owner-only on the backend). Not an OR of store permissions.
+            <PlatformOwnerRoute>
               <DashboardLayout>
                 <PlatformAdminPage />
               </DashboardLayout>
-            </ProtectedRoute>
+            </PlatformOwnerRoute>
           }
         />
 

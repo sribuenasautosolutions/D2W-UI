@@ -222,8 +222,11 @@ export function resolveWorkspaceHome(auth = {}) {
     if (canEnterStorePrefix && hasPermissionInList(permissions, "DASHBOARD.VIEW")) {
         return "/store/dashboard";
     }
-    if (hasAnyPermissionInList(permissions, ["SALES.VIEW", "SALES.CREATE", "SALES.PAYMENT"])) {
-        if (hasPermissionInList(permissions, "SALES.CREATE") || hasPermissionInList(permissions, "SALES.PAYMENT")) {
+    // Store RBAC F1: only land on /pos or /store/sales when their route guards (SALES.CREATE /
+    // SALES.VIEW) are met; SALES.PAYMENT alone opens neither and would loop via /unauthorized.
+    if (hasAnyPermissionInList(permissions, ["SALES.VIEW", "SALES.CREATE"])) {
+        // /pos requires SALES.CREATE (it builds a sale); SALES.PAYMENT without it lands on /store/sales.
+        if (hasPermissionInList(permissions, "SALES.CREATE")) {
             return "/pos";
         }
         return "/store/sales";

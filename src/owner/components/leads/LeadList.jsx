@@ -21,7 +21,6 @@ import {
     X,
 } from "lucide-react";
 
-import { getAllStores } from "../../../services/storeService";
 
 import {
     getLeads,
@@ -345,13 +344,14 @@ const EMPTY_EDIT_CUSTOMER = {
     gstin: "",
 };
 
-function EditLeadModal({ lead, initialMode = "edit", onClose, onSaved }) {
+function EditLeadModal({ lead, initialMode = "edit", canEdit = true, onClose, onSaved }) {
 
     /* ---- drawer mode: "view" | "edit" ---- */
-    const [mode, setMode] = useState(initialMode);
+    // Store RBAC F2: without LEADS.UPDATE the drawer stays a read-only overview.
+    const [mode, setMode] = useState(canEdit ? initialMode : "view");
     const isView = mode === "view";
-    // Any edit interaction while in Overview flips the drawer to Edit mode
-    const enterEdit = () => setMode((current) => (current === "view" ? "edit" : current));
+    // Any edit interaction while in Overview flips the drawer to Edit mode (only with LEADS.UPDATE)
+    const enterEdit = () => { if (canEdit) setMode((current) => (current === "view" ? "edit" : current)); };
 
     const [storeId] = useState(
         String(lead?.storeId ?? lead?.store?.id ?? "")
@@ -1079,12 +1079,10 @@ function LeadList() {
     const navigate = useNavigate();
     const location = useLocation();
 
-    const { user: authUser, hasPermission, hasPlatformStoreReach, accessibleStores } = useAuth();
-    const currentRole = authUser?.role || (() => { try { return JSON.parse(localStorage.getItem("user") || "{}").role; } catch { return null; } })();
-    const isProcurementUser = currentRole && currentRole.toLowerCase().includes("procurement");
-    const isLeadStaff = currentRole && (currentRole.toLowerCase().includes("sales") || isProcurementUser);
+    const { user: authUser, hasPermission, hasPlatformStoreReach, accessibleStores, activeStoreId } = useAuth();
     const canCreateLead = hasPermission?.("LEADS.CREATE");
-    const canAccessChats = hasPermission?.("WHATSAPP.VIEW");
+    // Store RBAC F2: editing lead details is LEADS.UPDATE on the backend (assigned or not).
+    const canUpdateLead = hasPermission?.("LEADS.UPDATE") === true;
     const basePath = location.pathname.startsWith("/owner/")
         ? "/owner/sales"
         : location.pathname.startsWith("/salesperson/")
@@ -1092,6 +1090,11 @@ function LeadList() {
             : location.pathname.startsWith("/procurement/")
                 ? "/procurement/sales"
                 : "/store/sales";
+    // FND-20: the chat buttons follow WHATSAPP.VIEW only (no role-name matching). The Chats and WhatsApp
+    // pages are mounted only in the store route tree, so the buttons are offered only there.
+    const chatRoutesAvailable = basePath === "/store/sales";
+    const canAccessChats = hasPermission?.("WHATSAPP.VIEW") === true;
+    const showChatPageButtons = canAccessChats && chatRoutesAvailable;
 
     const [showCreateLeadDrawer, setShowCreateLeadDrawer] = useState(false);
     const [leads, setLeads] = useState([]);
@@ -1108,8 +1111,11 @@ function LeadList() {
     const [selectedStage, setSelectedStage] = useState("ALL");
     const [searchTerm, setSearchTerm] = useState("");
     const [salesperson, setSalesperson] = useState("");
-    const [store, setStore] = useState("");
-    const [authorizedStores, setAuthorizedStores] = useState([]);
+    // The list starts filtered to the active store (so the first load matches the user's store context
+    // and a Platform Admin's scope); the dropdown can widen it to "all" of the user's reachable stores.
+    const [store, setStore] = useState(() =>
+        activeStoreId != null && activeStoreId !== "" ? String(activeStoreId) : ""
+    );
     const [refreshTick, setRefreshTick] = useState(0);
     const loadVersion = useRef(0);
     const [source, setSource] = useState("");
@@ -1203,6 +1209,15 @@ function LeadList() {
         loadLeads(0, false);
     }, [store, refreshTick, loadLeads]);
 
+    // FND-20: follow active-store switches: a switch filters the list to the newly active store (the
+    // load effect above then reloads).
+    const lastActiveStoreRef = useRef(activeStoreId);
+    useEffect(() => {
+        if (String(lastActiveStoreRef.current ?? "") === String(activeStoreId ?? "")) return;
+        lastActiveStoreRef.current = activeStoreId;
+        setStore(activeStoreId != null && activeStoreId !== "" ? String(activeStoreId) : "");
+    }, [activeStoreId]);
+
     const hasMore = page < totalPages - 1;
 
     const loadMore = useCallback(() => {
@@ -1246,7 +1261,7 @@ function LeadList() {
             stopped = true;
             clearTimeout(timer);
         };
-    }, [leads, chatLinkTick, canViewLeadChats]);
+    }, [leads, chatLinkTick, canAccessChats]);
 
     /* ---- Esc closes the overview/edit drawer ---- */
     useEffect(() => {
@@ -1341,19 +1356,12 @@ function LeadList() {
         return Array.from(map.entries());
     }, [leads]);
 
-    useEffect(() => {
-        let cancelled = false;
-        const isPlatformSuperAdmin = authUser?.platformOwner === true || hasPlatformStoreReach;
-        getAllStores().then(response => {
-            if (!cancelled) {
-                const rows = Array.isArray(response) ? response : response?.content || [];
-                // P3 (M4): non-platform users see only backend-authorized accessibleStores, not users.store_id.
-                const allowedIds = new Set((accessibleStores || []).map(s => String(s.id)));
-                setAuthorizedStores(isPlatformSuperAdmin ? rows : rows.filter(row => allowedIds.has(String(row.id))));
-            }
-        }).catch(() => { if (!cancelled) setAuthorizedStores([]); });
-        return () => { cancelled = true; };
-    }, [authUser?.platformOwner, accessibleStores, hasPlatformStoreReach]);
+    // Store options are the backend-authorized reachable stores only (a Platform Admin's scoped stores,
+    // or /access-control/stores) — never the global store list, for any identity.
+    const authorizedStores = useMemo(
+        () => (Array.isArray(accessibleStores) ? accessibleStores : []),
+        [accessibleStores]
+    );
     const storeOptions = useMemo(() => {
         const map = new Map();
         authorizedStores.forEach(row => map.set(String(row.id), row.storeName || row.storeCode));
@@ -1474,7 +1482,8 @@ function LeadList() {
                 </div>
 
                 <div className="ref-lead-header-actions">
-                    {!isLeadStaff && (
+                    {/* Store RBAC F2: WhatsApp pages need WHATSAPP.VIEW */}
+                    {showChatPageButtons && (
                         <button
                             type="button"
                             className="ref-header-btn ref-header-btn--chats"
@@ -1483,7 +1492,7 @@ function LeadList() {
                             Chats
                         </button>
                     )}
-                    {!isLeadStaff && (
+                    {showChatPageButtons && (
                         <button
                             type="button"
                             className="ref-header-btn ref-header-btn--whatsapp"
@@ -1649,7 +1658,7 @@ function LeadList() {
                         <button
                             type="button"
                             className="ref-reset-pill-btn"
-                            onClick={loadLeads}
+                            onClick={() => loadLeads(0, false)}
                         >
                             Retry
                         </button>
@@ -1721,7 +1730,7 @@ function LeadList() {
                                                         lead={lead}
                                                         stage={getStage(lead)}
                                                         onView={handleOpenOverview}
-                                                        onEdit={handleEditLead}
+                                                        onEdit={canUpdateLead ? handleEditLead : undefined}
                                                         onProcurement={
                                                             handleOpenProcurement
                                                         }
@@ -1783,6 +1792,7 @@ function LeadList() {
                         key={drawer.nonce}
                         lead={drawer.lead}
                         initialMode={drawer.mode}
+                        canEdit={canUpdateLead}
                         onClose={() => setDrawer(null)}
                         onSaved={(updatedLead) => {
                             setLeads((currentLeads) =>
@@ -1814,7 +1824,6 @@ function LeadList() {
                         <Suspense fallback={<div className="ref-kanban-empty-wrap" style={{ minHeight: "40vh" }}><strong>Loading procurement drawer...</strong></div>}>
                             <LeadProcurementDrawer
                                 lead={procurementLead}
-                                userRole={currentRole}
                                 onUpdated={() => loadLeads()}
                                 onClose={refreshAfterAction}
                                 onToast={pushToast}
@@ -1854,16 +1863,15 @@ function LeadList() {
                             <LeadWorkspaceDrawer
                                 lead={workspaceLead}
                                 stage={getStage(workspaceLead)}
-                                userRole={currentRole}
                                 initialTab={workspaceInitialTab}
                                 onClose={closeWorkspace}
-                                onUpdated={loadLeads}
+                                onUpdated={() => loadLeads()}
                                 onToast={pushToast}
                                 onChatActivity={() => setChatLinkTick((n) => n + 1)}
-                                onEditLead={(lead) => {
+                                onEditLead={canUpdateLead ? (lead) => {
                                     setWorkspaceLeadId(null);
                                     handleEditLead(lead);
-                                }}
+                                } : undefined}
                             />
                         </Suspense>
                     </aside>

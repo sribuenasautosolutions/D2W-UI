@@ -6,7 +6,6 @@ import {
     disconnectWhatsapp,
     getWhatsappStatus,
 } from "../../../services/whatsappService";
-import { getAllStores } from "../../../services/storeService";
 import { useAuth } from "../../../auth/AuthContext";
 import "./WhatsAppConnect.css";
 
@@ -25,81 +24,101 @@ function reasonText(reason) {
     return REASON_TEXT[reason] || "";
 }
 
+/**
+ * Permission gate. It calls only useAuth, so the hook order never changes while permissions reload during
+ * a store switch. The panel is keyed by the active store: a switch remounts it with fresh state, and the
+ * previous store's polling stops in its cleanup. The store comes from the shared active-store context
+ * (the backend-authorized accessible stores), never from a store list.
+ */
 export default function WhatsAppConnect() {
-    const navigate = useNavigate();
-    const location = useLocation();
-    const { user, hasPermission } = useAuth();
+    const { hasPermission, activeStoreId, permissionsLoading } = useAuth();
 
-    const canManageWhatsApp = hasPermission("WHATSAPP.MANAGE");
-    const canSwitchStore = hasPermission("STORES.VIEW") || hasPermission("STORES.UPDATE");
-
-    // Gate the entire WhatsApp connect page with WHATSAPP.MANAGE permission
-    if (!canManageWhatsApp) {
+    if (permissionsLoading) {
+        return (
+            <section className="wa-page">
+                <div className="wa-card"><div className="wa-state"><Loader2 className="wa-spin" size={22} /> Loading…</div></div>
+            </section>
+        );
+    }
+    if (!hasPermission("WHATSAPP.VIEW")) {
         return (
             <section className="wa-page">
                 <div className="wc-empty">
                     <div className="wc-alert">
-                        Access denied. WHATSAPP.MANAGE permission required.
+                        Access denied. WHATSAPP.VIEW permission required.
                     </div>
                 </div>
             </section>
         );
     }
+    if (activeStoreId == null || activeStoreId === "") {
+        return (
+            <section className="wa-page">
+                <div className="wc-empty">
+                    <div className="wc-alert">Select a store to see its WhatsApp connection.</div>
+                </div>
+            </section>
+        );
+    }
+    return <WhatsAppConnectPanel key={String(activeStoreId)} storeId={String(activeStoreId)} />;
+}
 
-    const [stores, setStores] = useState([]);
-    const [storeId, setStoreId] = useState("");
+function WhatsAppConnectPanel({ storeId }) {
+    const navigate = useNavigate();
+    const location = useLocation();
+    const { hasPermission, accessibleStores } = useAuth();
+
+    // Store RBAC F2: viewing the connection status is WHATSAPP.VIEW (backend getStatus); connecting,
+    // disconnecting and the device-linking QR code are WHATSAPP.MANAGE (backend connect/disconnect).
+    const canManageWhatsApp = hasPermission("WHATSAPP.MANAGE");
+    const storeName =
+        (accessibleStores || []).find((s) => String(s.id) === storeId)?.storeName || `Store ${storeId}`;
+
     const [info, setInfo] = useState(null);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const timer = useRef(null);
+    const statusRequestSeq = useRef(0);
+    const mounted = useRef(true);
+    useEffect(() => {
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
 
     const leadsPath = location.pathname.replace(/\/whatsapp\/?$/, "");
-    const effectiveStoreId = canSwitchStore ? storeId : null;
-
-    // Load store list if user has permission to switch stores
-    useEffect(() => {
-        if (!canSwitchStore) return;
-        let active = true;
-        getAllStores()
-            .then((rows) => {
-                if (!active) return;
-                const list = Array.isArray(rows) ? rows : rows?.content || [];
-                setStores(list);
-                if (list.length > 0) setStoreId(String(list[0].id));
-                else setLoading(false);
-            })
-            .catch(() => {
-                if (!active) return;
-                setError("Could not load the store list.");
-                setLoading(false);
-            });
-        return () => {
-            active = false;
-        };
-    }, [canSwitchStore]);
+    const effectiveStoreId = storeId;
 
     const refresh = useCallback(async () => {
-        if (canSwitchStore && !storeId) return null;
+        if (!effectiveStoreId) return null;
+        const seq = ++statusRequestSeq.current;
         try {
             const data = await getWhatsappStatus(effectiveStoreId);
+            // a response for a previously selected store must not replace the current one
+            if (!mounted.current || seq !== statusRequestSeq.current) return null;
             setInfo(data);
             setError("");
             return data;
         } catch (err) {
+            if (!mounted.current || seq !== statusRequestSeq.current) return null;
             setError(err?.response?.data?.message || "Could not read the WhatsApp status.");
             return null;
         } finally {
-            setLoading(false);
+            if (mounted.current && seq === statusRequestSeq.current) setLoading(false);
         }
-    }, [canSwitchStore, storeId, effectiveStoreId]);
+    }, [effectiveStoreId]);
 
     // Poll fast while waiting for a scan, slowly otherwise.
     useEffect(() => {
-        if (canSwitchStore && !storeId) return undefined;
+        if (!effectiveStoreId) {
+            setInfo(null);
+            setLoading(false);
+            return undefined;
+        }
         let stopped = false;
         setLoading(true);
         setInfo(null);
+        setError("");
 
         const loop = async () => {
             const data = await refresh();
@@ -113,17 +132,18 @@ export default function WhatsAppConnect() {
             stopped = true;
             clearTimeout(timer.current);
         };
-    }, [refresh, canSwitchStore, storeId]);
+    }, [refresh, effectiveStoreId]);
 
     const handleConnect = async () => {
         setBusy(true);
         setError("");
         try {
-            setInfo(await connectWhatsapp(effectiveStoreId));
+            const data = await connectWhatsapp(effectiveStoreId);
+            if (mounted.current) setInfo(data);
         } catch (err) {
-            setError(err?.response?.data?.message || "Could not start WhatsApp.");
+            if (mounted.current) setError(err?.response?.data?.message || "Could not start WhatsApp.");
         } finally {
-            setBusy(false);
+            if (mounted.current) setBusy(false);
         }
     };
 
@@ -135,11 +155,12 @@ export default function WhatsAppConnect() {
         setBusy(true);
         setError("");
         try {
-            setInfo(await disconnectWhatsapp(effectiveStoreId));
+            const data = await disconnectWhatsapp(effectiveStoreId);
+            if (mounted.current) setInfo(data);
         } catch (err) {
-            setError(err?.response?.data?.message || "Could not disconnect WhatsApp.");
+            if (mounted.current) setError(err?.response?.data?.message || "Could not disconnect WhatsApp.");
         } finally {
-            setBusy(false);
+            if (mounted.current) setBusy(false);
         }
     };
 
@@ -157,18 +178,7 @@ export default function WhatsAppConnect() {
                 messages work from the POS, including on the phone.
             </p>
 
-            {canSwitchStore && (
-                <label className="wa-field">
-                    <span>Store</span>
-                    <select value={storeId} onChange={(e) => setStoreId(e.target.value)} disabled={busy}>
-                        {stores.map((s) => (
-                            <option key={s.id} value={s.id}>
-                                {s.storeName || `Store ${s.id}`}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-            )}
+            <div className="wa-field"><span>Store</span> <strong>{storeName}</strong></div>
 
             {error && <div className="wa-banner wa-banner--error" role="alert">{error}</div>}
 
@@ -197,7 +207,11 @@ export default function WhatsAppConnect() {
                             </div>
                         )}
 
-                        {status === "QR_PENDING" && (
+                        {status === "QR_PENDING" && !canManageWhatsApp && (
+                            <div className="wa-state"><QrCode size={22} /> <strong>Waiting for a manager to link WhatsApp</strong></div>
+                        )}
+
+                        {status === "QR_PENDING" && canManageWhatsApp && (
                             <div className="wa-qr-block">
                                 <div className="wa-state"><QrCode size={22} /> <strong>Scan this QR code</strong></div>
                                 {info?.qrDataUrl ? (
@@ -230,6 +244,7 @@ export default function WhatsAppConnect() {
                             </div>
                         )}
 
+                        {canManageWhatsApp && (
                         <div className="wa-actions">
                             {status === "DISCONNECTED" && (
                                 <button type="button" className="wa-btn wa-btn--primary" onClick={handleConnect} disabled={busy}>
@@ -242,6 +257,7 @@ export default function WhatsAppConnect() {
                                 </button>
                             )}
                         </div>
+                        )}
                     </>
                 )}
             </div>

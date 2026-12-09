@@ -321,9 +321,9 @@ function HistoryTab({ lead }) {
 
 /* ---------- the drawer ---------- */
 export default function LeadWorkspaceDrawer({ lead, stage, userRole, initialTab = null, onClose, onUpdated, onToast, onEditLead, onChatActivity }) {
-    const { user, hasPermission, hasPlatformStoreReach } = useAuth();
-    const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
-    const showChat = isSuperAdmin || Boolean(hasPermission?.("WHATSAPP.VIEW"));
+    const { hasPermission } = useAuth();
+    // FND-20: the chat tab calls WHATSAPP.VIEW endpoints; Super Administrator / platform reach does not imply it.
+    const showChat = hasPermission?.("WHATSAPP.VIEW") === true;
 
     const [full, setFull] = useState(null);
     const [conversation, setConversation] = useState(undefined); // undefined = loading, null = no chat
@@ -340,6 +340,13 @@ export default function LeadWorkspaceDrawer({ lead, stage, userRole, initialTab 
     const [lostNote, setLostNote] = useState("");
     const [busy, setBusy] = useState(false);
     const [lostError, setLostError] = useState("");
+    // Header state shared with the embedded procurement / follow-up drawers: the item-count badge (they
+    // report their count through onItemCountChange) and the customer-edit toggle (header pencil button).
+    // These were referenced but never declared, so the drawer threw a ReferenceError when it rendered.
+    const [workspaceItemsCount, setWorkspaceItemsCount] = useState(() =>
+        Array.isArray(lead?.items) ? lead.items.length : 0
+    );
+    const [isEditingCustomer, setIsEditingCustomer] = useState(false);
 
     const leadId = lead.id;
     const closed = stage === "WON" || stage === "LOST";
@@ -363,9 +370,7 @@ export default function LeadWorkspaceDrawer({ lead, stage, userRole, initialTab 
         try {
             const res = await getLeadById(leadId);
             setFull(res);
-            if (res?.items?.length) {
-                setWorkspaceItemsCount(res.items.length);
-            }
+            setWorkspaceItemsCount(Array.isArray(res?.items) ? res.items.length : 0);
         } catch (err) {
             setLoadError(errorText(err, "Could not load this lead."));
         }

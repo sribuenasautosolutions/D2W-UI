@@ -4,12 +4,10 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 
 import {
-    getAllOrders,
     getOrdersByStore,
 } from "../../services/orderService";
 import SalesInvoiceTable from "../components/SalesInvoiceTable";
 import apiclient from "../../services/apiclient";
-import { getActiveStoresCached } from "../../services/storeService";
 import SelectStoreNotice from "../../components/SelectStoreNotice";
 import "./SalesPage.css";
 const localDateValue = (value = new Date()) => {
@@ -38,18 +36,23 @@ export default function SalesPage() {
 
     const navigate = useNavigate();
 
-    const { user: authUser, hasPermission, hasPlatformStoreReach, activeStoreId } = useAuth();
+    const { user: authUser, hasPermission, hasPlatformStoreReach, activeStoreId, accessibleStores, switchActiveStore } = useAuth();
     const user = authUser || readUser();
 
-    const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+    // FND-20: cross-store reach (Platform Owner or a Platform Admin whose scope reaches stores) only
+    // decides the store selector and all-store listing. It is not Super Administrator identity, and it
+    // grants no sales permission; the backend authorizes each store's data.
+    const hasCrossStoreReach = user?.platformOwner === true || hasPlatformStoreReach === true;
     const canCreateSale = hasPermission?.("SALES.CREATE");
+    // Store RBAC F2: permanent invoice deletion is Platform Owner only (backend enforces it too).
+    const canPermanentlyDeleteInvoice = authUser?.platformOwner === true;
 
 
     const displayName =
         user?.fullName ||
         user?.name ||
         user?.username ||
-        (isPlatformSuperAdmin ? "Super Admin" : "User");
+        (user?.platformOwner === true ? "Platform Owner" : "User");
 
     const initials =
         displayName
@@ -60,14 +63,16 @@ export default function SalesPage() {
             .join("") || "U";
 
 
-    const [stores, setStores] = useState([]);
+    // Only backend-authorized reachable stores (a Platform Admin's scoped stores, or
+    // /access-control/stores), never the global store list. There is no "all stores" listing: the
+    // global GET /orders is not a store-scoped endpoint, so invoices are always loaded per store.
+    const stores = useMemo(
+        () => (Array.isArray(accessibleStores) ? accessibleStores : []),
+        [accessibleStores]
+    );
 
     const [selectedStoreId, setSelectedStoreId] =
-        useState(
-            isPlatformSuperAdmin
-                ? ""
-                : (activeStoreId != null ? String(activeStoreId) : "")
-        );
+        useState(activeStoreId != null ? String(activeStoreId) : "");
 
     const [sales, setSales] = useState([]);
 
@@ -84,53 +89,12 @@ export default function SalesPage() {
         useState("");
 
 
-    // P3 (M4): store users follow the validated activeStoreId chosen in the store switcher.
+    // P3 (M4): every user follows the validated activeStoreId chosen in the store switcher; the
+    // store menu below switches the active store, so permissions and invoices always match it.
     useEffect(() => {
-        if (isPlatformSuperAdmin) return;
         setSelectedStoreId(activeStoreId != null ? String(activeStoreId) : "");
-    }, [isPlatformSuperAdmin, activeStoreId]);
+    }, [activeStoreId]);
 
-    /*
-     * Load stores only for SUPER_ADMIN.
-     */
-    useEffect(() => {
-
-        if (!isPlatformSuperAdmin) {
-            return;
-        }
-
-        const loadStores = async () => {
-
-            try {
-
-               const response = await getActiveStoresCached();
-
-                const data = response.data;
-
-                if (Array.isArray(data)) {
-                    setStores(data);
-                } else if (
-                    Array.isArray(data?.content)
-                ) {
-                    setStores(data.content);
-                } else {
-                    setStores([]);
-                }
-
-            } catch (requestError) {
-
-                setError(
-                    requestError.response?.data?.message ||
-                    "Unable to load stores."
-                );
-
-            }
-
-        };
-
-        loadStores();
-
-    }, [isPlatformSuperAdmin]);
 
 
     /*
@@ -143,7 +107,11 @@ export default function SalesPage() {
 const loadSales = useCallback(
     async () => {
         const seq = ++loadSeq.current;
-        const cacheKey = `${user?.token || ""}:${selectedStoreId || "all"}`;
+        if (!selectedStoreId) return;
+        // Cached invoices are separated by user, login session and store. (user.token does not exist,
+        // so the former key was ":<storeId>" for every user and could show another user's data.)
+        const sessionToken = localStorage.getItem("token") || "";
+        const cacheKey = `${user?.userId ?? user?.id ?? "anonymous"}:${sessionToken}:${selectedStoreId}`;
         const cached = salesCache.get(cacheKey);
 
         if (cached) {
@@ -155,9 +123,7 @@ const loadSales = useCallback(
         setError("");
 
         try {
-            const data = selectedStoreId
-                ? await getOrdersByStore(selectedStoreId)
-                : await getAllOrders();
+            const data = await getOrdersByStore(selectedStoreId);
 
             if (seq !== loadSeq.current) return;
             salesCache.set(cacheKey, data);
@@ -182,10 +148,7 @@ const loadSales = useCallback(
         /*
          * STORE_OWNER must have a store.
          */
-        if (
-            !isPlatformSuperAdmin &&
-            !selectedStoreId
-        ) {
+        if (!selectedStoreId) {
             setSales([]);
             return;
         }
@@ -193,7 +156,7 @@ const loadSales = useCallback(
         loadSales();
 
     }, [
-        isPlatformSuperAdmin,
+        hasCrossStoreReach,
         selectedStoreId,
         loadSales,
     ]);
@@ -338,7 +301,7 @@ const loadSales = useCallback(
     };
 
 
-   if (!isPlatformSuperAdmin && !selectedStoreId) {
+   if (!selectedStoreId) {
        return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its sales invoices." />;
    }
 
@@ -403,7 +366,7 @@ const loadSales = useCallback(
                     </div>
                 </div>
 
-                {isPlatformSuperAdmin && (
+                {hasCrossStoreReach && (
                     <div className="sales-kpi sales-kpi-amber">
                         <div className="sales-kpi-icon">
                             <Store size={18} />
@@ -453,14 +416,17 @@ const loadSales = useCallback(
             </div>
 
             <div className="sales-filterbar-right">
-                {isPlatformSuperAdmin && (
+                {hasCrossStoreReach && (
                     <label className="sales-field sales-field-store">
                         <span>Store</span>
                         <select
                             value={selectedStoreId}
-                            onChange={(e) => setSelectedStoreId(e.target.value)}
+                            onChange={(e) => {
+                                if (e.target.value && e.target.value !== selectedStoreId) {
+                                    switchActiveStore?.(Number(e.target.value)).catch(() => {});
+                                }
+                            }}
                         >
-                            <option value="">All Stores</option>
                             {stores.map((store) => (
                                 <option
                                     key={store.id ?? store.storeId}
@@ -494,12 +460,13 @@ const loadSales = useCallback(
                 <>
                     <SalesInvoiceTable
                         sales={pagedSales}
-                        isPlatformSuperAdmin={isPlatformSuperAdmin}
                         selectedStoreId={selectedStoreId}
                         onViewInvoice={handleViewInvoice}
                         onDownloadInvoice={(orderId) => navigate(`invoice/${orderId}?download=1`)}
                         onEditInvoice={(orderId) => navigate(`edit/${orderId}`)}
                         onDeleteInvoice={handleDeleteInvoice}
+                        canEditInvoice={canCreateSale === true}
+                        canPermanentlyDelete={canPermanentlyDeleteInvoice}
                     />
                     {visibleSales.length > SALES_PAGE_SIZE && (
                         <div className="sales-pager">
