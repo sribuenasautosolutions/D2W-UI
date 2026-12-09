@@ -191,7 +191,7 @@ function StoreRoutes() {
         <Route
           path="/sales/leads/chats"
           element={
-            <ProtectedRoute requiredPermissions={["LEADS.VIEW", "WHATSAPP.VIEW"]}>
+            <ProtectedRoute requiredPermissions={["WHATSAPP.VIEW"]}>
               <DashboardLayout>
                 <WhatsAppChats />
               </DashboardLayout>
@@ -202,7 +202,7 @@ function StoreRoutes() {
         <Route
           path="/sales/leads/whatsapp"
           element={
-            <ProtectedRoute requiredPermissions={["LEADS.VIEW", "WHATSAPP.VIEW"]}>
+            <ProtectedRoute requiredPermissions={["WHATSAPP.VIEW"]}>
               <DashboardLayout>
                 <WhatsAppConnect />
               </DashboardLayout>
@@ -224,7 +224,8 @@ function StoreRoutes() {
         <Route
           path="/sales/edit/:orderId"
           element={
-            <ProtectedRoute requiredPermissions={["SALES.CREATE", "SALES.VIEW"]}>
+            // Editing an invoice is an amendment: the backend requires SALES.CREATE in the invoice's store.
+            <ProtectedRoute requiredPermissions={["SALES.CREATE"]}>
               <NewSalePage />
             </ProtectedRoute>
           }
@@ -299,7 +300,7 @@ function StoreRoutes() {
         <Route
           path="/sales/payment/:orderId"
           element={
-            <ProtectedRoute requiredPermissions={["SALES.PAYMENT", "SALES.VIEW"]}>
+            <ProtectedRoute requiredPermissions={["SALES.PAYMENT"]}>
               <PaymentPage />
             </ProtectedRoute>
           }
@@ -331,7 +332,7 @@ function StoreRoutes() {
         <Route
           path="/reports/inventory"
           element={
-            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "INVENTORY.VIEW"]}>
+            <ProtectedRoute requiredAllPermissions={["REPORTS.VIEW", "INVENTORY.VIEW"]}>
               <DashboardLayout>
                 <InventoryReportPage />
               </DashboardLayout>
@@ -342,7 +343,7 @@ function StoreRoutes() {
         <Route
           path="/reports/sales"
           element={
-            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "SALES.VIEW"]}>
+            <ProtectedRoute requiredPermissions={["REPORTS.VIEW"]}>
               <DashboardLayout>
                 <SalesReportPage />
               </DashboardLayout>
@@ -353,7 +354,7 @@ function StoreRoutes() {
         <Route
           path="/reports/low-stock"
           element={
-            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "INVENTORY.VIEW"]}>
+            <ProtectedRoute requiredAllPermissions={["REPORTS.VIEW", "INVENTORY.VIEW"]}>
               <DashboardLayout>
                 <LowStockReportPage />
               </DashboardLayout>
@@ -364,7 +365,7 @@ function StoreRoutes() {
         <Route
           path="/reports/customers"
           element={
-            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "CUSTOMERS.VIEW"]}>
+            <ProtectedRoute requiredPermissions={["REPORTS.VIEW"]}>
               <DashboardLayout>
                 <CustomerReportPage />
               </DashboardLayout>
@@ -386,7 +387,7 @@ function StoreRoutes() {
         <Route
           path="/reports/customers/:id"
           element={
-            <ProtectedRoute requiredPermissions={["REPORTS.VIEW", "CUSTOMERS.VIEW"]}>
+            <ProtectedRoute requiredPermissions={["REPORTS.VIEW"]}>
               <DashboardLayout>
                 <CustomerDetailsPage />
               </DashboardLayout>

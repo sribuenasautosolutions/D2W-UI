@@ -6,6 +6,7 @@ import { calculateOrder } from "../../services/orderService";
 import { getCustomerByMobile } from "../../services/customerService";
 import PaymentPageor from "./PaymentPageor";
 import { getCalculationLinesForCartItem, sumCalculatedAmount } from "../utils/calculationLines";
+import { readHeldPayments, writeHeldPayments } from "../utils/heldPayments";
 import d2wLogo from "./D2W-Logo.png";
 import "./CheckoutPage.css";
 
@@ -36,6 +37,7 @@ function CheckoutPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user: authUser, hasPermission, activeStoreId } = useAuth();
+  const userKey = authUser?.userId ?? authUser?.id;
   const canCreateSale = hasPermission?.("SALES.CREATE");
   const canMakePayment = hasPermission?.("SALES.PAYMENT");
 
@@ -80,7 +82,7 @@ function CheckoutPage() {
   useEffect(() => {
     if (!activeDraftId) return;
     try {
-      const drafts = JSON.parse(localStorage.getItem("pos_held_payments") || "[]");
+      const drafts = readHeldPayments(userKey, activeStoreId);
       const draft = drafts.find((entry) => String(entry.draftId) === String(activeDraftId));
       if (!draft) return;
       setCustomerName(draft.customerName || "");
@@ -89,7 +91,7 @@ function CheckoutPage() {
       setSelectedCustomer(draft.selectedCustomer || null);
       setBillDiscount(String(draft.billDiscount || 0));
     } catch { /* invalid local draft is ignored */ }
-  }, [activeDraftId]);
+  }, [activeDraftId, userKey, activeStoreId]);
 
   /* ============================================================
      BUILD /orders/recalculate REQUEST
@@ -130,7 +132,11 @@ function CheckoutPage() {
   useEffect(() => {
     const requestId = ++requestIdRef.current;
     if (!storeId) {
-      navigate("/login");
+      // The user is authenticated (the route guard handles that); only the store context is missing or
+      // still loading, e.g. during a store switch. Block checkout with a message instead of /login.
+      setCalculation(null);
+      setCalcLoading(false);
+      setCalcError("Select a store before checking out.");
       return;
     }
 
@@ -236,8 +242,7 @@ function CheckoutPage() {
     }
 
     if (action === "HOLD") {
-      let held = [];
-      try { held = JSON.parse(localStorage.getItem("pos_held_payments") || "[]"); } catch { held = []; }
+      const held = readHeldPayments(userKey, storeId);
       const draftId = activeDraftId || `draft-${Date.now()}`;
       const record = {
         draftId, customerName: customerName.trim(), phone, address, selectedCustomer,
@@ -246,10 +251,10 @@ function CheckoutPage() {
         balanceAmount: calculation?.netPayable || 0,
         heldAt: new Date().toISOString(),
       };
-      localStorage.setItem("pos_held_payments", JSON.stringify([
+      writeHeldPayments(userKey, storeId, [
         record,
         ...held.filter((entry) => String(entry.draftId) !== String(draftId)),
-      ]));
+      ]);
       localStorage.removeItem("pos_active_draft_id");
       clearCart();
       navigate("/pos");
@@ -301,9 +306,8 @@ function CheckoutPage() {
 
   const handlePaymentSaved = () => {
       if (activeDraftId) {
-        let held = [];
-        try { held = JSON.parse(localStorage.getItem("pos_held_payments") || "[]"); } catch { held = []; }
-        localStorage.setItem("pos_held_payments", JSON.stringify(held.filter((entry) => String(entry.draftId) !== String(activeDraftId))));
+        const held = readHeldPayments(userKey, storeId);
+        writeHeldPayments(userKey, storeId, held.filter((entry) => String(entry.draftId) !== String(activeDraftId)));
         localStorage.removeItem("pos_active_draft_id");
       }
   };

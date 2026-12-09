@@ -1,4 +1,5 @@
 import GlobalSidebar from "../../components/GlobalSidebar";
+import AppErrorBoundary from "../../components/AppErrorBoundary";
 
 function DashboardLayout({ children }) {
     return (
@@ -79,7 +80,8 @@ function DashboardLayout({ children }) {
                             boxSizing: "border-box",
                         }}
                     >
-                        {children}
+                        {/* A page that throws shows a recoverable message here; the sidebar stays usable. */}
+                        <AppErrorBoundary>{children}</AppErrorBoundary>
                     </main>
                 </div>
             </div>

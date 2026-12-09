@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { CirclePlus, Clock3, PackagePlus, Search, Send, Trash2, Warehouse } from "lucide-react";
 import { useAuth } from "../../../auth/AuthContext";
-import { getActiveStoresCached } from "../../../services/storeService";
 import {
   createD2WStockRequest,
   getD2WStockRequests,
@@ -32,10 +31,21 @@ function emptyRequestRow() {
 }
 
 export default function D2WStockRequestSection() {
-  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach, activeStoreId } = useAuth();
+  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach, activeStoreId, accessibleStores, switchActiveStore } = useAuth();
   const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
-  const [stores, setStores] = useState([]);
+  // Requesting stores are the backend-authorized reachable stores only (never the global store list);
+  // a warehouse is the source of a request, not a requester.
+  const stores = useMemo(
+    () => (Array.isArray(accessibleStores) ? accessibleStores : []).filter((store) => store.storeType !== "WAREHOUSE"),
+    [accessibleStores]
+  );
   const [storeId, setStoreId] = useState(activeStoreId != null ? String(activeStoreId) : "");
+  // The request store follows the active store (the selector below switches the active store, so the
+  // UI permissions always belong to the store the request is made for).
+  useEffect(() => {
+    setStoreId(activeStoreId != null ? String(activeStoreId) : "");
+  }, [activeStoreId]);
+  const activeStoreName = (accessibleStores || []).find((store) => String(store.id) === String(activeStoreId))?.storeName;
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -47,23 +57,20 @@ export default function D2WStockRequestSection() {
   const [message, setMessage] = useState(null);
   const [warehouseRoute, setWarehouseRoute] = useState(null);
 
+  // Resolve the warehouse of the selected requesting store's organization; re-resolve on store change.
   useEffect(() => {
+    if (!storeId) {
+      setWarehouseRoute({ configured: false, message: "Select a store to resolve its D2W warehouse" });
+      return undefined;
+    }
     let active = true;
-    getD2WSourceWarehouse()
+    setWarehouseRoute(null);
+    getD2WSourceWarehouse(storeId)
       .then((data) => active && setWarehouseRoute(data))
-      .catch(() => active && setWarehouseRoute({ configured: false, message: "Unable to verify D2W warehouse configuration" }));
+      .catch((error) => active && setWarehouseRoute({ configured: false, message: error?.response?.data?.message || "Unable to verify D2W warehouse configuration" }));
     return () => { active = false; };
-  }, []);
+  }, [storeId]);
 
-  useEffect(() => {
-    if (!isSuperAdmin) return;
-    getActiveStoresCached()
-      .then((response) => {
-        const content = Array.isArray(response.data?.content) ? response.data.content : [];
-        setStores(content.filter((store) => store.storeType !== "WAREHOUSE"));
-      })
-      .catch(() => setMessage({ type: "error", text: "Unable to load stores" }));
-  }, [isSuperAdmin]);
 
   useEffect(() => {
     setItems([]);
@@ -191,7 +198,7 @@ export default function D2WStockRequestSection() {
     <div style={warehouseRoute?.configured ? S.infoBar : S.routeError}><Warehouse size={20} /><div className="d2w-info-copy"><strong>{warehouseRoute?.configured ? `Source: ${warehouseRoute.warehouseName}` : "D2W warehouse is not configured"}</strong><span>{warehouseRoute?.configured ? `${warehouseRoute.warehouseCode} · Enter part number, part name, brand and quantity.` : "Super Admin must create and activate a WAREHOUSE location in Store Management before requests can be submitted."}</span></div></div>
 
     <div style={S.requestPanel}>
-      <div style={S.panelHeader}><div><h2 style={S.h2}>Create D2W Stock Request</h2><p style={S.sub}>Enter known or new parts. D2W can map a new part during review.</p></div><div style={S.headerActions}><button type="button" style={S.manualButton} disabled={!storeId || !warehouseRoute?.configured} onClick={() => setItems((current) => [...current, emptyRequestRow()])}><CirclePlus size={15} /> Add Manual Item</button>{isSuperAdmin ? <select style={S.storeSelect} value={storeId} onChange={(event) => setStoreId(event.target.value)}><option value="">Select store</option>{stores.map((store) => <option key={store.id} value={store.id}>{store.storeName}</option>)}</select> : <span style={S.storeBadge}>{user.storeName || "Assigned Store"}</span>}</div></div>
+      <div style={S.panelHeader}><div><h2 style={S.h2}>Create D2W Stock Request</h2><p style={S.sub}>Enter known or new parts. D2W can map a new part during review.</p></div><div style={S.headerActions}><button type="button" style={S.manualButton} disabled={!storeId || !warehouseRoute?.configured} onClick={() => setItems((current) => [...current, emptyRequestRow()])}><CirclePlus size={15} /> Add Manual Item</button>{isSuperAdmin ? <select style={S.storeSelect} value={storeId} onChange={(event) => { if (event.target.value && event.target.value !== storeId) switchActiveStore?.(Number(event.target.value)).catch(() => {}); }}><option value="">Select store</option>{stores.map((store) => <option key={store.id} value={store.id}>{store.storeName}</option>)}</select> : <span style={S.storeBadge}>{activeStoreName || "Select a store"}</span>}</div></div>
 
       <div style={S.searchArea}>
         <div className="d2w-product-search" style={S.searchBox}><Search size={17} /><input value={query} disabled={!storeId || !warehouseRoute?.configured} onChange={(event) => setQuery(event.target.value)} placeholder={!warehouseRoute?.configured ? "Configure D2W warehouse first" : storeId ? "Optional: search existing catalogue product..." : "Select a store first"} /></div>

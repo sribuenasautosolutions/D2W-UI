@@ -20,7 +20,6 @@ import {
     markConversationRead,
     sendWhatsappText,
 } from "../../../services/whatsappChatService";
-import { getAllStores } from "../../../services/storeService";
 import WhatsAppCreateLead from "./WhatsAppCreateLead";
 import { useAuth } from "../../../auth/AuthContext";
 import "./WhatsAppChats.css";
@@ -170,6 +169,11 @@ function MediaView({ message }) {
 export function ChatView({ conversation, onBack, onActivity, onOpenLead, embedded = false }) {
     const { hasPermission } = useAuth();
     const canManageWhatsApp = hasPermission("WHATSAPP.MANAGE");
+    // Marking read is WHATSAPP.MANAGE on the backend; the poll loop reads the current value from this ref.
+    const canManageRef = useRef(canManageWhatsApp);
+    useEffect(() => {
+        canManageRef.current = canManageWhatsApp;
+    }, [canManageWhatsApp]);
     const [messages, setMessages] = useState([]);
     const [loading, setLoading] = useState(true);
     const [hasMore, setHasMore] = useState(false);
@@ -248,7 +252,7 @@ export function ChatView({ conversation, onBack, onActivity, onOpenLead, embedde
         return () => {
             cancelled = true;
         };
-    }, [convId, embedded]);
+    }, [convId, embedded, canManageWhatsApp]);
 
     // while the chat is open: look for new messages every few seconds
     useEffect(() => {
@@ -260,9 +264,9 @@ export function ChatView({ conversation, onBack, onActivity, onOpenLead, embedde
                     const rows = await getMessages(convId, { afterId: lastIdRef.current });
                     if (!stopped && rows.length > 0) {
                         mergeMessages(rows, "append");
-                        if (rows.some((m) => m.direction === "INBOUND")) {
+                        if (canManageRef.current && rows.some((m) => m.direction === "INBOUND")) {
                             await markConversationRead(convId);
-                            onActivity();
+                            if (!stopped) onActivity();
                         }
                     }
                 } catch {
@@ -438,17 +442,24 @@ export function ChatView({ conversation, onBack, onActivity, onOpenLead, embedde
 
 /* ---------------- Inbox + chat page ---------------- */
 
+/**
+ * Permission gate. It calls only useAuth, so the hook order never changes while permissions reload during
+ * a store switch. The panel is keyed by the active store: a switch remounts it with an empty list and no
+ * open chat, and the previous store's polling stops in its cleanup. The store comes from the shared
+ * active-store context (backend-authorized accessible stores), never from a store list.
+ */
 export default function WhatsAppChats() {
-    const navigate = useNavigate();
-    const location = useLocation();
-    const { user, hasPermission } = useAuth();
+    const { hasPermission, activeStoreId, permissionsLoading } = useAuth();
 
-    const canViewWhatsApp = hasPermission("WHATSAPP.VIEW");
-    const canManageWhatsApp = hasPermission("WHATSAPP.MANAGE");
-    const canSwitchStore = hasPermission("STORES.VIEW") || hasPermission("STORES.UPDATE");
-
+    if (permissionsLoading) {
+        return (
+            <section className="wc-page">
+                <div className="wc-empty"><div className="wc-center"><Loader2 className="wc-spin" size={20} /></div></div>
+            </section>
+        );
+    }
     // Gate the entire WhatsApp chats page with WHATSAPP.VIEW permission
-    if (!canViewWhatsApp) {
+    if (!hasPermission("WHATSAPP.VIEW")) {
         return (
             <section className="wc-page">
                 <div className="wc-empty">
@@ -459,9 +470,25 @@ export default function WhatsAppChats() {
             </section>
         );
     }
+    if (activeStoreId == null || activeStoreId === "") {
+        return (
+            <section className="wc-page">
+                <div className="wc-empty">
+                    <div className="wc-alert">Select a store to see its WhatsApp chats.</div>
+                </div>
+            </section>
+        );
+    }
+    return <WhatsAppChatsPanel key={String(activeStoreId)} storeId={String(activeStoreId)} />;
+}
 
-    const [stores, setStores] = useState([]);
-    const [storeId, setStoreId] = useState("");
+function WhatsAppChatsPanel({ storeId }) {
+    const navigate = useNavigate();
+    const location = useLocation();
+    const { accessibleStores } = useAuth();
+    const storeName =
+        (accessibleStores || []).find((s) => String(s.id) === storeId)?.storeName || `Store ${storeId}`;
+
     const [query, setQuery] = useState("");
     const [debouncedQuery, setDebouncedQuery] = useState("");
     const [conversations, setConversations] = useState([]);
@@ -471,7 +498,7 @@ export default function WhatsAppChats() {
     const [tick, setTick] = useState(0);
 
     const leadsPath = location.pathname.replace(/\/chats\/?$/, "");
-    const effectiveStoreId = canSwitchStore ? storeId : null;
+    const effectiveStoreId = storeId;
     const refreshList = useCallback(() => setTick((n) => n + 1), []);
 
     useEffect(() => {
@@ -479,30 +506,15 @@ export default function WhatsAppChats() {
         return () => clearTimeout(handle);
     }, [query]);
 
-    useEffect(() => {
-        if (!canSwitchStore) return undefined;
-        let active = true;
-        getAllStores()
-            .then((rows) => {
-                if (!active) return;
-                const list = Array.isArray(rows) ? rows : rows?.content || [];
-                setStores(list);
-                if (list.length > 0) setStoreId(String(list[0].id));
-                else setListLoading(false);
-            })
-            .catch(() => {
-                if (!active) return;
-                setListError("Could not load the store list.");
-                setListLoading(false);
-            });
-        return () => {
-            active = false;
-        };
-    }, [canSwitchStore]);
 
     // load the chat list now, on search/store change, and every few seconds
     useEffect(() => {
-        if (canSwitchStore && !storeId) return undefined;
+        if (!effectiveStoreId) {
+            setConversations([]);
+            setSelected(null);
+            setListLoading(false);
+            return undefined;
+        }
         let stopped = false;
         let timer;
 
@@ -532,18 +544,12 @@ export default function WhatsAppChats() {
             stopped = true;
             clearTimeout(timer);
         };
-    }, [canSwitchStore, storeId, effectiveStoreId, debouncedQuery, tick]);
+    }, [effectiveStoreId, debouncedQuery, tick]);
 
     const openChat = (conversation) => {
         // show it as read straight away; the chat marks it read on the server
         setConversations((rows) => rows.map((r) => (r.id === conversation.id ? { ...r, unreadCount: 0 } : r)));
         setSelected({ ...conversation, unreadCount: 0 });
-    };
-
-    const changeStore = (value) => {
-        setSelected(null);
-        setConversations([]);
-        setStoreId(value);
     };
 
     return (
@@ -557,13 +563,7 @@ export default function WhatsAppChats() {
 
             <div className="wc-shell">
                 <aside className="wc-list-pane">
-                    {canSwitchStore && (
-                        <select className="wc-store-select" value={storeId} onChange={(e) => changeStore(e.target.value)}>
-                            {stores.map((s) => (
-                                <option key={s.id} value={s.id}>{s.storeName || `Store ${s.id}`}</option>
-                            ))}
-                        </select>
-                    )}
+                    <div className="wc-store-select">{storeName}</div>
                     <div className="wc-search">
                         <Search size={15} />
                         <input

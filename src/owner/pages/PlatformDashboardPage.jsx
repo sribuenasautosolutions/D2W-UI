@@ -1,284 +1,220 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Building2, UsersRound, ShieldCheck, ExternalLink, ArrowRight, Store } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { Boxes, Building2, History, Store, UserCog, UsersRound, Warehouse } from "lucide-react";
 import { useAuth } from "../../auth/AuthContext";
-import api from "../../services/api";
+import DashboardHeader from "../components/platform/DashboardHeader";
+import { Chip, KpiCard } from "../components/platform/DashboardPrimitives";
+import { formatCount } from "../components/platform/format";
+import OrganizationsPanel from "../components/platform/OrganizationsPanel";
+import QuickActionsPanel from "../components/platform/QuickActionsPanel";
+import StoreNetworkPanel from "../components/platform/StoreNetworkPanel";
+import { usePlatformOverview } from "../components/platform/usePlatformOverview";
+import "../components/platform/PlatformDashboard.css";
+
+/*
+ * Platform Owner dashboard. The route is wrapped in PlatformOwnerRoute; links and shortcuts below are
+ * additionally filtered by the permissions their target routes require. Every figure comes from an
+ * existing backend endpoint; metrics without an endpoint are presented as awaiting data, never
+ * estimated.
+ */
+const AWAITING_DATA = [
+    {
+        icon: UsersRound,
+        accent: "violet",
+        title: "Active members",
+        text: "A platform-wide count of active members. Per-organization member usage is in the table above.",
+        need: "Needs a platform-wide member count endpoint",
+    },
+    {
+        icon: Boxes,
+        accent: "teal",
+        title: "Global catalogue size",
+        text: "Products in the global catalogue. Loading the full product list only to count it would be too heavy.",
+        need: "Needs a catalogue count endpoint",
+    },
+    {
+        icon: History,
+        accent: "indigo",
+        title: "Recent platform activity",
+        text: "Organization, store and access changes as they happen, from the audit trail.",
+        need: "Needs an audit log or activity API",
+    },
+];
+
+const pct = (value, total) => (total > 0 ? Math.round((value / total) * 100) : 0);
 
 function PlatformDashboardPage() {
-    const { user } = useAuth();
-    const isPlatformOwner = user?.platformOwner === true;
+    const auth = useAuth();
+    const { user, permissions, activeStoreId, platformScope, accessibleStores, hasPermission, hasAnyPermission, logoutSession } = auth;
+    const { organizations, stores, admins, reload } = usePlatformOverview();
+    const [reloadKey, setReloadKey] = useState(0);
 
-    const [stats, setStats] = useState({
-        totalOrganizations: 0,
-        totalStores: 0,
-        totalUsers: 0,
-        activeOrganizations: 0,
-    });
-    const [loading, setLoading] = useState(true);
+    const retry = useCallback(() => {
+        reload();
+        setReloadKey((key) => key + 1);
+    }, [reload]);
 
-    useEffect(() => {
-        const loadPlatformStats = async () => {
-            try {
-                setLoading(true);
-                const [orgsRes, storesRes, usersRes] = await Promise.all([
-                    api.get("/access-control/organizations"),
-                    api.get("/stores"),
-                    api.get("/users"),
-                ]);
+    const can = useCallback((code) => hasPermission?.(code) === true, [hasPermission]);
+    const canAny = useCallback((codes) => hasAnyPermission?.(codes) === true, [hasAnyPermission]);
 
-                const organizations = Array.isArray(orgsRes.data) ? orgsRes.data : [];
-                const storesData = Array.isArray(storesRes.data?.content) ? storesRes.data.content :
-                                 (Array.isArray(storesRes.data) ? storesRes.data : []);
-                const users = Array.isArray(usersRes.data) ? usersRes.data : [];
+    const navAuth = useMemo(
+        () => ({ user, permissions, activeStoreId, platformScope, accessibleStores }),
+        [user, permissions, activeStoreId, platformScope, accessibleStores]
+    );
 
-                setStats({
-                    totalOrganizations: organizations.length,
-                    totalStores: storesData.length,
-                    totalUsers: users.length,
-                    activeOrganizations: organizations.filter(o => o.isActive).length,
-                });
-            } catch (error) {
-                console.error("Failed to load platform stats:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
+    const orgCounts = useMemo(() => {
+        const list = organizations.data || [];
+        const active = list.filter((org) => org.isActive).length;
+        return { total: list.length, active, inactive: list.length - active };
+    }, [organizations.data]);
 
-        loadPlatformStats();
-    }, []);
+    const canViewStores = can("STORES.VIEW");
+    const canCreateOrganization = canViewStores && can("STORES.UPDATE");
+    const storeData = stores.data;
+    const adminData = admins.data;
 
-    const isDark = document.documentElement.classList.contains('dark');
-
-    const statCards = [
-        {
-            title: "Organizations",
-            value: stats.totalOrganizations,
-            subtitle: `${stats.activeOrganizations} active`,
-            icon: Building2,
-            color: "muted-foreground",
-            link: "/owner/platform-admin",
-        },
-        {
-            title: "Stores",
-            value: stats.totalStores,
-            subtitle: "Across all organizations",
-            icon: UsersRound,
-            color: "muted-foreground",
-            link: "/owner/stores",
-        },
-        {
-            title: "Platform Users",
-            value: stats.totalUsers,
-            subtitle: "All platform accounts",
-            icon: ShieldCheck,
-            color: "muted-foreground",
-            link: "/owner/platform-users",
-        },
-        {
-            title: "Roles & Permissions",
-            value: "—",
-            subtitle: "System-wide management",
-            icon: ArrowRight,
-            color: "muted-foreground",
-            link: "/owner/roles",
-        },
-    ];
-
-    const quickActions = [
-        { label: "Create Organization", href: "/owner/platform-admin", icon: Building2 },
-        { label: "Manage Stores", href: "/owner/stores", icon: Store },
-        { label: "Platform Users", href: "/owner/platform-users", icon: UsersRound },
-        { label: "Roles & Permissions", href: "/owner/roles", icon: ShieldCheck },
-    ];
+    // Header summary from loaded figures only; omitted until both sources have answered.
+    const summary =
+        organizations.status === "ready" && stores.status === "ready" ? (
+            <>
+                <strong className="pd-num">{formatCount(orgCounts.total)}</strong> organizations ·{" "}
+                <strong className="pd-num">{formatCount(storeData.total)}</strong> locations ·{" "}
+                <strong className="pd-num">{formatCount(storeData.active)}</strong> active across the platform
+            </>
+        ) : null;
 
     return (
-        <div className="w-full max-w-[1580px] mx-auto px-4 sm:px-6 py-6 font-sans text-slate-800 antialiased bg-white min-h-screen">
-            {/* HEADER */}
-            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-                <div>
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-0.5">
-                        Platform Owner Dashboard
+        <div className="pd">
+            <DashboardHeader
+                auth={navAuth}
+                // Organization results open /owner/platform-admin, which shows nothing without STORES.VIEW.
+                organizations={canViewStores ? organizations.data : null}
+                summary={summary}
+                onSignOut={logoutSession}
+            />
+
+            <section className="pd-kpis" aria-label="Platform overview">
+                <KpiCard
+                    label="Organizations"
+                    icon={Building2}
+                    accent="indigo"
+                    value={orgCounts.total}
+                    status={organizations.status}
+                    error={organizations.error}
+                    chips={
+                        <>
+                            <Chip tone="good" dot>
+                                <strong className="pd-num">{formatCount(orgCounts.active)}</strong> active
+                            </Chip>
+                            {orgCounts.inactive > 0 && (
+                                <Chip>
+                                    <strong className="pd-num">{formatCount(orgCounts.inactive)}</strong> inactive
+                                </Chip>
+                            )}
+                        </>
+                    }
+                    foot="Tenants on the platform"
+                    link={canViewStores ? { to: "/owner/platform-admin", label: "Manage" } : null}
+                />
+                <KpiCard
+                    label="Stores & warehouses"
+                    icon={Store}
+                    accent="blue"
+                    value={storeData?.total}
+                    status={stores.status}
+                    error={stores.error}
+                    chips={
+                        storeData && (
+                            <>
+                                <Chip tone="good" dot>
+                                    <strong className="pd-num">{formatCount(storeData.active)}</strong> active
+                                </Chip>
+                                {storeData.inactive > 0 && (
+                                    <Chip>
+                                        <strong className="pd-num">{formatCount(storeData.inactive)}</strong> inactive
+                                    </Chip>
+                                )}
+                            </>
+                        )
+                    }
+                    foot={storeData ? `${pct(storeData.active, storeData.total)}% in service` : ""}
+                    link={canViewStores ? { to: "/owner/stores", label: "View" } : null}
+                />
+                <KpiCard
+                    label="Active Platform Admins"
+                    icon={UserCog}
+                    accent="violet"
+                    value={adminData?.active}
+                    status={admins.status}
+                    error={admins.error}
+                    chips={
+                        adminData &&
+                        (adminData.suspended > 0 ? (
+                            <Chip tone="warn" dot>
+                                <strong className="pd-num">{formatCount(adminData.suspended)}</strong> suspended
+                            </Chip>
+                        ) : (
+                            <Chip>None suspended</Chip>
+                        ))
+                    }
+                    foot="Delegated platform administrators"
+                    link={{ to: "/owner/platform-admins", label: "Manage" }}
+                />
+                <KpiCard
+                    label="Warehouses"
+                    icon={Warehouse}
+                    accent="teal"
+                    value={storeData?.warehouses}
+                    status={stores.status}
+                    error={stores.error}
+                    chips={
+                        storeData && (
+                            <Chip>
+                                <strong className="pd-num">{formatCount(storeData.mainStores)}</strong> retail stores
+                            </Chip>
+                        )
+                    }
+                    foot={storeData ? `${pct(storeData.warehouses, storeData.total)}% of all locations` : ""}
+                    link={canViewStores ? { to: "/owner/stores", label: "View" } : null}
+                />
+            </section>
+
+            <div className="pd-grid">
+                <StoreNetworkPanel stores={stores} canViewStores={canViewStores} onRetry={retry} />
+                <QuickActionsPanel hasPermission={can} hasAnyPermission={canAny} />
+            </div>
+
+            <div className="pd-section">
+                <OrganizationsPanel
+                    key={reloadKey}
+                    organizations={organizations}
+                    onRetry={retry}
+                    canManage={canViewStores}
+                    canCreate={canCreateOrganization}
+                />
+            </div>
+
+            <section aria-labelledby="pd-awaiting-title">
+                <div className="pd-section-head">
+                    <h2 className="pd-section-title" id="pd-awaiting-title">Insights awaiting data</h2>
+                    <span className="pd-card-caption">
+                        Shown once the backend provides the data. Nothing here is estimated.
                     </span>
-                    <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                        Platform Overview
-                    </h1>
                 </div>
-
-                <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-sm font-medium text-muted-foreground">
-                        Platform Owner
-                    </span>
-                </div>
-            </header>
-
-            {/* STATS GRID */}
-            {loading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {[...Array(4)].map((_, i) => (
-                        <div key={i} className="p-4 rounded-xl border border-slate-200/90 bg-white shadow-xs animate-pulse">
-                            <div className="h-3 bg-slate-200 rounded w-2/4 mb-1"></div>
-                            <div className="h-6 bg-slate-200 rounded w-1/2"></div>
-                        </div>
-                    ))}
-                </div>
-            ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                    {statCards.map((card) => (
-                        <Link
-                            key={card.title}
-                            to={card.link}
-                            className="p-5 rounded-xl border border-slate-200/90 bg-white shadow-sm transition-colors hover:border-indigo-500/20 group"
-                        >
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs uppercase tracking-wider text-muted-foreground font-bold block mb-1">
-                                    {card.title}
-                                </span>
-                                <div className={`w-8 h-8 rounded-md ${card.color} flex items-center justify-center`}>
-                                    <card.icon size={16} />
-                                </div>
+                <div className="pd-insights">
+                    {AWAITING_DATA.map(({ icon: Icon, accent, title, text, need }) => (
+                        <article key={title} className={`pd-insight acc-${accent}`}>
+                            <span className="pd-icon-tile pd-icon-tile--sm" aria-hidden="true">
+                                <Icon size={17} strokeWidth={1.75} />
+                            </span>
+                            <div>
+                                <div className="pd-insight-title">{title}</div>
+                                <div className="pd-insight-text">{text}</div>
                             </div>
-                            <div className="mt-2 text-xl font-bold text-slate-900 tracking-tight">
-                                {card.value}
-                            </div>
-                            <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-                                <span>{card.subtitle}</span>
-                                <ExternalLink size={12} className="underline underline-offset-2 hover:text-indigo-600 transition-colors" />
-                            </div>
-                        </Link>
-                    ))}
-                </div>
-            )}
-
-            {/* QUICK ACTIONS */}
-            <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
-                <div className="p-4 sm:px-6 sm:py-3 border-b border-slate-200 bg-white">
-                    <h2 className="text-base font-semibold text-slate-900 tracking-tight">Quick Actions</h2>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3 sm:p-6">
-                    {quickActions.map((action) => (
-                        <Link
-                            key={action.label}
-                            to={action.href}
-                            className="p-3 rounded-lg border border-slate-200/90 bg-white shadow-sm hover:border-indigo-500/20 hover:bg-indigo-50/20 transition-colors flex flex-col items-center gap-1.5 text-sm font-medium text-slate-900"
-                        >
-                            <div className="w-8 h-8 rounded-md flex items-center justify-center">
-                                <action.icon size={18} />
-                            </div>
-                            <span>{action.label}</span>
-                        </Link>
+                            <span className="pd-insight-need">{need}</span>
+                        </article>
                     ))}
                 </div>
             </section>
-
-            {/* NAVIGATION SECTIONS */}
-            <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Platform Management */}
-                <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
-                    <div className="p-4 sm:px-6 sm:py-3.5 border-b border-slate-200 bg-white">
-                        <div className="flex items-center gap-2.5">
-                            <ShieldCheck size={16} className="text-indigo-600" />
-                            <h2 className="text-base font-semibold text-slate-900 tracking-tight">Platform Management</h2>
-                        </div>
-                    </div>
-                    <div className="p-4 sm:p-6 space-y-2">
-                        <Link
-                            to="/owner/platform-admin"
-                            className="nav-link flex items-center gap-2 p-2 rounded-xl border border-slate-200/90 bg-white hover:border-indigo-500/20 hover:bg-indigo-50/20 transition-colors"
-                        >
-                            <div className="w-8 h-8 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                                <Building2 size={15} />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-slate-900 text-sm">Organizations</div>
-                                <div className="text-xs text-muted-foreground mt-0.5">Manage platform organizations</div>
-                            </div>
-                            <ArrowRight size={14} className="text-muted-foreground" />
-                        </Link>
-
-                        <Link
-                            to="/owner/stores"
-                            className="nav-link flex items-center gap-2 p-2 rounded-xl border border-slate-200/90 bg-white hover:border-blue-500/20 hover:bg-blue-50/20 transition-colors"
-                        >
-                            <div className="w-8 h-8 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                                <Store size={15} />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-slate-900 text-sm">Stores</div>
-                                <div className="text-xs text-muted-foreground mt-0.5">View and manage all stores</div>
-                            </div>
-                            <ArrowRight size={14} className="text-muted-foreground" />
-                        </Link>
-
-                        <Link
-                            to="/owner/roles"
-                            className="nav-link flex items-center gap-2 p-2 rounded-xl border border-slate-200/90 bg-white hover:border-purple-500/20 hover:bg-purple-50/20 transition-colors"
-                        >
-                            <div className="w-8 h-8 rounded-md bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-                                <ShieldCheck size={15} />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-slate-900 text-sm">Roles & Permissions</div>
-                                <div className="text-xs text-muted-foreground mt-0.5">System-wide role management</div>
-                            </div>
-                            <ArrowRight size={14} className="text-muted-foreground" />
-                        </Link>
-                    </div>
-                </section>
-
-                {/* User & Access Management */}
-                <section className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
-                    <div className="p-4 sm:px-6 sm:py-3.5 border-b border-slate-200 flex items-center justify-between bg-white">
-                        <div className="flex items-center gap-2.5">
-                            <UsersRound size={16} className="text-emerald-600" />
-                            <h2 className="text-base font-semibold text-slate-900 tracking-tight">User & Access Management</h2>
-                        </div>
-                    </div>
-                    <div className="p-4 sm:p-6 space-y-2">
-                        <Link
-                            to="/owner/platform-users"
-                            className="nav-link flex items-center gap-2 p-2 rounded-xl border border-slate-200/90 bg-white hover:border-emerald-500/20 hover:bg-emerald-50/20 transition-colors"
-                        >
-                            <div className="w-8 h-8 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                                <UsersRound size={15} />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-slate-900 text-sm">Platform Users</div>
-                                <div className="text-xs text-muted-foreground mt-0.5">Manage platform-level accounts</div>
-                            </div>
-                            <ArrowRight size={14} className="text-muted-foreground" />
-                        </Link>
-
-                        <Link
-                            to="/owner/organization-admin"
-                            className="nav-link flex items-center gap-2 p-2 rounded-xl border border-slate-200/90 bg-white hover:border-amber-500/20 hover:bg-amber-50/20 transition-colors"
-                        >
-                            <div className="w-8 h-8 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                                <Building2 size={15} />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-slate-900 text-sm">Organization Administration</div>
-                                <div className="text-xs text-muted-foreground mt-0.5">Manage members and access</div>
-                            </div>
-                            <ArrowRight size={14} className="text-muted-foreground" />
-                        </Link>
-                    </div>
-                </section>
-            </div>
-
-            {/* FOOTER INFO */}
-            <div className="mt-6 p-4 rounded-xl border border-slate-200/90 bg-slate-50">
-                <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                        <ShieldCheck size={16} />
-                    </div>
-                    <div>
-                        <div className="font-semibold text-slate-900 text-sm">Platform Owner Access</div>
-                        <div className="text-xs text-muted-foreground mt-0.5">
-                            You have ultimate platform authority. All actions are audited. Use administrative functions responsibly.
-                        </div>
-                    </div>
-                </div>
-            </div>
         </div>
     );
 }

@@ -10,7 +10,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { useCart } from "../../pos/context/CartContext";
 import { useAuth } from "../../auth/AuthContext";
-import { getActiveStoresCached } from "../../services/storeService";
+import { readHeldPayments, writeHeldPayments } from "../utils/heldPayments";
 
 function POSPage() {
     const navigate = useNavigate();
@@ -25,8 +25,11 @@ function POSPage() {
     const [heldBills, setHeldBills] = useState([]);
     const [showHeldBills, setShowHeldBills] = useState(false);
     const { replaceCart, clearCart } = useCart();
-    const { switchActiveStore, activeStoreId, user, hasPlatformStoreReach } = useAuth();
-    const [stores, setStores] = useState([]);
+    const { switchActiveStore, activeStoreId, user, accessibleStores } = useAuth();
+    // The store menu lists only backend-authorized reachable stores (accessibleStores: the Platform
+    // Admin's scoped stores, or /access-control/stores), never the global store list.
+    const stores = Array.isArray(accessibleStores) ? accessibleStores : [];
+    const userKey = user?.userId ?? user?.id;
 
     const productsPerPage = 9;
     useEffect(() => {
@@ -34,48 +37,59 @@ function POSPage() {
             navigate("/login");
             return;
         }
-        // Load accessible stores for store selector (only for platform super admin)
-        const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
-        if (isPlatformSuperAdmin) {
-            getActiveStoresCached().then(v => setStores(Array.isArray(v) ? v : (v?.content || []))).catch(console.error);
-        }
+        // Store-specific state is reset and reloaded whenever the active store changes. This effect runs
+        // after the re-render, so loadStoreInventory reads the new activeStoreId (no stale closure).
+        setProducts([]);
+        setSearchResults([]);
+        setSearchText("");
+        setSelectedVariant("");
+        setVariantLabel("");
+        setCurrentPage(1);
+        setServerTotalPages(0);
         if (activeStoreId) loadStoreInventory(1);
-        try {
-            const editableDrafts = JSON.parse(localStorage.getItem("pos_held_payments") || "[]")
-                .filter((entry) => entry.draftId && Array.isArray(entry.cartItems));
-            localStorage.setItem("pos_held_payments", JSON.stringify(editableDrafts));
-            setHeldBills(editableDrafts);
-        }
-        catch { setHeldBills([]); }
-    }, [navigate, user, activeStoreId, hasPlatformStoreReach]);
+        // Held bills are scoped to this user and store.
+        const editableDrafts = readHeldPayments(userKey, activeStoreId)
+            .filter((entry) => entry.draftId && Array.isArray(entry.cartItems));
+        writeHeldPayments(userKey, activeStoreId, editableDrafts);
+        setHeldBills(editableDrafts);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [navigate, user, activeStoreId, userKey]);
+
+    // FND-20: product loads run for the active store; after a store switch, a slower response for the
+    // previous store must not replace the grid. Only the latest request may apply its result.
+    const productRequestSeq = useRef(0);
 
     useEffect(() => {
         if (selectedVariant) loadProducts();
-    }, [selectedVariant]);
+    }, [selectedVariant, activeStoreId]);
 
     const loadProducts = async () => {
+        const seq = ++productRequestSeq.current;
         try {
             setLoadingProducts(true);
             const data = await getProductsByVariant(selectedVariant, activeStoreId);
+            if (seq !== productRequestSeq.current) return;
             setProducts(data);
             setServerTotalPages(0);
         } catch (error) {
             console.error(error);
         } finally {
-            setLoadingProducts(false);
+            if (seq === productRequestSeq.current) setLoadingProducts(false);
         }
     };
 
     const loadStoreInventory = async (page = currentPage) => {
+        const seq = ++productRequestSeq.current;
         try {
             setLoadingProducts(true);
             const data = await getAllProducts(page - 1, productsPerPage, activeStoreId);
+            if (seq !== productRequestSeq.current) return;
             setProducts(data.content || []);
             setServerTotalPages(data.totalPages || 0);
         } catch (error) {
             console.error(error);
         } finally {
-            setLoadingProducts(false);
+            if (seq === productRequestSeq.current) setLoadingProducts(false);
         }
     };
 
@@ -160,14 +174,12 @@ const handleSearchChange = (text) => {
             stores={stores}
             selectedStoreId={activeStoreId}
             onStoreChange={(id) => {
-                if (String(id) !== String(activeStoreId)) clearCart();
+                if (String(id) === String(activeStoreId)) return;
+                // The cart belongs to the previous store. The active-store effect above resets and
+                // reloads the store-specific state once the switch is applied.
+                clearCart();
+                localStorage.removeItem("pos_active_draft_id");
                 switchActiveStore?.(id).catch(console.error);
-                setProducts([]);
-                setSearchResults([]);
-                setSearchText("");
-                setSelectedVariant("");
-                setCurrentPage(1);
-                setTimeout(() => loadStoreInventory(1), 0);
             }}
         >
             {/* SLOT 0 — Vehicle selector for sidebar */}

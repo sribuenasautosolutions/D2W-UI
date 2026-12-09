@@ -24,6 +24,9 @@ import {
  * Single central navigation registry for all D2W dashboard workspaces.
  * Expanded navigation and collapsed flyouts both render from this registry
  * after filtering by backend-authoritative permissions and scopes.
+ *
+ * Store RBAC F1: every entry's visibility must not be broader than the ProtectedRoute guard of the
+ * route it opens (OwnerRoutes / StoreRoutes / POSRoutes); otherwise the link leads to /unauthorized.
  */
 export const NAVIGATION_SECTIONS = [
     {
@@ -98,7 +101,7 @@ export const NAVIGATION_SECTIONS = [
                 icon: Boxes,
                 to: "/owner/products",
                 visibility: {
-                    anyPermissions: ["CATALOGUE.VIEW", "CATALOGUE.CREATE", "CATALOGUE.UPDATE"],
+                    allPermissions: ["CATALOGUE.VIEW"],
                 },
             },
             {
@@ -118,7 +121,7 @@ export const NAVIGATION_SECTIONS = [
                 icon: CarFront,
                 to: "/owner/vehicles",
                 visibility: {
-                    anyPermissions: ["VEHICLES.VIEW", "VEHICLES.MANAGE"],
+                    allPermissions: ["VEHICLES.VIEW"],
                 },
             },
         ],
@@ -137,7 +140,7 @@ export const NAVIGATION_SECTIONS = [
                 defaultView: "stock",
                 visibility: {
                     requiresOperationalStore: true,
-                    anyPermissions: ["INVENTORY.VIEW", "INVENTORY.ADJUST", "INVENTORY.TRANSFER", "BARCODES.PRINT"],
+                    allPermissions: ["INVENTORY.VIEW"],
                 },
                 children: [
                     {
@@ -183,32 +186,32 @@ export const NAVIGATION_SECTIONS = [
                 normalizeView: (v) => (v === "vendorpurchases" ? "bills" : v),
                 visibility: {
                     requiresOperationalStore: true,
-                    anyPermissions: ["PURCHASE_ORDERS.VIEW", "PURCHASE_ORDERS.CREATE", "VENDORS.VIEW", "VENDORS.MANAGE"],
+                    anyPermissions: ["PURCHASE_ORDERS.VIEW", "VENDORS.VIEW"],
                 },
                 children: [
                     {
                         key: "vendors",
                         label: "Vendors",
                         icon: UsersRound,
-                        visibility: { anyPermissions: ["VENDORS.VIEW", "VENDORS.MANAGE"] },
+                        visibility: { allPermissions: ["VENDORS.VIEW"] },
                     },
                     {
                         key: "vendororders",
                         label: "Vendor Orders",
                         icon: ClipboardList,
-                        visibility: { anyPermissions: ["PURCHASE_ORDERS.VIEW", "PURCHASE_ORDERS.CREATE"] },
+                        visibility: { allPermissions: ["PURCHASE_ORDERS.VIEW"] },
                     },
                     {
                         key: "bills",
                         label: "Bills",
                         icon: CirclePlus,
-                        visibility: { anyPermissions: ["PURCHASE_ORDERS.VIEW", "PURCHASE_ORDERS.CREATE"] },
+                        visibility: { allPermissions: ["PURCHASE_ORDERS.VIEW"] },
                     },
                     {
                         key: "requestd2w",
                         label: "D2W Stock Requests",
                         icon: Truck,
-                        visibility: { anyPermissions: ["PURCHASE_ORDERS.VIEW", "PURCHASE_ORDERS.CREATE"] },
+                        visibility: { allPermissions: ["PURCHASE_ORDERS.VIEW"] },
                     },
                 ],
             },
@@ -237,7 +240,8 @@ export const NAVIGATION_SECTIONS = [
                         icon: ShoppingCart,
                         to: "/pos",
                         exactMatch: true,
-                        visibility: { anyPermissions: ["SALES.VIEW", "SALES.CREATE", "SALES.PAYMENT"] },
+                        // Matches the /pos route guard (SALES.CREATE).
+                        visibility: { anyPermissions: ["SALES.CREATE"] },
                     },
                     {
                         key: "proforma",
@@ -343,7 +347,7 @@ export const NAVIGATION_SECTIONS = [
                 to: "/store/roles",
                 visibility: {
                     nonSystemTeamOnly: true,
-                    anyPermissions: ["ROLES.VIEW", "ROLES.CREATE", "ROLES.UPDATE", "ROLES.ASSIGN"],
+                    anyPermissions: ["ROLES.VIEW", "PERMISSIONS.VIEW"],
                 },
             },
         ],

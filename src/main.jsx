@@ -7,8 +7,19 @@ import "./styles/tailwind.css";
 import { Toaster } from "react-hot-toast";     
 
 import App from "./App";
+import AppErrorBoundary from "./components/AppErrorBoundary";
+import { reloadOnceForStaleChunks } from "./utils/chunkReload";
+
 import { AuthProvider } from "./auth/AuthContext";
 import { CartProvider } from "./pos/context/CartContext";
+
+// Vite fires this when a lazy chunk or its preload fails (typically after a redeploy replaced the
+// chunk file names). Reload once to pick up the current build instead of leaving a blank page.
+window.addEventListener("vite:preloadError", (event) => {
+    if (reloadOnceForStaleChunks()) {
+        event.preventDefault();
+    }
+});
 
 ReactDOM.createRoot(
     document.getElementById("root")
@@ -17,7 +28,9 @@ ReactDOM.createRoot(
         <AuthProvider>
             <CartProvider>
                 <BrowserRouter>
-                    <App />
+                    <AppErrorBoundary>
+                        <App />
+                    </AppErrorBoundary>
 
                 {/* ← ADD THIS BLOCK (once, at the end) */}
                 <Toaster

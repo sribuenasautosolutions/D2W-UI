@@ -9,6 +9,10 @@ const LeadCreate = lazy(() => import("../../owner/components/leads/LeadCreate"))
 
 export default function LeadStaffRoutes({ role }) {
   const base = role === "Store Salesperson" ? "/salesperson" : "/procurement";
+  // Store RBAC F1: the backend lists leads and opens assigned leads for LEADS.PROCUREMENT holders,
+  // so a procurement-only user (no LEADS.VIEW) must reach the procurement lead views instead of
+  // bouncing between /unauthorized and /procurement/sales/leads.
+  const leadReadPermissions = role === "Store Salesperson" ? ["LEADS.VIEW"] : ["LEADS.VIEW", "LEADS.PROCUREMENT"];
   return (
     <Suspense fallback={<div>Loading…</div>}>
       <Routes>
@@ -17,7 +21,7 @@ export default function LeadStaffRoutes({ role }) {
         <Route
           path="/sales/leads"
           element={
-            <ProtectedRoute requiredPermissions={["LEADS.VIEW"]}>
+            <ProtectedRoute requiredPermissions={leadReadPermissions}>
               <DashboardLayout>
                 <Suspense fallback={<div className="ref-kanban-empty-wrap" style={{ minHeight: "50vh", display: "flex", alignItems: "center", justifyContent: "center" }}><strong>Loading leads module...</strong></div>}>
                   <LeadList />
@@ -29,7 +33,7 @@ export default function LeadStaffRoutes({ role }) {
         <Route
           path="/sales/leads/:id"
           element={
-            <ProtectedRoute requiredPermissions={["LEADS.VIEW"]}>
+            <ProtectedRoute requiredPermissions={leadReadPermissions}>
               <DashboardLayout><LeadDetails /></DashboardLayout>
             </ProtectedRoute>
           }

@@ -49,10 +49,10 @@ function StoresPage() {
     const isPlatformSuperAdmin = currentUser?.platformOwner === true;
     const canCreateStore = hasPermission?.("STORES.CREATE");
     const canUpdateStore = hasPermission?.("STORES.UPDATE");
+    // FND-09: the store delegation list, Grant and Revoke all call /stores/{id}/permissions, which the
+    // backend allows only with STORE_PERMISSIONS.DELEGATE (scoped). PERMISSIONS.VIEW/MANAGE do not imply it.
     const canDelegatePermissions = isPlatformSuperAdmin ||
-        hasPermission?.("STORE_PERMISSIONS.DELEGATE") ||
-        hasPermission?.("PERMISSIONS.MANAGE") ||
-        hasPermission?.("PERMISSIONS.VIEW");
+        hasPermission?.("STORE_PERMISSIONS.DELEGATE") === true;
     const canDeleteStore = isPlatformSuperAdmin;
 
     const [stores, setStores] = useState([]);

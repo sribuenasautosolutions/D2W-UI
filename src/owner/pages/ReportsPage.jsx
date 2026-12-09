@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../auth/AuthContext";
 
 const styles = {
   page: {
@@ -83,6 +84,7 @@ const styles = {
 
 function ReportsPage() {
   const navigate = useNavigate();
+  const { hasPermission } = useAuth();
 
   const reports = [
     {
@@ -99,6 +101,7 @@ function ReportsPage() {
       iconBg: "#f0fdf4",
       description: "Check stock levels, product availability and inventory details.",
       path: "/owner/reports/inventory",
+      requiresInventoryView: true,
       btnColor: "#16a34a",
     },
     {
@@ -107,6 +110,7 @@ function ReportsPage() {
       iconBg: "#fffbeb",
       description: "View products that are low in stock.",
       path: "/owner/reports/low-stock",
+      requiresInventoryView: true,
       btnColor: "#d97706",
     },
     {
@@ -146,7 +150,8 @@ function ReportsPage() {
       </div>
 
       <div style={styles.grid}>
-        {reports.map((report) => (
+        {/* FND-20: inventory report routes also require INVENTORY.VIEW; hide cards the user cannot open. */}
+        {reports.filter((report) => !report.requiresInventoryView || hasPermission?.("INVENTORY.VIEW") === true).map((report) => (
           <div
             key={report.title}
             style={{

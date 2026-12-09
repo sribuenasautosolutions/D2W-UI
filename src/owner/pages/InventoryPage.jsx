@@ -51,10 +51,11 @@ const INVENTORY_VIEWS = {
 };
 
 function InventoryPage() {
-    const { hasPermission, hasGlobalStoreManagementAuthority } = useAuthState();
-    const isPlatformAdmin = hasGlobalStoreManagementAuthority?.();
-    const canAdjust = isPlatformAdmin || hasPermission?.("INVENTORY.ADJUST");
-    const canPrintBarcodes = isPlatformAdmin || hasPermission?.("BARCODES.PRINT");
+    const { hasPermission } = useAuthState();
+    // FND-20: administrative authority does not grant operational inventory permissions; the backend
+    // requires INVENTORY.ADJUST / BARCODES.PRINT in the store itself.
+    const canAdjust = hasPermission?.("INVENTORY.ADJUST") === true;
+    const canPrintBarcodes = hasPermission?.("BARCODES.PRINT") === true;
 
     useEffect(() => {
         const prefetchViews = () => {

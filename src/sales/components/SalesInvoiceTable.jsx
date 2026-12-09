@@ -44,6 +44,10 @@ export default function SalesInvoiceTable({
     onDownloadInvoice,
     onEditInvoice,
     onDeleteInvoice,
+    // Store RBAC F2: Edit needs SALES.CREATE (backend amendment permission); permanent delete is
+    // Platform Owner only. The backend re-checks both.
+    canEditInvoice = false,
+    canPermanentlyDelete = false,
 }) {
     const [historyOrderId, setHistoryOrderId] = useState(null);
     const [openActionOrderId, setOpenActionOrderId] = useState(null);
@@ -186,7 +190,7 @@ export default function SalesInvoiceTable({
                                                 </button>
                                             )}
 
-                                            {!["CANCELLED", "RETURNED"].includes(sale.orderStatus) && (
+                                            {canEditInvoice && !["CANCELLED", "RETURNED"].includes(sale.orderStatus) && (
                                                 <button
                                                     type="button"
                                                     className="sales-action-menu-item"
@@ -214,7 +218,7 @@ export default function SalesInvoiceTable({
                                                 </button>
                                             )}
 
-                                            {isSuperAdmin && (
+                                            {canPermanentlyDelete && (
                                                 <button
                                                     type="button"
                                                     className="sales-action-menu-item danger"

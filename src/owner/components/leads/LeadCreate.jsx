@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import { CheckCircle2, Search, X } from "lucide-react";
 
 import { createLead, updateLead } from "../../../services/leadService";
-import { getAllStores } from "../../../services/storeService";
 import {
     getCustomerByMobile,
     saveCustomer,
@@ -46,7 +45,25 @@ const SOURCE_OPTIONS = [
 
 const NEW_SALESPERSON_VALUE = "__new__";
 
-export default function LeadCreate({
+/*
+ * Permission gate kept outside the form so the form's hooks always run in the same order.
+ * (An early `return null` before the form's hooks crashed with "Rendered more hooks than during
+ * the previous render" whenever the permission list changed while this component was mounted.)
+ * Creating needs LEADS.CREATE. Editing needs LEADS.UPDATE, matching the backend (LeadService /
+ * InventoryAccessService require LEADS.UPDATE in the lead's store); LEADS.VIEW alone never opens
+ * the editable form. The backend still authorizes every save.
+ */
+export default function LeadCreate(props) {
+    const { hasPermission } = useAuth();
+    const isEditMode = (props.mode ?? "create") === "edit";
+    const allowed = isEditMode ? hasPermission("LEADS.UPDATE") : hasPermission("LEADS.CREATE");
+    if (!allowed) {
+        return null;
+    }
+    return <LeadCreateForm {...props} />;
+}
+
+function LeadCreateForm({
     onClose,
     mode = "create",
     lead = null,
@@ -56,7 +73,7 @@ export default function LeadCreate({
 }) {
     const isEditMode = mode === "edit";
     const navigate = useNavigate();
-    const { user, hasPermission, hasAnyPermission, hasPlatformStoreReach, activeStoreId } = useAuth();
+    const { user, hasPermission, hasAnyPermission, hasPlatformStoreReach, activeStoreId, accessibleStores, storesLoading } = useAuth();
 
     // Role used only for routing base path, not for authorization
     const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
@@ -67,21 +84,16 @@ export default function LeadCreate({
     const canProcurement = hasPermission("LEADS.PROCUREMENT");
     const leadBase = isPlatformSuperAdmin ? "/owner/sales" : isSalesperson ? "/salesperson/sales" : isProcurement ? "/procurement/sales" : "/store/sales";
 
-// Only allow creating/editing if user has appropriate permissions
-if (!canCreateLead && !isEditMode) {
-    return null;
-}
-if (!canViewLeads && isEditMode) {
-    return null;
-}
-
     /* ============================== STORE ============================== */
     const [selectedStoreId, setSelectedStoreId] = useState(
         isPlatformSuperAdmin ? "" : (activeStoreId != null ? String(activeStoreId) : "")
     );
-    const [stores, setStores] = useState([]);
-    const [storeLoading, setStoreLoading] = useState(false);
-    const [storeError, setStoreError] = useState("");
+    // Backend-authorized stores the session can reach (loaded once by AuthContext). GET /stores was
+    // used before: it needs STORES.VIEW and returned only its first 20 rows.
+    const stores = accessibleStores;
+    const storeLoading = storesLoading;
+    const storeError =
+        isPlatformSuperAdmin && !storesLoading && stores.length === 0 ? "No stores are available to you." : "";
 
     /* ============================== CUSTOMER ============================== */
     const [customerMobile, setCustomerMobile] = useState("");
@@ -159,30 +171,6 @@ if (!canViewLeads && isEditMode) {
         setNotes(lead?.notes || "");
         setCreatedLead(null);
     }, [isEditMode, lead]);
-
-    /* ============================== LOAD STORES ============================== */
-    useEffect(() => {
-        const loadStores = async () => {
-            setStoreLoading(true);
-            setStoreError("");
-            try {
-                const response = await getAllStores();
-                const data = Array.isArray(response)
-                    ? response
-                    : Array.isArray(response?.content)
-                    ? response.content
-                    : [];
-                setStores(data);
-            } catch (error) {
-                console.error("Failed to load stores:", error);
-                setStores([]);
-                setStoreError(error?.response?.data?.message || "Unable to load stores.");
-            } finally {
-                setStoreLoading(false);
-            }
-        };
-        loadStores();
-    }, []);
 
     /* ============================== LOAD SALESPERSONS ============================== */
     const loadSalespersons = useCallback(async (storeId) => {
