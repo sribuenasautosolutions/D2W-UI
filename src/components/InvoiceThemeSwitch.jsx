@@ -13,11 +13,6 @@ export const INVOICE_THEMES = [
   { key: "charcoal", label: "Charcoal ERP" },
   { key: "landscape", label: "Landscape ERP" },
 ];
-const _UNUSED_THEMES = [
-  { key: "sale", label: "Modern ERP (Default)" },
-  { key: "navy", label: "Theme1" },
-  { key: "soft", label: "Theme2" },
-];
 
 const STORAGE_KEY = "invoiceTheme";
 const PRINT_SETTINGS_KEY = "invoicePrintSettings";

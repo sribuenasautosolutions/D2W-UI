@@ -1,9 +1,7 @@
-import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 
 export default function StoreWiseReportPage() {
 
-    const navigate = useNavigate();
 
     // Backend-authorized stores the session can reach, loaded once by AuthContext. The page used to
     // call GET /stores and map over its paged response object, which threw "stores.map is not a

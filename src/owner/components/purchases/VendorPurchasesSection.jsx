@@ -44,10 +44,6 @@ const emptyRow = () => ({
   priceSource: "MRP",
 });
 
-function getUser() {
-  try { return JSON.parse(localStorage.getItem("user")) || {}; }
-  catch { return {}; }
-}
 
 function isValidGstValue(value) {
   const trimmed = (value || "").trim();
@@ -423,7 +419,7 @@ function useResizableColumns({ tableKey, columnsConfig, tableRef }) {
    Main component
    ========================================================= */
 function ManualStockReceipt() {
-  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach, activeStoreId } = useAuth();
+  const { user, hasPermission, hasPlatformStoreReach, activeStoreId } = useAuth();
   const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
   // Pure permission-based authorization for bill creation
   const canCreateBill = hasPermission?.("PURCHASE_ORDERS.CREATE");
@@ -1113,7 +1109,6 @@ function ManualStockReceipt() {
   const toggleMore = () => { setFilterOpen(false); setMoreMenuOpen((o) => !o); };
 
   /* ---- derived ---- */
-  const enteredRows = rows.filter((row) => !isEmptyRow(row));
 
   const purchaseSummary = (() => {
     let totalItems = 0;

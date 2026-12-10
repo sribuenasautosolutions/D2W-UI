@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { PageSkeleton } from "../components/ui/StateViews";
 
 const LoginPage = lazy(() => import("../pages/LoginPage"));
 const OwnerRoutes = lazy(() => import("../owner/routes/OwnerRoutes"));
@@ -13,7 +14,7 @@ const UnauthorizedPage = lazy(() => import("../pages/UnauthorizedPage"));
 
 function AppRoutesNew() {
   return (
-    <Suspense fallback={<div role="status">Loading page…</div>}>
+    <Suspense fallback={<PageSkeleton />}>
     <Routes>
 
       <Route
@@ -42,11 +43,16 @@ function AppRoutesNew() {
               "EMPLOYEES.VIEW", "STORES.VIEW", "STORES.UPDATE", "CATALOGUE.VIEW", "VEHICLES.VIEW",
               "INVENTORY.VIEW", "PURCHASE_ORDERS.VIEW", "SALES.VIEW",
               "CUSTOMERS.VIEW", "LEADS.VIEW", "REPORTS.VIEW", "DASHBOARD.VIEW",
-              "ROLES.VIEW", "PERMISSIONS.VIEW"
+              "ROLES.VIEW", "PERMISSIONS.VIEW",
+              // Every permission some child route accepts; each child still has its own guard.
+              "CATALOGUE.CREATE", "CATALOGUE.UPDATE", "LOCAL_PRODUCTS.APPROVE",
+              "PROFORMA.VIEW", "PROFORMA.CREATE", "VENDORS.VIEW", "SALES.CREATE", "SALES.PAYMENT",
+              "EMPLOYEES.CREATE", "EMPLOYEES.UPDATE", "ROLES.ASSIGN", "STORE_ACCESS.MANAGE",
+              "PERMISSIONS.MANAGE"
             ]}
             // Let an active Organization Primary Admin and an appointment-delegated Platform Admin
-            // reach OwnerRoutes; every child route keeps its own guard, and only
-            // /owner/organization-admin opts into these two exceptions there.
+            // reach OwnerRoutes; every child route keeps its own guard and opts into these
+            // exceptions itself.
             allowPrimaryAdmin
             allowOrgAdminAppointment
           >
@@ -62,7 +68,10 @@ function AppRoutesNew() {
             requiredPermissions={[
               "INVENTORY.VIEW", "PURCHASE_ORDERS.VIEW", "SALES.VIEW",
               "CUSTOMERS.VIEW", "LEADS.VIEW", "REPORTS.VIEW", "EMPLOYEES.VIEW",
-              "ROLES.VIEW", "PERMISSIONS.VIEW"
+              "ROLES.VIEW", "PERMISSIONS.VIEW",
+              // Every permission some child route accepts; each child still has its own guard.
+              "DASHBOARD.VIEW", "LEADS.CREATE", "PROFORMA.VIEW", "PROFORMA.CREATE",
+              "SALES.CREATE", "SALES.PAYMENT", "VENDORS.VIEW", "WHATSAPP.VIEW"
             ]}
           >
             <StoreRoutes />

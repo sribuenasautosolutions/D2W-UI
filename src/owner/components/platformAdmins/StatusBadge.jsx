@@ -1,16 +1,11 @@
-const STATUS_STYLES = {
-    ACTIVE: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    SUSPENDED: "bg-amber-50 text-amber-800 border-amber-200",
-    REVOKED: "bg-slate-100 text-slate-600 border-slate-300",
-};
+import "../../../components/ui/ui.css";
 
-/** Text badge for a Platform Admin authorization status (P1 §11.2). */
+const TONES = { ACTIVE: "success", SUSPENDED: "warning" };
+
+/** Status label. Anything that is not active or suspended (revoked, inactive) is neutral. */
 function StatusBadge({ status }) {
-    return (
-        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${STATUS_STYLES[status] || STATUS_STYLES.REVOKED}`}>
-            {status || "UNKNOWN"}
-        </span>
-    );
+    const text = status ? status.charAt(0) + status.slice(1).toLowerCase() : "Unknown";
+    return <span className={`ui-badge ui-badge--${TONES[status] || "neutral"}`}>{text}</span>;
 }
 
 export default StatusBadge;

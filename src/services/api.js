@@ -201,6 +201,20 @@ localStorage.setItem(
             return api(originalRequest);
 
                 } catch (refreshError) {
+            // Refresh tokens are single-use. If another tab rotated this one first, use its session
+            // instead of signing every tab out.
+            let stored;
+            try {
+                stored = JSON.parse(localStorage.getItem("user"));
+            } catch {
+                stored = null;
+            }
+            if (stored?.token && stored.refreshToken && stored.refreshToken !== refreshToken) {
+                processQueue(null, stored.token);
+                originalRequest.headers.Authorization = `Bearer ${stored.token}`;
+                return api(originalRequest);
+            }
+
             processQueue(refreshError);
             
             if (!isTimeoutError(refreshError) && !isNetworkError(refreshError)) {

@@ -1,11 +1,10 @@
 import { ProductUnitLabel } from "../../components/ProductUnitFields";
-import InvoiceThemeSwitch, { useInvoiceTheme, SaleDocumentSheet } from "../../components/InvoiceThemeSwitch";
+import { useInvoiceTheme, SaleDocumentSheet } from "../../components/InvoiceThemeSwitch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Download, Printer } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import api from "../../services/api";
 import { printDisplayedInvoice } from "../utils/printInvoice";
-import { downloadDisplayedInvoicePdf } from "../utils/invoicePdf";
 import d2wLogo from "../../assets/deals2wheels-logo100.png";
 import "./InvoicePage.css";
 
@@ -245,7 +244,7 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
   const orderId = orderIdOverride || routeOrderId;
   const navigate = useNavigate();
   const location = useLocation();
-  const { themeKey, setTheme } = useInvoiceTheme();
+  const { themeKey } = useInvoiceTheme();
   const printedOrder = useRef(null);
   const invoiceSheet = useRef(null);
   const printInProgress = useRef(false);
@@ -256,7 +255,6 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
   const [pdfLoading, setPdfLoading] = useState(false);
   const downloadedOrder = useRef(null);
   const invoiceRequest = useRef(0);
-  const pdfInProgress = useRef(false);
   const currentOrder = useRef(orderId);
 
   const loadInvoice = useCallback(async () => {

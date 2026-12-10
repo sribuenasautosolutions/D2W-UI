@@ -5,6 +5,8 @@ import { getInvoice } from "../../services/orderService";
 import { calculatePayment, addPayment, previewPosPayment, checkoutPosPayment } from "../../services/paymentService";
 import { useCart } from "../context/CartContext";
 import { readHeldPayments, writeHeldPayments } from "../utils/heldPayments";
+import toast from "react-hot-toast";
+import useConfirm from "../../components/ui/useConfirm";
 
 /* ============================================================
    CONSTANTS
@@ -89,6 +91,7 @@ const removeHeldPayment = (userKey, storeId, orderId) => {
    ============================================================ */
 
 function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInvoice, onNewSale, onCancel, checkoutDraft, onPaymentSaved }) {
+  const [confirm, confirmDialog] = useConfirm();
   const { orderId: routeOrderId } = useParams();
   const [createdOrderId, setCreatedOrderId] = useState(null);
   const orderId = createdOrderId || orderIdOverride || routeOrderId;
@@ -288,7 +291,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
 
   const confirmTxnModal = () => {
     if (!txnModal.value.trim()) {
-      alert("Please enter a transaction / reference number.");
+      toast.error("Please enter a transaction / reference number.");
       return;
     }
     updateRow(txnModal.rowId, {
@@ -339,29 +342,29 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
     if (saveInProgressRef.current || saving || saved || locked || calcLoading) return;
 
     if (!canRecordPayment) {
-      alert("You do not have permission to record payments.");
+      toast.error("You do not have permission to record payments.");
       return;
     }
 
     const payments = buildPaymentsPayload();
     if (payments.length === 0) {
-      alert("Enter at least one payment amount before saving.");
+      toast.error("Enter at least one payment amount before saving.");
       return;
     }
     if (hasIncompleteRow) {
-      alert("One of your payment rows is missing a transaction / reference number.");
+      toast.error("One of your payment rows is missing a transaction / reference number.");
       return;
     }
     if (!collectedBy.trim()) {
-      alert("Please enter who is collecting this payment.");
+      toast.error("Please enter who is collecting this payment.");
       return;
     }
     if (calcError) {
-      alert("Please resolve the highlighted issue before saving payment:\n" + calcError);
+      toast.error("Please resolve the highlighted issue before saving payment:\n" + calcError);
       return;
     }
     if (!fullyCovered) {
-      alert(
+      toast.error(
         "Partial payments are not allowed. Please collect the full remaining balance " +
           money(calc?.balanceAmount ?? invoice?.balanceAmount) +
           " before saving payment."
@@ -369,7 +372,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
       return;
     }
     if (needsChangeConfirmation && !changeConfirmed) {
-      alert("Please confirm the change return checkbox before saving this payment.");
+      toast.error("Please confirm the change return checkbox before saving this payment.");
       return;
     }
 
@@ -419,7 +422,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
         });
       }
     } catch (error) {
-      alert(extractError(error));
+      toast.error(extractError(error));
     } finally {
       saveInProgressRef.current = false;
       setSaving(false);
@@ -437,12 +440,14 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
      way back to it from the "Held Payments" panel.
      ============================================================ */
 
-  const handleHoldPayment = () => {
+  const handleHoldPayment = async () => {
     const hasEnteredAmount = rows.some((r) => Number(r.amount) > 0);
     if (hasEnteredAmount) {
-      const confirmHold = window.confirm(
-        "Any amounts you've entered will not be saved. Hold this invoice and go back?"
-      );
+      const confirmHold = await confirm({
+        title: "Hold this invoice?",
+        message: "Any amounts you've entered will not be saved. Hold this invoice and go back?",
+        confirmLabel: "Hold and go back",
+      });
       if (!confirmHold) return;
     }
     navigate(salesBase || "/pos");
@@ -758,6 +763,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
           After payment is saved: ONLY View Invoice / New Sale.
           The two sets are mutually exclusive — no Back, Hold, or
           Save Payment button exists once `saved` is true. */}
+      {confirmDialog}
       <div style={compact ? { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginTop: "18px", paddingTop: "14px", borderTop: "1px solid #e2e8f0" } : footerBarStyle}>
         {!saved ? (
           <>

@@ -126,3 +126,13 @@ aside,
     color: #ffffff;
     font-weight: 700;
 }
+
+.sidebar-menu-notice {
+  margin: var(--sp-4) var(--sp-1);
+  padding: var(--sp-3);
+  border: 1px dashed var(--c-text-faint);
+  border-radius: var(--r-md);
+  color: var(--c-text-faint);
+  font-size: 12px;
+  line-height: 1.5;
+}

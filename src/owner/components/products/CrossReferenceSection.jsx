@@ -1,9 +1,21 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import api from "../../../services/api";
 import {
-  GitMerge, Search, Trash2, CheckCircle2, AlertTriangle, Loader2,
-  RefreshCw, Plus, UploadCloud, FileSpreadsheet, X, FileUp, Download, Hash
+  GitMerge,
+  Search,
+  Trash2,
+  CheckCircle2,
+  AlertTriangle,
+  Loader2,
+  RefreshCw,
+  Plus,
+  UploadCloud,
+  FileSpreadsheet,
+  X,
+  FileUp,
+  Download,
 } from "lucide-react";
+import { useAuth } from "../../../auth/AuthContext";
 
 /* =========================================================================
    CONFIG
@@ -154,6 +166,9 @@ const formatBytes = (bytes) => {
    ========================================================================= */
 
 function CrossReferenceSection() {
+  const { hasPermission } = useAuth();
+  const canCreate = hasPermission("CATALOGUE.CREATE");
+  const canUpdate = hasPermission("CATALOGUE.UPDATE");
   const [products, setProducts] = useState([]);
   const [allCrossRefs, setAllCrossRefs] = useState([]);  // ALL cross refs loaded upfront
   const [loadingAll, setLoadingAll] = useState(false);
@@ -370,6 +385,8 @@ function CrossReferenceSection() {
           </div>
         </div>
 
+        {canCreate && (
+          <>
         {/* ── ADD CROSS REFERENCE ── */}
         <div className="cr-card">
           <div className="cr-card-head">
@@ -490,6 +507,8 @@ function CrossReferenceSection() {
             <button type="button" className="cr-btn cr-btn-ghost" onClick={downloadTemplate}><Download /> Download Template</button>
           </div>
         </div>
+          </>
+        )}
 
         {/* ── CROSS REFERENCE TABLE ── */}
         <div className="cr-card">
@@ -583,9 +602,11 @@ function CrossReferenceSection() {
                       </td>
                       <td className="cr-mono">{cr.crossPartNumber}</td>
                       <td>
+                        {canUpdate && (
                         <button className="cr-icon-btn danger" onClick={() => handleDelete(cr.id)} title="Delete">
                           <Trash2 size={14} />
                         </button>
+                        )}
                       </td>
                     </tr>
                   ))}

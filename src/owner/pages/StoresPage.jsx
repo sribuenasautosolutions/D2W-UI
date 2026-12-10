@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import {
     ChevronLeft,
@@ -15,35 +15,20 @@ import {
     CheckCircle2,
     XCircle,
     Eye,
-    EyeOff,
     Power,
-    Check,
-    LoaderCircle,
     RefreshCw,
     MoreVertical,
 } from "lucide-react";
 import api from "../../services/api";
 import { clearStoresCache } from "../../services/storeService";
 import toast from "react-hot-toast";
-
-const emptyStore = {
-    organizationId: "",
-    storeName: "",
-    storeCode: "",
-    ownerName: "",
-    phone: "",
-    email: "",
-    address: "",
-    district: "",
-    state: "",
-    country: "India",
-    pincode: "",
-    storeType: "MAIN_STORE",
-    gstno: "",
-};
+import useConfirm from "../../components/ui/useConfirm";
+import StoreFormDrawer from "../components/stores/StoreFormDrawer";
+import { deleteStoreQuestion, STORE_FORM_CSS } from "../components/stores/storeShared";
 
 function StoresPage() {
-    const { user: currentUser, hasPermission, hasGlobalStoreManagementAuthority } = useAuth();
+    const [confirm, confirmDialog] = useConfirm();
+    const { user: currentUser, platformScope, hasPermission } = useAuth();
     // P1: Platform Owner identity only (organization lists, SYSTEM roles and store deletion are
     // Platform Owner-only on the backend); other capabilities follow backend permissions.
     const isPlatformSuperAdmin = currentUser?.platformOwner === true;
@@ -72,15 +57,9 @@ function StoresPage() {
         warehouse: 0,
     });
 
-    // Drawer state for Create / Edit
-    const [modal, setModal] = useState(null); // "create" | "edit" | null
-    const [form, setForm] = useState(emptyStore);
-    const originalEditFormRef = useRef(null);
-    const lastPincodeLookupRef = useRef(null);
-    const pincodeRequestRef = useRef(0);
-    const [saving, setSaving] = useState(false);
+    // Create / Edit form: { store } while it is open, store is null when creating
+    const [modal, setModal] = useState(null);
     const [deleting, setDeleting] = useState(false);
-    const [fieldErrors, setFieldErrors] = useState({});
 
     // 3-dots action menu popover
     const [actionMenuStoreId, setActionMenuStoreId] = useState(null);
@@ -175,6 +154,9 @@ function StoresPage() {
                     orgs = (Array.isArray(res.data) ? res.data : [])
                         .filter((o) => o && o.id != null && o.isActive !== false && o.active !== false)
                         .map((o) => ({ id: o.id, name: o.name }));
+                } else if (platformScope?.authorized === true) {
+                    // A Platform Admin picks only from the organizations in their own scope.
+                    orgs = (platformScope.organizations || []).map((o) => ({ id: o.id, name: o.name }));
                 } else {
                     const res = await api.get("/access-control/organizations/my-memberships");
                     const memberships = Array.isArray(res.data)
@@ -210,46 +192,9 @@ function StoresPage() {
         return () => {
             mounted = false;
         };
-    }, [canCreateStore, isPlatformSuperAdmin, currentUser]);
+    }, [canCreateStore, isPlatformSuperAdmin, currentUser, platformScope]);
 
     const selected = stores.find((s) => s.id === selectedId) || null;
-
-    /*
-     * ---------------------------------------------------------
-     * PINCODE LOOKUP
-     * ---------------------------------------------------------
-     */
-    const fetchPincodeDetails = async (pincode) => {
-        if (!/^\d{6}$/.test(pincode)) return;
-
-        const requestId = ++pincodeRequestRef.current;
-        lastPincodeLookupRef.current = pincode;
-
-        try {
-            const response = await api.get(`/api/pincode/${pincode}`);
-
-            if (requestId !== pincodeRequestRef.current) return;
-
-            updateField("district", response.data?.district || "");
-            updateField("state", response.data?.state || "");
-        } catch (error) {
-            if (requestId !== pincodeRequestRef.current) return;
-
-            lastPincodeLookupRef.current = null;
-            setFieldErrors((current) => ({
-                ...current,
-                pincode: "Unable to verify this pincode",
-                district: "District could not be fetched",
-                state: "State could not be fetched",
-            }));
-
-            const errorMsg =
-                error.response?.data?.message ||
-                "Unable to fetch pincode details. Please check the pincode and try again.";
-            setMessage({ type: "error", text: errorMsg });
-            toast.error(errorMsg);
-        }
-    };
 
     /*
      * ---------------------------------------------------------
@@ -336,15 +281,7 @@ function StoresPage() {
      * ---------------------------------------------------------
      */
     const openCreate = () => {
-        setForm({
-            ...emptyStore,
-            organizationId: authorizedOrganizations.length === 1 ? String(authorizedOrganizations[0].id) : "",
-        });
-        originalEditFormRef.current = null;
-        lastPincodeLookupRef.current = null;
-        pincodeRequestRef.current += 1;
-        setModal("create");
-        setFieldErrors({});
+        setModal({ store: null });
         setMessage({ type: "", text: "" });
     };
 
@@ -352,29 +289,8 @@ function StoresPage() {
         const target = storeToEdit || selected;
         if (!target) return;
 
-        const editForm = {
-            organizationId: target.organizationId ? String(target.organizationId) : "",
-            storeName: target.storeName || "",
-            storeCode: target.storeCode || "",
-            ownerName: target.ownerName || "",
-            phone: target.phone || "",
-            email: target.email || "",
-            address: target.address || "",
-            district: target.district || "",
-            state: target.state || "",
-            country: "India",
-            pincode: target.pincode || "",
-            storeType: target.storeType || "MAIN_STORE",
-            gstno: target.gstno || "",
-        };
-
         setSelectedId(target.id);
-        originalEditFormRef.current = editForm;
-        lastPincodeLookupRef.current = editForm.pincode;
-        pincodeRequestRef.current += 1;
-        setForm(editForm);
-        setModal("edit");
-        setFieldErrors({});
+        setModal({ store: target });
         setMessage({ type: "", text: "" });
     };
 
@@ -385,89 +301,6 @@ function StoresPage() {
         setStoreDelegations([]);
         setPermissionError("");
         setDetailsDrawerOpen(true);
-    };
-
-    const updateField = (field, value) => {
-        setForm((current) => ({
-            ...current,
-            [field]: value,
-        }));
-        setFieldErrors((current) => ({
-            ...current,
-            [field]: "",
-        }));
-    };
-
-    const saveStore = async (event) => {
-        event.preventDefault();
-        setSaving(true);
-        setMessage({ type: "", text: "" });
-        setFieldErrors({});
-
-        if (modal === "create" && !form.organizationId) {
-            setSaving(false);
-            setFieldErrors({ organizationId: "Organization is required" });
-            return;
-        }
-
-        const payload = {
-            ...form,
-            organizationId: form.organizationId ? Number(form.organizationId) : null,
-            storeName: form.storeName.trim(),
-            ownerName: form.ownerName.trim(),
-            email: form.email.trim(),
-            gstno: form.gstno.trim().toUpperCase(),
-            address: form.address.trim(),
-            district: form.district?.trim() || "",
-            state: form.state?.trim() || "",
-            pincode: form.pincode.trim(),
-            country: "India",
-        };
-
-        delete payload.storeCode;
-
-        try {
-            if (modal === "create") {
-                await api.post("/stores", payload);
-                toast.success("Store created successfully!");
-            } else {
-                delete payload.country;
-                delete payload.organizationId;
-
-                const original = originalEditFormRef.current || {};
-                const changedPayload = Object.fromEntries(
-                    Object.entries(payload).filter(
-                        ([key, value]) => value !== original[key]
-                    )
-                );
-
-                const targetId = selectedId || selected?.id;
-                if (Object.keys(changedPayload).length > 0 && targetId) {
-                    await api.patch(`/stores/${targetId}`, changedPayload);
-                }
-                toast.success("Store updated successfully!");
-            }
-
-            setModal(null);
-            await loadStores();
-        } catch (error) {
-            const data = error.response?.data;
-            setFieldErrors(data?.fieldErrors || {});
-
-            const errorMessages = Array.isArray(data?.errors)
-                ? data.errors.filter(Boolean)
-                : [];
-
-            const errorText =
-                errorMessages.length > 0
-                    ? errorMessages.join(" • ")
-                    : data?.message || "Unable to save store";
-
-            setMessage({ type: "error", text: errorText });
-            toast.error(errorText);
-        } finally {
-            setSaving(false);
-        }
     };
 
     const toggleStatus = async (storeToToggle) => {
@@ -494,10 +327,7 @@ function StoresPage() {
         const target = storeToDelete || selected;
         if (!target || deleting) return;
 
-        const confirmed = window.confirm(
-            `Permanently delete ${target.storeName} (${target.storeCode}) and all data owned by this store?\n\n` +
-            `This includes invoices, payments, inventory and transactions, local products, customers, users, suppliers, purchasing, leads, requests, and store communications. This cannot be undone.`
-        );
+        const confirmed = await confirm(deleteStoreQuestion(target));
         if (!confirmed) return;
 
         setDeleting(true);
@@ -963,359 +793,15 @@ function StoresPage() {
                 - Sticky footer with Cancel and Create Store (create-role-btn style)
             ------------------------------------------------- */}
             {modal && (
-                <div
-                    role="presentation"
-                    onMouseDown={(e) => {
-                        if (e.target === e.currentTarget) setModal(null);
+                <StoreFormDrawer
+                    store={modal.store}
+                    organizations={authorizedOrganizations}
+                    onClose={() => setModal(null)}
+                    onSaved={() => {
+                        setModal(null);
+                        loadStores().catch(() => toast.error("Unable to load stores"));
                     }}
-                    className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs transition-opacity duration-300"
-                >
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="store-form-title"
-                        className="w-full max-w-2xl lg:max-w-3xl h-full bg-white shadow-2xl flex flex-col border-l border-slate-200 transition-all duration-300"
-                    >
-                        {/* DRAWER HEADER */}
-                        <header className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
-                            <div>
-                                <h2
-                                    id="store-form-title"
-                                    className="text-lg font-semibold text-slate-900"
-                                >
-                                    {modal === "create" ? "Create Store" : "Edit Store"}
-                                </h2>
-                                <p className="text-xs text-slate-500 mt-0.5">
-                                    {modal === "create"
-                                        ? "Add store identity, owner contact and address details."
-                                        : `Update information for ${form.storeName || "store"}.`}
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setModal(null)}
-                                className="drawer-close-btn"
-                                aria-label="Close drawer"
-                            >
-                                <X size={18} />
-                            </button>
-                        </header>
-
-                        {/* DRAWER BODY (SCROLLABLE, WHITE BG, BLACK FIELD NAMES) */}
-                        <form
-                            onSubmit={saveStore}
-                            className="flex-1 flex flex-col overflow-hidden bg-white"
-                            noValidate
-                        >
-                            <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-5 bg-white">
-                                {/* ERROR BANNER IN DRAWER */}
-                                {message.text && (
-                                    <div
-                                        className={`p-3.5 rounded-xl border text-xs font-medium ${
-                                            message.type === "error"
-                                                ? "bg-rose-50 text-rose-800 border-rose-200"
-                                                : "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                        }`}
-                                    >
-                                        {message.text}
-                                    </div>
-                                )}
-
-                                {/* ORGANIZATION SELECTOR (CREATE STORE) */}
-                                {modal === "create" && (
-                                    <div>
-                                        <label className="block text-sm font-semibold text-black mb-1.5" htmlFor="storeOrganizationId">
-                                            Organization *
-                                        </label>
-                                        <select
-                                            id="storeOrganizationId"
-                                            required
-                                            value={form.organizationId}
-                                            onChange={(e) => updateField("organizationId", e.target.value)}
-                                            className={`store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 cursor-pointer ${
-                                                fieldErrors.organizationId ? "border-rose-500! bg-rose-50/20" : ""
-                                            }`}
-                                        >
-                                            <option value="">Select organization...</option>
-                                            {authorizedOrganizations.map((org) => (
-                                                <option key={org.id} value={org.id}>
-                                                    {org.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        {fieldErrors.organizationId && (
-                                            <p className="text-xs text-rose-600 mt-1">{fieldErrors.organizationId}</p>
-                                        )}
-                                    </div>
-                                )}
-
-                                {/* ROW 1: STORE NAME & STORE CODE */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="block text-sm font-semibold text-black mb-1.5">
-                                            Store Name *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            placeholder="Example: Hyderabad Store"
-                                            value={form.storeName}
-                                            onChange={(e) => updateField("storeName", e.target.value)}
-                                            className={`store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 ${
-                                                fieldErrors.storeName ? "border-rose-500! bg-rose-50/20" : ""
-                                            }`}
-                                        />
-                                        {fieldErrors.storeName && (
-                                            <p className="text-xs text-rose-600 mt-1">{fieldErrors.storeName}</p>
-                                        )}
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-sm font-semibold text-black mb-1.5">
-                                            Store Code
-                                        </label>
-                                        <div className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-600 font-mono">
-                                            {modal === "create"
-                                                ? storeCodePreview(form.storeName)
-                                                : form.storeCode}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* ROW 2: STORE OWNER & OWNER EMAIL */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="block text-sm font-semibold text-black mb-1.5">
-                                            Store Owner *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            placeholder="Example: Ravi Kumar"
-                                            value={form.ownerName}
-                                            onChange={(e) => updateField("ownerName", e.target.value)}
-                                            className={`store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 ${
-                                                fieldErrors.ownerName ? "border-rose-500! bg-rose-50/20" : ""
-                                            }`}
-                                        />
-                                        {fieldErrors.ownerName && (
-                                            <p className="text-xs text-rose-600 mt-1">{fieldErrors.ownerName}</p>
-                                        )}
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-sm font-semibold text-black mb-1.5">
-                                            Owner Email *
-                                        </label>
-                                        <input
-                                            type="email"
-                                            required
-                                            placeholder="Example: ravi@gmail.com"
-                                            value={form.email}
-                                            onChange={(e) => updateField("email", e.target.value)}
-                                            className={`store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 ${
-                                                fieldErrors.email ? "border-rose-500! bg-rose-50/20" : ""
-                                            }`}
-                                        />
-                                        {fieldErrors.email && (
-                                            <p className="text-xs text-rose-600 mt-1">{fieldErrors.email}</p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {/* ROW 3: PHONE & GSTIN */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="block text-sm font-semibold text-black mb-1.5">
-                                            Phone *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            maxLength={10}
-                                            inputMode="numeric"
-                                            placeholder="10 digit mobile"
-                                            value={form.phone}
-                                            onChange={(e) => updateField("phone", e.target.value.replace(/\D/g, ""))}
-                                            className={`store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 ${
-                                                fieldErrors.phone ? "border-rose-500!" : ""
-                                            }`}
-                                        />
-                                        {fieldErrors.phone && (
-                                            <p className="text-xs text-rose-600 mt-1">{fieldErrors.phone}</p>
-                                        )}
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-sm font-semibold text-black mb-1.5">
-                                            GSTIN
-                                        </label>
-                                        <input
-                                            type="text"
-                                            maxLength={15}
-                                            placeholder="15 alphanumeric characters"
-                                            value={form.gstno}
-                                            onChange={(e) =>
-                                                updateField(
-                                                    "gstno",
-                                                    e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase()
-                                                )
-                                            }
-                                            className={`store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 uppercase ${
-                                                fieldErrors.gstno ? "border-rose-500!" : ""
-                                            }`}
-                                        />
-                                        {fieldErrors.gstno && (
-                                            <p className="text-xs text-rose-600 mt-1">{fieldErrors.gstno}</p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {/* ADDRESS */}
-                                <div>
-                                    <label className="block text-sm font-semibold text-black mb-1.5">
-                                        Address *
-                                    </label>
-                                    <input
-                                        type="text"
-                                        placeholder="Example: 12-3 Main Road, Hanamkonda"
-                                        value={form.address}
-                                        onChange={(e) => updateField("address", e.target.value)}
-                                        className={`store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 ${
-                                            fieldErrors.address ? "border-rose-500!" : ""
-                                        }`}
-                                    />
-                                    {fieldErrors.address && (
-                                        <p className="text-xs text-rose-600 mt-1">{fieldErrors.address}</p>
-                                    )}
-                                </div>
-
-                                {/* PINCODE, DISTRICT, STATE */}
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                    <div>
-                                        <label className="block text-sm font-semibold text-black mb-1.5">
-                                            Pincode *
-                                        </label>
-                                        <input
-                                            type="text"
-                                            maxLength={6}
-                                            inputMode="numeric"
-                                            placeholder="6 digits"
-                                            value={form.pincode}
-                                            onChange={(e) => {
-                                                const pincode = e.target.value.replace(/\D/g, "").slice(0, 6);
-                                                updateField("pincode", pincode);
-
-                                                const original = originalEditFormRef.current;
-                                                if (modal === "edit" && pincode === original?.pincode) {
-                                                    pincodeRequestRef.current += 1;
-                                                    lastPincodeLookupRef.current = pincode;
-                                                    updateField("district", original.district);
-                                                    updateField("state", original.state);
-                                                } else if (
-                                                    pincode.length === 6 &&
-                                                    pincode !== lastPincodeLookupRef.current
-                                                ) {
-                                                    fetchPincodeDetails(pincode);
-                                                }
-                                            }}
-                                            className={`store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 ${
-                                                fieldErrors.pincode ? "border-rose-500!" : ""
-                                            }`}
-                                        />
-                                        {fieldErrors.pincode && (
-                                            <p className="text-xs text-rose-600 mt-1">{fieldErrors.pincode}</p>
-                                        )}
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-sm font-semibold text-black mb-1.5">
-                                            District
-                                        </label>
-                                        <input
-                                            type="text"
-                                            readOnly
-                                            placeholder="Auto-fetched"
-                                            value={form.district}
-                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-600"
-                                        />
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-sm font-semibold text-black mb-1.5">
-                                            State
-                                        </label>
-                                        <input
-                                            type="text"
-                                            readOnly
-                                            placeholder="Auto-fetched"
-                                            value={form.state}
-                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-600"
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* STORE TYPE & COUNTRY */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="block text-sm font-semibold text-black mb-1.5">
-                                            Store Type *
-                                        </label>
-                                        <select
-                                            value={form.storeType}
-                                            onChange={(e) => updateField("storeType", e.target.value)}
-                                            className="store-input w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 cursor-pointer"
-                                        >
-                                            <option value="MAIN_STORE">Main Store</option>
-                                            <option value="WAREHOUSE">Warehouse</option>
-                                        </select>
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-sm font-semibold text-black mb-1.5">
-                                            Country
-                                        </label>
-                                        <input
-                                            type="text"
-                                            readOnly
-                                            value="India"
-                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-600"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* STICKY DRAWER FOOTER: CANCEL & CREATE STORE (CREATE-ROLE-BTN STYLING) */}
-                            <footer className="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-4 flex items-center justify-end gap-3 shrink-0 z-10 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
-                                <button
-                                    type="button"
-                                    onClick={() => setModal(null)}
-                                    disabled={saving}
-                                    className="create-role-btn-secondary"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={saving}
-                                    className="create-role-btn"
-                                >
-                                    {saving ? (
-                                        <LoaderCircle size={15} className="animate-spin" />
-                                    ) : (
-                                        <Check size={15} />
-                                    )}
-                                    <span>
-                                        {saving
-                                            ? "Saving..."
-                                            : modal === "create"
-                                                ? "Create Store"
-                                                : "Save Changes"}
-                                    </span>
-                                </button>
-                            </footer>
-                        </form>
-                    </div>
-                </div>
+                />
             )}
 
             {/* -------------------------------------------------
@@ -1668,66 +1154,7 @@ function StoresPage() {
                 BUTTON STYLES (MATCHING CREATE ROLE EXACTLY)
             ------------------------------------------------- */}
             <style>{`
-                .create-role-btn {
-                    min-width: 9.5em;
-                    padding: 0 1.4em;
-                    height: 2.9em;
-                    border-radius: 30em;
-                    font-size: 13.5px;
-                    font-family: inherit;
-                    border: none !important;
-                    outline: none !important;
-                    background: linear-gradient(to right, #002d74 0%, #2563eb 100%) !important;
-                    color: #ffffff !important;
-                    display: inline-flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 7px;
-                    font-weight: 600;
-                    cursor: pointer;
-                    box-shadow: 0 4px 14px -1px rgba(37, 99, 235, 0.4), 0 2px 6px -1px rgba(0, 45, 116, 0.2) !important;
-                    transition: all 0.25s ease !important;
-                    white-space: nowrap;
-                }
-
-                .create-role-btn:hover {
-                    background: linear-gradient(to right, #001f52 0%, #1d4ed8 100%) !important;
-                    box-shadow: 0 6px 20px -2px rgba(37, 99, 235, 0.5), 0 3px 8px -1px rgba(0, 45, 116, 0.3) !important;
-                    transform: translateY(-1px);
-                    color: #ffffff !important;
-                }
-
-                .create-role-btn:active {
-                    transform: translateY(0);
-                    box-shadow: 0 2px 8px -1px rgba(37, 99, 235, 0.3) !important;
-                }
-
-                .create-role-btn-secondary {
-                    min-width: 7.5em;
-                    padding: 0 1.25em;
-                    height: 3em;
-                    border-radius: 30em;
-                    font-size: 14px;
-                    font-family: inherit;
-                    border: none !important;
-                    outline: none !important;
-                    background: #f1f5f9;
-                    color: #475569;
-                    display: inline-flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 6px;
-                    font-weight: 600;
-                    cursor: pointer;
-                    box-shadow: 4px 4px 10px #e2e8f0, -4px -4px 10px #ffffff;
-                    transition: all 0.3s ease;
-                    white-space: nowrap;
-                }
-
-                .create-role-btn-secondary:hover {
-                    background: #e2e8f0;
-                    color: #1e293b;
-                }
+                ${STORE_FORM_CSS}
 
                 .store-action-menu {
                     background: #ffffff !important;
@@ -1759,33 +1186,6 @@ function StoresPage() {
                     background: #f8fafc !important;
                 }
 
-                /* INPUT STYLING: SOFT LIGHT BORDER (NO HARSH BLACK BORDER), CLEAN FOCUS */
-                .store-input {
-                    border: 1px solid #e2e8f0 !important;
-                    background-color: #ffffff !important;
-                    outline: none !important;
-                    outline-offset: 0 !important;
-                    box-shadow: none !important;
-                    transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
-                }
-
-                .store-input:hover {
-                    border-color: #cbd5e1 !important;
-                }
-
-                .store-input:focus,
-                .store-input:focus-visible {
-                    outline: none !important;
-                    outline-offset: 0 !important;
-                    box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.25) !important;
-                    border-color: #93c5fd !important;
-                }
-
-                .store-input.border-rose-500,
-                .store-input[class*="border-rose-500"] {
-                    border-color: #f43f5e !important;
-                }
-
                 input,
                 select,
                 textarea {
@@ -1809,27 +1209,6 @@ function StoresPage() {
                     display: inline-flex !important;
                     align-items: center !important;
                     justify-content: center !important;
-                }
-
-                /* DRAWER CLOSE CROSS MARK: RED HOVER HIGHLIGHT */
-                .drawer-close-btn {
-                    width: 32px !important;
-                    height: 32px !important;
-                    border-radius: 8px !important;
-                    border: none !important;
-                    outline: none !important;
-                    background: #f1f5f9 !important;
-                    color: #64748b !important;
-                    display: flex !important;
-                    align-items: center !important;
-                    justify-content: center !important;
-                    cursor: pointer !important;
-                    transition: all 0.2s ease !important;
-                }
-
-                .drawer-close-btn:hover {
-                    background: #ffe4e6 !important;
-                    color: #e11d48 !important;
                 }
 
                 /* TABS: ZERO BUTTONFACE GREY BOX, CLEAN UNDERLINE HIGHLIGHT */
@@ -1883,18 +1262,9 @@ function StoresPage() {
                     transform: translateY(-1px) !important;
                 }
             `}</style>
+            {confirmDialog}
         </div>
     );
-}
-
-function storeCodePreview(storeName) {
-    const slug = (storeName || "")
-        .trim()
-        .toUpperCase()
-        .replace(/[^A-Z]+/g, "_")
-        .replace(/^_+|_+$/g, "");
-
-    return slug ? `D2W_${slug}_###` : "Generated automatically";
 }
 
 export default StoresPage;

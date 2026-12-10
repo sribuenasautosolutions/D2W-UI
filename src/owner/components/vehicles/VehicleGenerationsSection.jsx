@@ -5,6 +5,7 @@ import VehicleDrawer from "./VehicleDrawer";
 import VehicleStatCard from "./VehicleStatCard";
 import { showToast } from "./VehicleToast";
 import "./styles/vehicle-management.css";
+import { useAuth } from "../../../auth/AuthContext";
 
 // Supports records returned by both the corrected API and an older running
 // backend. This can be removed after every environment uses the corrected DTO.
@@ -15,6 +16,8 @@ const getGenerationEndYear = (generation) =>
     generation.productionEndYear ?? generation.gproductionEndYear;
 
 function VehicleGenerationsSection() {
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission("VEHICLES.MANAGE");
 
     // ===== FORM STATE =====
     const [generationName, setGenerationName] = useState("");
@@ -269,6 +272,7 @@ function VehicleGenerationsSection() {
                     <button className="vm-btn vm-btn-secondary" onClick={exportCsv}>
                         <Download size={16} /> Export
                     </button>
+                    {canManage && (
                     <button
                         className="vm-btn vm-btn-primary"
                         onClick={() => {
@@ -285,6 +289,7 @@ function VehicleGenerationsSection() {
                     >
                         <Plus size={17} /> Add Generation
                     </button>
+                    )}
                 </div>
             </div>
 

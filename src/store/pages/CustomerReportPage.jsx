@@ -105,7 +105,7 @@ export default function CustomerReportPage() {
 
   /* guards */
   // P3 (M4): store-specific report; nothing is loaded without a validated store.
-  if (!storeId) return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its customer report." />;
+  if (!storeId) return <SelectStoreNotice message="Choose a store at the top of the page to view its customer report." />;
 
   if (loading) return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: "#f1f5f9" }}>

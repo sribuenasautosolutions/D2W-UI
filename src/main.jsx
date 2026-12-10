@@ -35,6 +35,7 @@ ReactDOM.createRoot(
                 {/* ← ADD THIS BLOCK (once, at the end) */}
                 <Toaster
                     position="top-right"
+                    containerStyle={{ zIndex: "var(--z-toast)" }}
                     toastOptions={{
                         duration: 3500,
                         style: {

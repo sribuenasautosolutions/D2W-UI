@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from "react-router-dom";
+import { PageSkeleton } from "../../components/ui/StateViews";
 import { lazy, Suspense } from "react";
 
 import DashboardLayout from "../layouts/DashboardLayout";
@@ -18,6 +19,8 @@ const PurchasesPage = lazy(() => import("../pages/PurchasesPage"));
 const ReportsPage = lazy(() => import("../pages/ReportsPage"));
 const StoresPage = lazy(() => import("../pages/StoresPage"));
 const UsersPage = lazy(() => import("../pages/UsersPage"));
+const UnifiedUsersPage = lazy(() => import("../pages/UnifiedUsersPage"));
+const UnifiedOrganizationsPage = lazy(() => import("../pages/UnifiedOrganizationsPage"));
 
 const ProductApprovalPage = lazy(
   () => import("../pages/ProductApprovalPage")
@@ -46,21 +49,12 @@ const ProductManagePage = lazy(
   () => import("../components/inventory/ProductManagePage")
 );
 
-const LeadCreate = lazy(
-  () => import("../components/leads/LeadCreate")
-);
 
 const LeadList = lazy(
   () => import("../components/leads/LeadList")
 );
 
-const WhatsAppChats = lazy(
-  () => import("../components/leads/WhatsAppChats")
-);
 
-const WhatsAppConnect = lazy(
-  () => import("../components/leads/WhatsAppConnect")
-);
 
 const InvoicePage = lazy(
   () => import("../../pos/pages/InvoicePage")
@@ -101,13 +95,15 @@ const LowStockReportPage = lazy(() => import("../../store/pages/LowStockReportPa
 const CustomerReportPage = lazy(() => import("../../store/pages/CustomerReportPage"));
 const CustomerDetailsPage = lazy(() => import("../../store/pages/CustomerDetailsPage"));
 
+const CustomersPage = lazy(() => import("../../store/pages/CustomersPage"));
+
 const PlatformDashboardPage = lazy(
   () => import("../pages/PlatformDashboardPage")
 );
 
 function OwnerRoutes() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<PageSkeleton />}>
       <Routes>
         <Route
           path="/platform-dashboard"
@@ -145,7 +141,7 @@ function OwnerRoutes() {
         <Route
           path="/products"
           element={
-            <ProtectedRoute requiredPermissions={["CATALOGUE.VIEW"]}>
+            <ProtectedRoute requiredPermissions={["CATALOGUE.VIEW", "CATALOGUE.CREATE", "CATALOGUE.UPDATE"]}>
               <DashboardLayout>
                 <ProductPage />
               </DashboardLayout>
@@ -156,7 +152,7 @@ function OwnerRoutes() {
         <Route
           path="/product-approval"
           element={
-            <ProtectedRoute requiredPermissions={["LOCAL_PRODUCTS.APPROVE"]}>
+            <ProtectedRoute requiredPermissions={["LOCAL_PRODUCTS.APPROVE"]} allowPrimaryAdmin allowPlatformOwner>
               <DashboardLayout>
                 <ProductApprovalPage />
               </DashboardLayout>
@@ -419,6 +415,17 @@ function OwnerRoutes() {
         />
 
         <Route
+          path="/customers"
+          element={
+            <ProtectedRoute requiredPermissions={["CUSTOMERS.VIEW"]}>
+              <DashboardLayout>
+                <CustomersPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
           path="/stores"
           element={
             <ProtectedRoute requiredPermissions={["STORES.VIEW"]}>
@@ -431,6 +438,24 @@ function OwnerRoutes() {
 
         <Route
           path="/users"
+          element={
+            // Mirrors who GET /users/directory accepts; the backend scopes the rows it returns.
+            <ProtectedRoute
+              requiredPermissions={["EMPLOYEES.VIEW"]}
+              allowPlatformOwner
+              allowPrimaryAdmin
+              allowPlatformUserDirectory
+            >
+              <DashboardLayout>
+                <UnifiedUsersPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Previous users page, kept as a fallback until the unified page is confirmed. */}
+        <Route
+          path="/users-legacy"
           element={
             <ProtectedRoute requiredPermissions={["EMPLOYEES.VIEW"]}>
               <DashboardLayout>
@@ -496,6 +521,17 @@ function OwnerRoutes() {
                 <PlatformUsersPage />
               </DashboardLayout>
             </PlatformOwnerRoute>
+          }
+        />
+
+        <Route
+          path="/organizations"
+          element={
+            <ProtectedRoute requireFlag="canViewOrganizationWorkspace">
+              <DashboardLayout>
+                <UnifiedOrganizationsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
           }
         />
 

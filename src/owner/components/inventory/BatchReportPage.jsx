@@ -737,12 +737,6 @@ function BatchReportPage() {
 
     const handlePrint = () => handleExportPdf(sortedBatches);
 
-    const sortIndicator = (key) =>
-        sortConfig.key === key ? (
-            <Icon.Sort style={{ transform: sortConfig.direction === "desc" ? "rotate(180deg)" : "none", marginLeft: "4px", opacity: 0.85 }} />
-        ) : (
-            <Icon.Sort style={{ marginLeft: "4px", opacity: 0.25 }} />
-        );
 
     /* ============================================================
        RENDER
@@ -750,7 +744,7 @@ function BatchReportPage() {
 
     // P3 (M4): no tenant-wide "All Stores" listing; a store must be selected first.
     if (!selectedStoreId) {
-        return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its batch report." />;
+        return <SelectStoreNotice message="Choose a store at the top of the page to view its batch report." />;
     }
 
     return (

@@ -1,16 +1,14 @@
-import ProductUnitFields, { ProductUnitLabel } from "../../../components/ProductUnitFields";
 import { useState, useEffect, useMemo } from "react";
 import {
-    Boxes,
-    Search,
-    Download,
-    UploadCloud,
-    Loader2,
-    X,
-    Wrench,
-    Pencil,
-    ChevronLeft,
-    ChevronRight,
+  Boxes,
+  Download,
+  UploadCloud,
+  Loader2,
+  X,
+  Wrench,
+  Pencil,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import apiclient from "../../../services/apiclient";
 import FitmentDrawer from "./FitmentDrawer";
@@ -190,10 +188,6 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
     const brandOptions = useMemo(
         () => brands.map((b) => b.brandName).filter(Boolean),
         [brands]
-    );
-    const categoryOptions = useMemo(
-        () => categories.map((c) => c.categoryName).filter(Boolean),
-        [categories]
     );
     const masterOptions = useMemo(
         () => masters

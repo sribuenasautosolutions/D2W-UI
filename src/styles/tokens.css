@@ -66,6 +66,7 @@
   --c-primary-dark: #1d4ed8;
   --c-primary-soft: #eff4ff;
   --c-border: #e5e7eb;
+  --c-border-strong: #cbd5e1;
   --c-border-soft: #f1f5f9;
   --c-bg: #ffffff;
   --c-bg-soft: #f8fafc;
@@ -77,8 +78,33 @@
   --c-success-bg: #ecfdf3;
   --c-warning: #d97706;
   --c-warning-bg: #fffbeb;
+  --c-success-text: #047857;
+  --c-warning-text: #92400e;
   --c-danger: #dc2626;
   --c-danger-bg: #fef2f2;
+  --c-danger-dark: #b91c1c;
+  --c-on-primary: #ffffff;
+  --c-overlay: rgba(15, 23, 42, 0.45);
+
+  /* Pastel icon tiles: soft background with a readable icon colour */
+  --tile-violet-bg: #f1ebff;
+  --tile-violet: #6d28d9;
+  --tile-green-bg: #e6f7ee;
+  --tile-green: #047857;
+  --tile-blue-bg: #e8f1ff;
+  --tile-blue: #1d4ed8;
+  --tile-amber-bg: #fff3e0;
+  --tile-amber: #b45309;
+
+  /* ============================================================
+     SHARED UI PARTS (src/components/ui)
+     ============================================================ */
+  --touch-min: 44px;
+  --shadow-dialog: 0 20px 48px rgba(15, 23, 42, 0.22);
+  --shadow-panel: 0 -8px 24px rgba(15, 23, 42, 0.16);
+  --z-sheet: 1200;
+  --z-dialog: 100000;
+  --z-toast: 100001;
 
   /* ============================================================
      FONT

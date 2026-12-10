@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, lazy, Suspense } from "react";
+import { TableSkeleton } from "../../../components/ui/StateViews";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDown,
@@ -35,7 +36,7 @@ import {
 } from "../../../services/storeInventoryPanelService";
 
 import OpeningStockManualEntry from "./OpeningStockManualEntry";
-import BulkUploadSection from "./BulkUploadSection";
+const BulkUploadSection = lazy(() => import("./BulkUploadSection"));
 
 import SelectStoreNotice from "../../../components/SelectStoreNotice";
 import "./CurrentStockSection.css";
@@ -150,7 +151,7 @@ export default function CurrentStockSection() {
   const navigate = useNavigate();
   const location = useLocation();
   const overview = location.state?.inventoryOverview;
-  const { user, activeStoreId, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach } = useAuth();
+  const { user, activeStoreId, hasPermission, hasPlatformStoreReach } = useAuth();
 
   const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
   const canManage = hasPermission("INVENTORY.ADJUST");
@@ -459,7 +460,7 @@ export default function CurrentStockSection() {
   };
 
   if (!isSuperAdmin && !storeId) {
-    return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its current stock." />;
+    return <SelectStoreNotice message="Choose a store at the top of the page to view its current stock." />;
   }
 
   return (
@@ -629,7 +630,9 @@ export default function CurrentStockSection() {
       {/* Bulk upload view — replaces the table entirely */}
       {view === "bulk-upload" && (
         <div className="stock-bulk-view">
-          <BulkUploadSection onClose={() => setView("table")} />
+          <Suspense fallback={<TableSkeleton />}>
+            <BulkUploadSection onClose={() => setView("table")} />
+          </Suspense>
         </div>
       )}
 

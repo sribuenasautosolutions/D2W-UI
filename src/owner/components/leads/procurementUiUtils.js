@@ -12,8 +12,3 @@ export function applyProcurementLookup(draft, lookup) {
     quotedMrp: lookup.mrp ?? draft.quotedMrp ?? "",
     ...(!draft.procurementSource ? defaultProcurementSource(lookup) : {}) };
 }
-export function procurementSummary(rows) {
-  return { items: rows.length, d2w: rows.filter(row => row.procurementSource === "LOCAL").length,
-    vendor: rows.filter(row => row.procurementSource === "VENDOR").length,
-    notAvailable: rows.filter(row => row.availabilityStatus === "NOT_AVAILABLE" || row.procurementSource === "NOT_AVAILABLE").length };
-}

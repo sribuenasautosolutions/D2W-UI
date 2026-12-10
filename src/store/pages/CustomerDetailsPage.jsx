@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { printCleanDocument } from "../../utils/cleanPrint";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { useAuth } from "../../auth/AuthContext";
+import SelectStoreNotice from "../../components/SelectStoreNotice";
 import {
   getCustomerDetails,
   getCustomerOrderHistory,
@@ -128,27 +130,43 @@ export default function CustomerDetailsPage() {
   const [page,       setPage]       = useState(1);
   const PER_PAGE = 10;
 
+  // The report API needs the store: the one named in the link, else the active store.
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const { activeStoreId } = useAuth();
+  const storeId = searchParams.get("storeId") || activeStoreId;
+  const backTo = location.state?.from
+    || (location.pathname.startsWith("/owner") ? "/owner/reports/customers" : "/store/reports/customers");
+
   const loadData = useCallback(async () => {
+    if (!storeId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const [cust, ords] = await Promise.all([
-        getCustomerDetails(id),
-        getCustomerOrderHistory(id),
+        getCustomerDetails(id, storeId),
+        getCustomerOrderHistory(id, storeId),
       ]);
       setCustomer(cust);
       setOrders(Array.isArray(ords) ? ords : []);
     } catch (err) {
       console.error("CustomerDetailsPage load error:", err);
-      setError("Failed to load customer details. Please try again.");
+      setError(err.response?.status === 404
+        ? "This customer has no orders in this store yet."
+        : "Failed to load customer details. Please try again.");
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, storeId]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
   /* ── loading / error guards ── */
+  if (!storeId) return <SelectStoreNotice message="Choose a store at the top of the page to see this customer." />;
+
   if (loading) return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: C.bg }}>
       <p style={{ color: C.slate, fontSize: "15px" }}>Loading Customer Details…</p>
@@ -159,6 +177,7 @@ export default function CustomerDetailsPage() {
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "100vh", gap: "12px" }}>
       <p style={{ color: "#dc2626" }}>{error}</p>
       <button onClick={loadData} style={{ padding: "9px 20px", borderRadius: "7px", background: C.blue, color: "#fff", border: "none", cursor: "pointer", fontWeight: "600" }}>Retry</button>
+      <button onClick={() => navigate(backTo)} style={S.backBtn}>← Back</button>
     </div>
   );
 
@@ -194,7 +213,7 @@ export default function CustomerDetailsPage() {
           <h1 style={S.pageTitle}>Customer Details</h1>
           <p style={S.pageSub}>Customer profile and purchase analysis</p>
         </div>
-        <button style={S.backBtn} onClick={() => navigate("/store/reports/customers")}>← Back</button>
+        <button style={S.backBtn} onClick={() => navigate(backTo)}>← Back</button>
       </div>
 
       {/* ── Profile Card ── */}
@@ -306,7 +325,6 @@ export default function CustomerDetailsPage() {
                 </tr>
               ) : (
                 pageOrders.map((order, idx) => {
-                  const globalIdx = (safePage - 1) * PER_PAGE + idx + 1;
                   const isHovered = hoveredRow === order.orderId;
                   return (
                     <tr

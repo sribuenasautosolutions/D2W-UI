@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "react-toastify";
+import toast from "react-hot-toast";
 import ConfirmDialog from "../platformAdmins/ConfirmDialog";
 import StatusBadge from "../platformAdmins/StatusBadge";
+import Button from "../../../components/ui/Button";
+import FormField from "../../../components/ui/FormField";
+import { EmptyState, TableSkeleton } from "../../../components/ui/StateViews";
+import { SCOPE_LABELS } from "../roles/roleLabels";
 import { formatDateTime } from "../platformAdmins/formatDateTime";
 import { formatRoleName } from "../platformAdmins/formatRoleName";
 import {
@@ -148,7 +152,7 @@ function RoleAssignmentsPanel({
     const roleMeta = (roleId) => roles.find((r) => String(r.id) === String(roleId)) || null;
 
     const resolveStoreName = (storeId) => {
-        if (!storeId) return "Global / Organization";
+        if (!storeId) return "Whole organization";
         const match = stores.find((s) => String(s.id) === String(storeId));
         return match?.storeName || `Store #${storeId}`;
     };
@@ -166,11 +170,11 @@ function RoleAssignmentsPanel({
         }
         if (selectedRoleObj.scope === "STORE") {
             if (!selectedStoreId) {
-                setError("Select a store for a STORE role assignment");
+                setError("Select a store for this role");
                 return;
             }
             if (!isPlatformOwner && !activeStoreIds.has(String(selectedStoreId)) && !isTargetOrgAdminForStore(selectedStoreId)) {
-                setError("User does not have active store access for the selected store");
+                setError("Give this person access to that store first, in the Store Access tab");
                 return;
             }
         }
@@ -185,8 +189,7 @@ function RoleAssignmentsPanel({
             setSelectedRoleId("");
             setSelectedStoreId("");
             toast.success("Role assigned successfully.");
-            await load();
-            onChanged?.();
+            await (onChanged ? onChanged() : load());
         } catch (err) {
             setError(extractApiError(err, "Unable to assign role"));
         } finally {
@@ -202,8 +205,7 @@ function RoleAssignmentsPanel({
             await deactivateAssignment(confirmDeactivateId);
             setConfirmDeactivateId(null);
             toast.success("Role assignment deactivated.");
-            await load();
-            onChanged?.();
+            await (onChanged ? onChanged() : load());
         } catch (err) {
             setError(extractApiError(err, "Unable to deactivate assignment"));
         } finally {
@@ -218,8 +220,7 @@ function RoleAssignmentsPanel({
         try {
             await reactivateAssignment(assignmentId);
             toast.success("Role assignment reactivated.");
-            await load();
-            onChanged?.();
+            await (onChanged ? onChanged() : load());
         } catch (err) {
             setError(extractApiError(err, "Unable to reactivate assignment"));
         } finally {
@@ -228,106 +229,78 @@ function RoleAssignmentsPanel({
     };
 
     return (
-        <div className="space-y-4">
-            {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
-                    {error}
-                </div>
-            )}
+        <div className="ui-stack">
+            {error && <p className="ui-field__error" role="alert">{error}</p>}
 
             {canAssign && (
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <select
-                        value={selectedRoleId}
-                        disabled={saving || loading}
-                        onChange={(e) => handleRoleChange(e.target.value)}
-                        className="flex-1 min-w-[220px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
-                    >
-                        <option value="">Select role to assign…</option>
-                        {assignableRoles.map((role) => (
-                            <option key={role.id} value={role.id}>
-                                {formatRoleName(role.name)} ({role.scope}
-                                {role.scope === "STORE" && role.storeId ? ` · ${resolveStoreName(role.storeId)}` : ""}
-                                {role.scope === "ORGANIZATION" && role.organizationId ? ` · ${resolveOrgName(role.organizationId)}` : ""})
-                            </option>
-                        ))}
-                    </select>
-                    <button
-                        type="button"
-                        onClick={handleAssign}
-                        disabled={saving || loading || !selectedRoleId}
-                        className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-                    >
-                        {saving ? "Assigning…" : "Assign Role"}
-                    </button>
+                <div className="ui-block">
+                    <div className="ui-inline-form">
+                        <FormField
+                            label="Role"
+                            as="select"
+                            value={selectedRoleId}
+                            disabled={saving || loading}
+                            onChange={(e) => handleRoleChange(e.target.value)}
+                        >
+                            <option value="">{assignableRoles.length ? "Select a role" : "No role can be added"}</option>
+                            {assignableRoles.map((role) => (
+                                <option key={role.id} value={role.id}>
+                                    {formatRoleName(role.name)} · {SCOPE_LABELS[role.scope] || role.scope}
+                                    {role.scope === "STORE" && role.storeId ? `: ${resolveStoreName(role.storeId)}` : ""}
+                                    {role.scope === "ORGANIZATION" && role.organizationId ? `: ${resolveOrgName(role.organizationId)}` : ""}
+                                </option>
+                            ))}
+                        </FormField>
+                        <Button onClick={handleAssign} loading={saving} disabled={loading || !selectedRoleId}>Assign role</Button>
+                    </div>
+                    {!isPlatformOwner && (
+                        <p className="ui-block__hint">A store role appears here once this person has Store Access to that store</p>
+                    )}
                 </div>
             )}
 
             {loading ? (
-                <p className="text-xs text-slate-500 py-4 text-center">Loading role assignments…</p>
+                <TableSkeleton rows={3} />
             ) : assignments.length === 0 ? (
-                <p className="text-xs text-slate-500 py-4 text-center">
-                    No role assignments visible for {userName || "this user"}.
-                </p>
+                <EmptyState title="No roles yet" message={`${userName || "This person"} has no role you can see.`} />
             ) : (
-                <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+                <ul className="ui-rows">
                     {assignments.map((assignment) => {
                         const meta = roleMeta(assignment.roleId);
+                        const place = assignment.storeId
+                            ? resolveStoreName(assignment.storeId)
+                            : meta?.organizationId
+                                ? resolveOrgName(meta.organizationId)
+                                : "Whole platform";
                         return (
-                            <div key={assignment.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                                <div className="min-w-0">
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="text-sm font-medium text-slate-900">
-                                            {formatRoleName(meta?.name || `Role #${assignment.roleId}`)}
-                                        </span>
-                                        {meta?.scope && (
-                                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
-                                                {meta.scope}
-                                            </span>
-                                        )}
-                                        <StatusBadge status={assignment.active ? "ACTIVE" : "REVOKED"} />
-                                    </div>
-                                    <p className="text-[11px] text-slate-500 mt-0.5">
-                                        {assignment.storeId
-                                            ? resolveStoreName(assignment.storeId)
-                                            : meta?.organizationId
-                                                ? resolveOrgName(meta.organizationId)
-                                                : "System / Global"}
-                                        {" · Assigned "}
-                                        {formatDateTime(assignment.assignedAt)}
-                                    </p>
-                                </div>
+                            <li key={assignment.id}>
+                                <span className="ui-row__grow">
+                                    <strong>{formatRoleName(meta?.name || `Role #${assignment.roleId}`)}</strong>{" "}
+                                    <StatusBadge status={assignment.active ? "ACTIVE" : "INACTIVE"} />
+                                    <span className="ui-table__sub">
+                                        Scope: {meta?.scope ? `${SCOPE_LABELS[meta.scope] || meta.scope}, ` : ""}{place} · Assigned {formatDateTime(assignment.assignedAt)}
+                                    </span>
+                                </span>
                                 {canAssign && (
-                                    assignment.active ? (
-                                        <button
-                                            type="button"
-                                            disabled={saving}
-                                            onClick={() => setConfirmDeactivateId(assignment.id)}
-                                            className="rounded-xl border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-                                        >
-                                            Deactivate
-                                        </button>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            disabled={saving}
-                                            onClick={() => handleReactivate(assignment.id)}
-                                            className="rounded-xl border border-indigo-200 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
-                                        >
-                                            Reactivate
-                                        </button>
-                                    )
+                                    <Button
+                                        small
+                                        variant="secondary"
+                                        disabled={saving}
+                                        onClick={() => (assignment.active ? setConfirmDeactivateId(assignment.id) : handleReactivate(assignment.id))}
+                                    >
+                                        {assignment.active ? "Deactivate" : "Reactivate"}
+                                    </Button>
                                 )}
-                            </div>
+                            </li>
                         );
                     })}
-                </div>
+                </ul>
             )}
 
             {confirmDeactivateId && (
                 <ConfirmDialog
-                    title="Deactivate Role Assignment"
-                    message={`Deactivate this role assignment for ${userName || "this user"}?`}
+                    title="Deactivate role"
+                    message={`Deactivate this role for ${userName || "this user"}?`}
                     confirmLabel="Deactivate"
                     destructive
                     busy={saving}

@@ -38,7 +38,7 @@ function LowStockReportPage() {
 
   useEffect(() => { loadReport(); }, [loadReport]);
 
-  if (!storeId) return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its low-stock report." />;
+  if (!storeId) return <SelectStoreNotice message="Choose a store at the top of the page to view its low-stock report." />;
   if (error) return <div role="alert">{error}<button onClick={loadReport}>Retry</button></div>;
   if (!report) {
     return <h2>Loading Low Stock Report...</h2>;

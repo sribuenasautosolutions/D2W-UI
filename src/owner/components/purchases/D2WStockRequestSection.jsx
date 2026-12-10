@@ -31,7 +31,7 @@ function emptyRequestRow() {
 }
 
 export default function D2WStockRequestSection() {
-  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach, activeStoreId, accessibleStores, switchActiveStore } = useAuth();
+  const { user, hasPlatformStoreReach, activeStoreId, accessibleStores, switchActiveStore } = useAuth();
   const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
   // Requesting stores are the backend-authorized reachable stores only (never the global store list);
   // a warehouse is the source of a request, not a requester.

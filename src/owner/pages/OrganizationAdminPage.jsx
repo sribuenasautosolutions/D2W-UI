@@ -1,40 +1,32 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-    ChevronLeft,
-    ChevronRight,
-    Eye,
-    EyeOff,
-    Plus,
-    Search,
-    ShieldCheck,
-    Trash2,
-    X,
-    Lock,
-    Mail,
-    Phone,
-    Building2,
-    Users,
-    KeyRound,
-    UsersRound,
-    ClipboardCheck,
-    FileChartColumn,
-    Settings,
-    ClipboardList,
-    PackageSearch,
-    House,
-    CheckCircle2,
-    Pencil,
-    Power,
-    MoreVertical,
-    Calendar,
-    ArrowLeftRight,
-    UserMinus,
-    ExternalLink,
-    Store
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  X,
+  Mail,
+  Phone,
+  Building2,
+  Users,
+  KeyRound,
+  UsersRound,
+  Settings,
+  House,
+  CheckCircle2,
+  Pencil,
+  Power,
+  MoreVertical,
+  ArrowLeftRight,
+  UserMinus,
+  Store,
 } from "lucide-react";
 import { useAuth } from "../../auth/AuthContext";
 import api from "../../services/api";
-import { getActiveStoresCached } from "../../services/storeService";
 import { resolveAuthContextFlags } from "../../utils/navigationResolver";
 import PrimaryAdminAppointmentView from "../components/platformAdmins/PrimaryAdminAppointmentView";
 import toast from "react-hot-toast";
@@ -198,10 +190,9 @@ function OrganizationAdminPage() {
 }
 
 function OrganizationAdminWorkspace() {
-    const { user: currentUser, permissions, platformScope, activeStoreId, hasPermission, hasAnyPermission, hasGlobalStoreManagementAuthority } = useAuth();
+    const { user: currentUser, permissions, platformScope, activeStoreId, hasPermission } = useAuth();
 
     // Get the user's organization
-    const userOrg = currentUser?.organization;
     // P1: Platform Owner identity only (organization lists, SYSTEM roles and store deletion are
     // Platform Owner-only on the backend); other capabilities follow backend permissions.
     const isPlatformSuperAdmin = currentUser?.platformOwner === true;
@@ -249,23 +240,20 @@ function OrganizationAdminWorkspace() {
     //   organization's ACTIVE Primary Admin only (updateMembershipStatus); never the Primary Admin row.
     // - store access view / grant / revoke: Organization Admin of the store's organization.
     // - role assignment: ORGANIZATION roles for the Organization Admin; STORE roles still need an
-    //   explicit ROLES.ASSIGN / ROLES.CREATE store permission (RoleAssignmentService).
+    //   explicit ROLES.ASSIGN store permission (RoleAssignmentService).
     // - admin authority grants view / create / revoke: Primary Admin (AdminAuthorityGrantService).
     // - add existing member: Platform Owner or the ACTIVE Primary Admin only (addMember).
     // - assign Primary Admin: Platform Owner or an appointment-delegated Platform Admin only.
     // - transfer Primary Admin: Platform Owner or the current ACTIVE Primary Admin only.
-    const canView = hasPermission?.("ORGANIZATIONS.VIEW") || hasPermission?.("EMPLOYEES.VIEW") || isSelectedOrgPrimaryAdmin;
     const canCreateUser = isPlatformSuperAdmin || isSelectedOrgPrimaryAdmin;
     const canUpdateUser = hasPermission?.("EMPLOYEES.UPDATE") || isSelectedOrgPrimaryAdmin;
     const canManageStoreAccess = hasPermission?.("STORE_ACCESS.MANAGE") || isSelectedOrgPrimaryAdmin;
     const canAssignRoles = hasPermission?.("ROLES.ASSIGN") || isSelectedOrgPrimaryAdmin;
     // Role assignment reached only through Primary Admin authority: STORE roles are offered only for
-    // the selected store where the caller explicitly holds ROLES.ASSIGN or ROLES.CREATE.
+    // the selected store where the caller explicitly holds ROLES.ASSIGN.
     const storeRoleAssignmentLimitedToActiveStore = !hasPermission?.("ROLES.ASSIGN") && isSelectedOrgPrimaryAdmin;
-    const canAssignActiveStoreRoles = hasPermission?.("ROLES.ASSIGN") || hasPermission?.("ROLES.CREATE");
-    const canViewStores = hasPermission?.("STORES.VIEW");
+    const canAssignActiveStoreRoles = hasPermission?.("ROLES.ASSIGN");
     const canViewAdminGrants = hasPermission?.("PERMISSIONS.MANAGE") || isSelectedOrgPrimaryAdmin;
-    const canManageRoles = hasPermission?.("ROLES.ASSIGN");
     const canAssignPrimaryAdmin = isPlatformSuperAdmin || appointmentFlags.canAppointOrgAdmins === true;
     const canTransferPrimaryAdmin = isPlatformSuperAdmin || isSelectedOrgPrimaryAdmin;
     const canManageMembershipLifecycle = isPlatformSuperAdmin || isSelectedOrgPrimaryAdmin;
@@ -329,7 +317,6 @@ function OrganizationAdminWorkspace() {
 
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
-    const [statusMessage, setStatusMessage] = useState(null);
 
     const [changePassword, setChangePassword] = useState(false);
     const [showCreatePassword, setShowCreatePassword] = useState(false);
@@ -374,25 +361,14 @@ function OrganizationAdminWorkspace() {
     const [grantError, setGrantError] = useState("");
     const [grantUserFilter, setGrantUserFilter] = useState("");
     const [adminAuthorityOptions] = useState([
-        { value: "MEMBERS_MANAGE", label: "Members Manage" },
+        { value: "MEMBERS_MANAGE", label: "Members Manage (view members)" },
         { value: "STORES_ACCESS_MANAGE", label: "Stores Access Manage" },
-        { value: "ROLES_ASSIGN", label: "Roles Assign" },
         { value: "ROLES_MANAGE", label: "Roles Manage" },
-        { value: "MEMBERS_MAINTENANCE", label: "Members Maintenance" },
-        { value: "ORGANIZATION_VIEW", label: "Organization View" },
-        { value: "STORES_VIEW", label: "Stores View" },
-        { value: "MEMBERS_VIEW", label: "Members View" },
-        { value: "CONFIGURATION_VIEW", label: "Configuration View" },
-        { value: "MEMBERS_CREATE", label: "Members Create" },
-        { value: "MEMBERS_DELETE", label: "Members Delete" },
         { value: "ROLES_CREATE", label: "Roles Create" },
-        { value: "ORGANIZATION_SETTINGS", label: "Organization Settings" },
-        { value: "REPORTS_VIEW", label: "Reports View" },
-        { value: "USERS_VIEW", label: "Users View" },
+        { value: "MEMBERS_VIEW", label: "Members View" },
         { value: "DELEGATION_VIEW", label: "Delegation View" },
         { value: "DELEGATION_CREATE", label: "Delegation Create" },
         { value: "DELEGATION_REVOKE", label: "Delegation Revoke" },
-        { value: "DELEGATION_MODIFY", label: "Delegation Modify" },
     ]);
 
     // Primary Admin Assignment/Transfer
@@ -694,9 +670,6 @@ function OrganizationAdminWorkspace() {
 
     const selectedMember = members.find((m) => m.id === selectedId) || null;
 
-    const activeMembers = members.filter(isMemberActive).length;
-    const ownerMembers = members.filter((m) => m.role === "STORE_OWNER").length;
-    const cashierMembers = members.filter((m) => m.role === "CASHIER").length;
 
     const totalPages = Math.max(1, Math.ceil(filteredMembers.length / pageSize));
     const currentPage = Math.min(page, totalPages);
@@ -711,13 +684,13 @@ function OrganizationAdminWorkspace() {
         setDetailsDrawerOpen(true);
     };
 
+    const newEmployeeRoles = allRoles.filter(
+        (r) => r.scope === "STORE" && r.active && String(r.storeId) === String(form.storeId)
+    );
+
     const openCreate = () => {
-        const defaultRole = availableRoles.find((r) => r.scope === "STORE") || availableRoles[0];
-        setForm({
-            ...emptyForm,
-            roleId: defaultRole ? String(defaultRole.id) : "",
-            role: defaultRole && defaultRole.scope === "SYSTEM" ? "Super Admin" : "Store Manager",
-        });
+        setAddMemberMode("existing");
+        setForm(emptyForm);
         setCreateError("");
         setCreateFieldErrors({});
         setSuccess("");
@@ -747,17 +720,19 @@ function OrganizationAdminWorkspace() {
             return;
         }
 
+        if (!form.storeId || !form.roleId) {
+            setCreateError("Select a store and a role");
+            return;
+        }
+
         const payload = {
             name: form.name.trim(),
             email: form.email.trim(),
             phone: form.phone,
             password: form.password,
-            role: form.role || "Store Manager",
+            storeId: Number(form.storeId),
+            roleId: Number(form.roleId),
         };
-
-        if (form.roleId) {
-            payload.roleId = Number(form.roleId);
-        }
 
         setSaving(true);
 
@@ -771,7 +746,7 @@ function OrganizationAdminWorkspace() {
             setSuccess(msg);
             toast.success(msg);
 
-            await loadMembers();
+            await loadOrgData(selectedOrgId);
         } catch (requestError) {
             setCreateFieldErrors(apiFieldErrors(requestError));
             const msg = apiErrorMessage(requestError, "Unable to create user");
@@ -779,17 +754,6 @@ function OrganizationAdminWorkspace() {
             toast.error(msg);
         } finally {
             setSaving(false);
-        }
-    };
-
-    const loadMembers = async (orgId = selectedOrgId) => {
-        if (!orgId) return;
-        try {
-            const res = await api.get(`/access-control/organizations/${orgId}/members`);
-            const data = Array.isArray(res.data) ? res.data : [];
-            setMembers(data);
-        } catch (err) {
-            console.error("Failed to load members", err);
         }
     };
 
@@ -1263,7 +1227,12 @@ function OrganizationAdminWorkspace() {
     };
 
     const handleGrantFieldChange = (field, value) => {
-        setGrantForm((prev) => ({ ...prev, [field]: value }));
+        setGrantForm((prev) => ({
+            ...prev,
+            [field]: value,
+            // Store access management is a store-level delegation; every other one is organization-level.
+            ...(field === "authority" ? { scope: value === "STORES_ACCESS_MANAGE" ? "STORE" : "ORGANIZATION" } : {}),
+        }));
         if (grantError) setGrantError("");
     };
 
@@ -1409,15 +1378,7 @@ function OrganizationAdminWorkspace() {
         return filtered;
     }, [grants, grantUserFilter]);
 
-    const availableStores = stores.filter(
-        (store) => !activeAccessStoreIds.has(String(store.id))
-    );
 
-    const statusTabs = [
-        { id: "ALL", label: "All Users", count: members.length },
-        { id: "ACTIVE", label: "Active", count: activeMembers },
-        { id: "INACTIVE", label: "Inactive", count: members.length - activeMembers },
-    ];
 
     // Close 3-dots menu on window click
     useEffect(() => {
@@ -2950,6 +2911,134 @@ function OrganizationAdminWorkspace() {
                                 <X size={16} />
                             </button>
                         </div>
+                        <div className="px-5 pt-4 flex gap-2" role="group" aria-label="How to add the member">
+                            {[["existing", "Existing user"], ["new", "New employee"]].map(([mode, text]) => (
+                                <button
+                                    key={mode}
+                                    type="button"
+                                    aria-pressed={addMemberMode === mode}
+                                    onClick={() => { setAddMemberMode(mode); setCreateError(""); }}
+                                    className={addMemberMode === mode ? "create-role-btn" : "create-role-btn-secondary"}
+                                >
+                                    {text}
+                                </button>
+                            ))}
+                        </div>
+                        {addMemberMode === "new" ? (
+                            <form onSubmit={saveUser} className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+                                {createError && (
+                                    <div className="p-3 rounded-lg bg-red-50 border border-red-200/80 text-red-700 text-sm">
+                                        {createError}
+                                    </div>
+                                )}
+                                    <div>
+                                        <label className="block text-[11px] uppercase tracking-wider text-slate-500 font-medium mb-1.5" htmlFor="newStoreId">Store</label>
+                                        <select
+                                            id="newStoreId"
+                                            value={form.storeId}
+                                            onChange={(e) => setForm((f) => ({ ...f, storeId: e.target.value, roleId: "" }))}
+                                            className="w-full px-3.5 py-2 rounded-xl border border-slate-200 hover:border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900 placeholder:text-slate-400 bg-white cursor-pointer"
+                                            required
+                                        >
+                                            <option value="">Select a store...</option>
+                                            {stores.map((s) => (
+                                                <option key={s.id} value={s.id}>{s.storeName}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] uppercase tracking-wider text-slate-500 font-medium mb-1.5" htmlFor="newRoleId">Store role</label>
+                                        <select
+                                            id="newRoleId"
+                                            value={form.roleId}
+                                            onChange={(e) => updateField("roleId", e.target.value)}
+                                            className="w-full px-3.5 py-2 rounded-xl border border-slate-200 hover:border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900 placeholder:text-slate-400 bg-white cursor-pointer"
+                                            disabled={!form.storeId}
+                                            required
+                                        >
+                                            <option value="">
+                                                {form.storeId && newEmployeeRoles.length === 0
+                                                    ? "No active roles for this store"
+                                                    : "Select a role..."}
+                                            </option>
+                                            {newEmployeeRoles.map((r) => (
+                                                <option key={r.id} value={r.id}>{r.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] uppercase tracking-wider text-slate-500 font-medium mb-1.5" htmlFor="newName">Full name</label>
+                                        <input
+                                            id="newName"
+                                            type="text"
+                                            value={form.name}
+                                            onChange={(e) => updateField("name", e.target.value)}
+                                            className="w-full px-3.5 py-2 rounded-xl border border-slate-200 hover:border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900 placeholder:text-slate-400"
+                                            required
+                                        />
+                                        {createFieldErrors.name && <p className="text-xs text-red-600 mt-1">{createFieldErrors.name}</p>}
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] uppercase tracking-wider text-slate-500 font-medium mb-1.5" htmlFor="newEmail">Email</label>
+                                        <input
+                                            id="newEmail"
+                                            type="email"
+                                            value={form.email}
+                                            onChange={(e) => updateField("email", e.target.value)}
+                                            className="w-full px-3.5 py-2 rounded-xl border border-slate-200 hover:border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900 placeholder:text-slate-400"
+                                            required
+                                        />
+                                        {createFieldErrors.email && <p className="text-xs text-red-600 mt-1">{createFieldErrors.email}</p>}
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] uppercase tracking-wider text-slate-500 font-medium mb-1.5" htmlFor="newConfirmEmail">Confirm email</label>
+                                        <input
+                                            id="newConfirmEmail"
+                                            type="email"
+                                            value={form.confirmEmail}
+                                            onChange={(e) => updateField("confirmEmail", e.target.value)}
+                                            className="w-full px-3.5 py-2 rounded-xl border border-slate-200 hover:border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900 placeholder:text-slate-400"
+                                            required
+                                        />
+                                        {createFieldErrors.confirmEmail && <p className="text-xs text-red-600 mt-1">{createFieldErrors.confirmEmail}</p>}
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] uppercase tracking-wider text-slate-500 font-medium mb-1.5" htmlFor="newPhone">Phone (10 digits)</label>
+                                        <input
+                                            id="newPhone"
+                                            type="tel"
+                                            value={form.phone}
+                                            onChange={(e) => updateField("phone", e.target.value)}
+                                            className="w-full px-3.5 py-2 rounded-xl border border-slate-200 hover:border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900 placeholder:text-slate-400"
+                                            pattern="[0-9]{10}"
+                                            required
+                                        />
+                                        {createFieldErrors.phone && <p className="text-xs text-red-600 mt-1">{createFieldErrors.phone}</p>}
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] uppercase tracking-wider text-slate-500 font-medium mb-1.5" htmlFor="newPassword">Password</label>
+                                        <input
+                                            id="newPassword"
+                                            type="password"
+                                            value={form.password}
+                                            onChange={(e) => updateField("password", e.target.value)}
+                                            className="w-full px-3.5 py-2 rounded-xl border border-slate-200 hover:border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900 placeholder:text-slate-400"
+                                            autoComplete="new-password"
+                                            required
+                                        />
+                                        {createFieldErrors.password && <p className="text-xs text-red-600 mt-1">{createFieldErrors.password}</p>}
+                                    </div>
+                                <p className="text-xs text-slate-500">
+                                    You need the Create Employees and Assign Roles permissions in the selected store.
+                                </p>
+                                <div className="flex items-center justify-end gap-2 pt-2">
+                                    <button type="button" onClick={closeCreate} className="create-role-btn-secondary">Cancel</button>
+                                    <button type="submit" disabled={saving} className="create-role-btn">
+                                        {saving ? "Creating..." : "Create Employee"}
+                                    </button>
+                                </div>
+                            </form>
+                        ) : (
                         <form onSubmit={addExistingMember} className="p-5 space-y-4">
                             {createError && (
                                 <div className="p-3 rounded-lg bg-red-50 border border-red-200/80 text-red-700 text-sm">
@@ -2997,6 +3086,7 @@ function OrganizationAdminWorkspace() {
                                 </button>
                             </div>
                         </form>
+                        )}
                     </div>
                 </div>
             )}
@@ -3043,7 +3133,10 @@ function OrganizationAdminWorkspace() {
                                     required
                                 >
                                     <option value="">Select authority...</option>
-                                    {adminAuthorityOptions.map((opt) => (
+                                    {adminAuthorityOptions
+                                        // The Primary Admin cannot grant delegation authorities.
+                                        .filter((opt) => !(isSelectedOrgPrimaryAdmin && opt.value.startsWith("DELEGATION_")))
+                                        .map((opt) => (
                                         <option key={opt.value} value={opt.value}>{opt.label}</option>
                                     ))}
                                 </select>

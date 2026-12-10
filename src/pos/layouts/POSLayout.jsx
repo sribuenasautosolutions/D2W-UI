@@ -24,7 +24,6 @@ function POSLayout({
     // enforces every operational permission for the selected store.
     const isPlatformSuperAdmin = authUser?.platformOwner === true || hasPlatformStoreReach === true;
     const canCreateSale = hasPermission?.("SALES.CREATE");
-    const canMakePayment = hasPermission?.("SALES.PAYMENT");
     const canViewDashboard = hasPermission?.("DASHBOARD.VIEW");
 
     const {
@@ -40,6 +39,17 @@ function POSLayout({
     const [vehicleOpen, setVehicleOpen] = useState(false);
     const [storeOpen, setStoreOpen] = useState(false);
     const [profileOpen, setProfileOpen] = useState(false);
+    // Small screens only: the cart is a panel that slides up over the products.
+    const [cartOpen, setCartOpen] = useState(false);
+
+    useEffect(() => {
+        if (!cartOpen) return undefined;
+        const closeOnEscape = (event) => {
+            if (event.key === "Escape") setCartOpen(false);
+        };
+        document.addEventListener("keydown", closeOnEscape);
+        return () => document.removeEventListener("keydown", closeOnEscape);
+    }, [cartOpen]);
 
     const vehicleRef = useRef(null);
     const storeRef = useRef(null);
@@ -391,7 +401,10 @@ function POSLayout({
                 </div>
 
                 {/* CART */}
-                <div className="cart-panel">
+                {cartOpen && (
+                    <div className="pos-cart-backdrop" onClick={() => setCartOpen(false)} aria-hidden="true" />
+                )}
+                <div className={`cart-panel${cartOpen ? " cart-panel--open" : ""}`} id="pos-cart-panel">
 
                     <div className="cart-header">
                         <span className="cart-title">
@@ -407,6 +420,10 @@ function POSLayout({
                                 Clear
                             </button>
                         )}
+
+                        <button type="button" className="cart-close-btn" onClick={() => setCartOpen(false)}>
+                            Close
+                        </button>
                     </div>
 
                     <div className="cart-items">
@@ -559,6 +576,22 @@ function POSLayout({
 
                 </div>
             </div>
+
+            {/* Small screens only */}
+            <button
+                type="button"
+                className="pos-cart-bar"
+                onClick={() => setCartOpen(true)}
+                aria-expanded={cartOpen}
+                aria-controls="pos-cart-panel"
+            >
+                <span>
+                    <ShoppingCart size={18} aria-hidden="true" />
+                    {totalQuantity} {totalQuantity === 1 ? "item" : "items"}
+                </span>
+                <span>₹{subtotal.toFixed(2)}</span>
+                <span>View cart</span>
+            </button>
         </div>
     );
 }

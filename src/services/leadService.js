@@ -113,28 +113,6 @@ export const lookupProcurementProduct = async (
         )
     ).data;
 
-export const bulkLookupProcurementProducts = async (
-    leadId,
-    partNumbers
-) =>
-    (
-        await api.post(
-            `/api/leads/${leadId}/procurement/bulk-lookup`,
-            {
-                partNumbers,
-            }
-        )
-    ).data;
-
-export const getProcurementRows = async (
-    leadId
-) =>
-    (
-        await api.get(
-            `/api/leads/${leadId}/procurement/rows`
-        )
-    ).data;
-
 export const saveProcurementRow = async (
     leadId,
     payload,
@@ -160,15 +138,6 @@ export const saveProcurementRow = async (
         )
     ).data;
 };
-
-export const deleteProcurementRow = async (
-    leadId,
-    rowId
-) =>
-    api.delete(
-        `/api/leads/${leadId}/procurement/rows/${rowId}`
-    );
-
 
 /* ============================================================
    COMPLETE PROCUREMENT
@@ -210,31 +179,6 @@ export const saveProcurementTable =
 /* ============================================================
    PROFORMA
    ============================================================ */
-
-export const createLeadProforma = async (
-    leadId,
-    payload
-) => {
-
-    const response = await api.post(
-        `/api/leads/${leadId}/proforma`,
-        payload
-    );
-
-    return response.data;
-};
-
-export const getLeadProforma = async (
-    leadId
-) => {
-
-    const response = await api.get(
-        `/api/leads/${leadId}/proforma`
-    );
-
-    return response.data;
-};
-
 
 /* ============================================================
    REOPEN PROCUREMENT

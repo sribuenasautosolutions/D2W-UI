@@ -25,7 +25,7 @@ const DETAIL_COLS = ["14%", "13%", "12%", "21%", "9%", "11%", "10%", "10%"];
 const SUMMARY_COLS = ["16%", "14%", "24%", "10%", "16%", "10%", "10%"];
 
 export default function VendorOrdersSection() {
-  const { user, hasPermission, hasPlatformStoreReach } = useAuth();
+  const { user, hasPlatformStoreReach } = useAuth();
   const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
 
   const [date, setDate] = useState(today());

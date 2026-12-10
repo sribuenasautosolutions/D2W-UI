@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "react-toastify";
+import toast from "react-hot-toast";
 import ConfirmDialog from "../platformAdmins/ConfirmDialog";
 import StatusBadge from "../platformAdmins/StatusBadge";
 import { formatDateTime } from "../platformAdmins/formatDateTime";
@@ -79,8 +79,7 @@ function StoreAccessPanel({
             await grantUserStoreAccess(userId, selectedStoreId);
             setSelectedStoreId("");
             toast.success("Store access granted");
-            await load();
-            onChanged?.();
+            await (onChanged ? onChanged() : load());
         } catch (err) {
             setError(extractApiError(err, "Unable to grant store access"));
         } finally {
@@ -96,8 +95,7 @@ function StoreAccessPanel({
             await revokeUserStoreAccess(userId, confirmRevokeStoreId);
             setConfirmRevokeStoreId(null);
             toast.success("Store access revoked");
-            await load();
-            onChanged?.();
+            await (onChanged ? onChanged() : load());
         } catch (err) {
             setError(extractApiError(err, "Unable to revoke store access"));
         } finally {

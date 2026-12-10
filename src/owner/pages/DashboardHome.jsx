@@ -29,7 +29,8 @@ export default function DashboardHome() {
     || ((ownScope?.stores?.length || 0) > 0 && hasPermission?.("DASHBOARD.VIEW") === true);
   const [dashboard, setDashboard] = useState(null);
   const [stores, setStores] = useState([]);
-  const [selectedStoreId, setSelectedStoreId] = useState("");
+  // The store chosen in the top bar; store-level totals need the store performance view.
+  const selectedStoreId = canViewStorePerformance && activeStoreId != null ? String(activeStoreId) : "";
   const [storeDashboard, setStoreDashboard] = useState(null);
   const [storeLoading, setStoreLoading] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -65,19 +66,21 @@ export default function DashboardHome() {
   useEffect(() => { loadDashboard(); }, [loadDashboard]);
   useEffect(() => { setPage(0); }, [search, type, sort]);
   useEffect(() => {
+    setStoreDashboard(null);
     if (!selectedStoreId) {
-      setStoreDashboard(null);
-      return;
+      setStoreLoading(false);
+      return undefined;
     }
+    let cancelled = false;
     setStoreLoading(true);
     setError("");
     getStoreDashboard(selectedStoreId)
-      .then(setStoreDashboard)
+      .then((data) => { if (!cancelled) setStoreDashboard(data); })
       .catch((requestError) => {
-        setStoreDashboard(null);
-        setError(requestError.response?.data?.message || "Unable to load the selected store dashboard.");
+        if (!cancelled) setError(requestError.response?.data?.message || "Unable to load the selected store dashboard.");
       })
-      .finally(() => setStoreLoading(false));
+      .finally(() => { if (!cancelled) setStoreLoading(false); });
+    return () => { cancelled = true; };
   }, [selectedStoreId]);
 
   const filteredStores = useMemo(() => {
@@ -113,14 +116,14 @@ export default function DashboardHome() {
     { label: "Low stock", value: number(storeDashboard.lowStockItems), icon: AlertTriangle, tone: "orange" },
     { label: "Out of stock", value: number(storeDashboard.outOfStockItems), icon: AlertTriangle, tone: "red" },
   ] : [];
-  const cards = selectedStoreId ? storeCards : organizationCards;
+  const cards = storeDashboard ? storeCards : organizationCards;
 
   return <section className="erp-dashboard">
-    <header className="erp-dashboard__header"><div><span>{selectedStoreId ? "Store overview" : "Organization overview"}</span><h1>{storeDashboard?.storeName || "Dashboard"}</h1><p>{storeDashboard ? `${storeDashboard.storeCode || "No store code"} | ${storeDashboard.storeType?.replaceAll("_", " ") || "Store"}` : "Live operational totals across the D2W network."}</p></div><div className="erp-dashboard__actions">{canViewStorePerformance && <select aria-label="Dashboard store" value={selectedStoreId} onChange={(event) => setSelectedStoreId(event.target.value)}><option value="">All Stores</option>{stores.map((store) => <option key={store.storeId} value={store.storeId}>{store.storeName} ({store.storeCode})</option>)}</select>}<button type="button" title="Refresh dashboard" onClick={loadDashboard} disabled={loading || storeLoading}><RefreshCw size={16} className={loading || storeLoading ? "is-spinning" : ""} />Refresh</button></div></header>
+    <header className="erp-dashboard__header"><div><span>{selectedStoreId ? "Store overview" : "Organization overview"}</span><h1>{storeDashboard?.storeName || "Dashboard"}</h1><p>{storeDashboard ? `${storeDashboard.storeCode || "No store code"} | ${storeDashboard.storeType?.replaceAll("_", " ") || "Store"}` : "Live operational totals across the D2W network."}</p></div><div className="erp-dashboard__actions"><button type="button" title="Refresh dashboard" onClick={loadDashboard} disabled={loading || storeLoading}><RefreshCw size={16} className={loading || storeLoading ? "is-spinning" : ""} />Refresh</button></div></header>
     {error && <div className="erp-dashboard__error">{error}</div>}
     <MyPlatformScopePanel scope={ownScope} />
     {loading && !dashboard ? <div className="erp-dashboard__state">Loading dashboard...</div> : <>
-      {storeLoading ? <div className="erp-dashboard__state">Loading store dashboard...</div> : (!selectedStoreId && activeStoreId == null) ? <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its dashboard totals." /> : <div className="erp-dashboard__kpis">{cards.map(({ label, value, icon: Icon, tone }) => <article className={`erp-kpi erp-kpi--${tone}`} key={label}><div className="erp-kpi__icon"><Icon size={19} /></div><div><span>{label}</span><strong>{value}</strong></div></article>)}</div>}
+      {storeLoading ? <div className="erp-dashboard__state">Loading store dashboard...</div> : (!selectedStoreId && activeStoreId == null) ? <SelectStoreNotice message="Choose a store at the top of the page to view its dashboard totals." /> : <div className="erp-dashboard__kpis">{cards.map(({ label, value, icon: Icon, tone }) => <article className={`erp-kpi erp-kpi--${tone}`} key={label}><div className="erp-kpi__icon"><Icon size={19} /></div><div><span>{label}</span><strong>{value}</strong></div></article>)}</div>}
       <div className="erp-dashboard__focus"><div><span>Inventory attention</span><strong>{number(storeDashboard?.outOfStockItems ?? dashboard?.outOfStockItems)} products require restocking</strong><p>{storeDashboard ? `Stock alerts for ${storeDashboard.storeName}.` : "Open Inventory to review affected stores and receive stock."}</p></div><AlertTriangle size={23} /></div>
       {canViewStorePerformance && <section className="store-performance">
         <header><div><h2>Store performance</h2><p>Sales and inventory health by active store.</p></div><span>{filteredStores.length} stores</span></header>

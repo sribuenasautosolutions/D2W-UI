@@ -4,7 +4,6 @@ import {
   MinusCircle,
   Sparkles,
   CarFront,
-  Tags,
   Layers3,
 } from "lucide-react";
 

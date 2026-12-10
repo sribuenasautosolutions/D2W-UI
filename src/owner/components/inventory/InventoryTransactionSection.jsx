@@ -14,7 +14,7 @@ function formatDate(value) {
 }
 
 export default function InventoryTransactionsSection() {
-  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach } = useAuth();
+  const { user, hasPlatformStoreReach } = useAuth();
   const isPlatformAdmin = user?.platformOwner === true || hasPlatformStoreReach;
 
   const [stores, setStores] = useState([]);

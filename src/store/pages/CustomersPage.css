@@ -1,0 +1,12 @@
+.customers-page { display: flex; flex-direction: column; gap: var(--card-gap); }
+.customers-page__title { font-size: 22px; color: var(--c-text); }
+.customers-page__search { max-width: 420px; }
+.customers-page__paging {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  font-size: 13px;
+  color: var(--c-text-muted);
+}

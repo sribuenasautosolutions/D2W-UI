@@ -54,26 +54,12 @@ export async function getUserDetail(userId) {
     return response.data;
 }
 
-export async function listUsers() {
-    const response = await api.get("/users");
-    return Array.isArray(response.data) ? response.data : [];
-}
-
 /**
  * Payload matches com.DTO.UserRequestDTO:
  * { name, email, phone, password, roleId, storeId }
  */
 export async function createUser(payload) {
     const response = await api.post("/users", payload);
-    return response.data;
-}
-
-/**
- * Payload matches com.DTO.UserUpdateRequestDTO:
- * { name, email, phone, newPassword, roleId, storeId, active }
- */
-export async function updateUser(userId, payload) {
-    const response = await api.put(`/users/${userId}`, payload);
     return response.data;
 }
 

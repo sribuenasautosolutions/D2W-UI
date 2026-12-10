@@ -106,16 +106,18 @@ export const getCustomerList = async (storeId) => {
    CUSTOMER DETAILS
 =========================== */
 
-export const getCustomerDetails = async (id) => {
+export const getCustomerDetails = async (id, storeId) => {
   const response = await api.get(
-    `/reports/customers/${id}`
+    `/reports/customers/${id}`,
+    { params: { storeId } }
   );
   return response.data;
 };
 
-export const getCustomerOrderHistory = async (id) => {
+export const getCustomerOrderHistory = async (id, storeId) => {
   const response = await api.get(
-    `/reports/customers/${id}/orders`
+    `/reports/customers/${id}/orders`,
+    { params: { storeId } }
   );
   return response.data;
 };

@@ -17,7 +17,7 @@ export default function SelectStoreNotice({ title = "Select a store", message })
     >
       <h2 style={{ margin: "0 0 8px", fontSize: 18, fontWeight: 600, color: "#0f172a" }}>{title}</h2>
       <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
-        {message || "Choose a store from the store switcher in the sidebar to view this page's data."}
+        {message || "Choose a store at the top of the page to view this page's data."}
       </p>
     </div>
   );

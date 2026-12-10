@@ -1,21 +1,11 @@
-import React, { useEffect, useMemo, useState,useRef} from "react";
+import { useEffect, useState, useRef } from "react";
 import api from "../../../services/api";
 import { getActiveStoresCached } from "../../../services/storeService";
 import { useAuth } from "../../../auth/AuthContext";
 import {getCurrentStockPage,getLocalStockFilterOptions,printBarcodes,} from "../../../services/storeInventoryPanelService";
 import "./BarcodeGeneratePage.css";
+import toast from "react-hot-toast";
 const ITEMS_PER_PAGE_OPTIONS = [10,25,50,100,];
-function readUser() {
-  try {
-    return (
-      JSON.parse(
-        localStorage.getItem("user")
-      ) || {}
-    );
-  } catch {
-    return {};
-  }
-}
 
 
 const isCanceled = (error) =>
@@ -353,17 +343,17 @@ function BarcodeGeneratePage() {
   /* PRINT THROUGH BACKEND */
   const printInventoryItems = async (inventoryItems) => {
     if (!storeId) {
-      window.alert("Please select a store first.");
+      toast.error("Please select a store first.");
       return;
     }
 
     if (!inventoryItems || inventoryItems.length === 0) {
-      window.alert("No items available to print.");
+      toast.error("No items available to print.");
       return;
     }
 
     if (!canPrintBarcodes) {
-      window.alert("You do not have permission to print barcodes.");
+      toast.error("You do not have permission to print barcodes.");
       return;
     }
 
@@ -403,12 +393,12 @@ function BarcodeGeneratePage() {
 
   const handlePrintSelected = async () => {
     if (selectedIds.length === 0) {
-      window.alert("Please select at least one item to print.");
+      toast.error("Please select at least one item to print.");
       return;
     }
 
     if (!canPrintBarcodes) {
-      window.alert("You do not have permission to print barcodes.");
+      toast.error("You do not have permission to print barcodes.");
       return;
     }
 
@@ -422,12 +412,12 @@ function BarcodeGeneratePage() {
   /* PRINT BRAND: fetch every item of the brand, 100 at a time, only when clicked */
   const handlePrintBrand = async () => {
     if (!selectedBrand) {
-      window.alert("Please select a brand first.");
+      toast.error("Please select a brand first.");
       return;
     }
 
     if (!canPrintBarcodes) {
-      window.alert("You do not have permission to print barcodes.");
+      toast.error("You do not have permission to print barcodes.");
       return;
     }
 
@@ -467,7 +457,7 @@ function BarcodeGeneratePage() {
     setPrinting(false);
 
     if (brandItems.length === 0) {
-      window.alert("No items found for this brand.");
+      toast.error("No items found for this brand.");
       return;
     }
 

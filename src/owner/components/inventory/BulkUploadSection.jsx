@@ -2,11 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   CirclePlus,
   Download,
-  FileSpreadsheet,
   Trash2,
-  Upload,
-  UploadCloud,
-  X,
 } from "lucide-react";
 import api from "../../../services/api";
 import { getActiveStoresCached } from "../../../services/storeService";

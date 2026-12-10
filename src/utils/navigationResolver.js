@@ -13,6 +13,14 @@ const STORE_ROUTE_PREFIX_PERMISSIONS = [
     "EMPLOYEES.VIEW",
     "ROLES.VIEW",
     "PERMISSIONS.VIEW",
+    "DASHBOARD.VIEW",
+    "LEADS.CREATE",
+    "PROFORMA.VIEW",
+    "PROFORMA.CREATE",
+    "SALES.CREATE",
+    "SALES.PAYMENT",
+    "VENDORS.VIEW",
+    "WHATSAPP.VIEW",
 ];
 
 function hasPermissionInList(permissions, code) {
@@ -98,7 +106,26 @@ export function resolveAuthContextFlags({
         (isPlatformAdmin &&
             hasAnyPermissionInList(permissions, ["ROLES.VIEW", "ROLES.CREATE", "PERMISSIONS.VIEW", "PERMISSIONS.MANAGE"]));
 
+    // Same rule as the backend user directory for Platform Admins: explicit scope plus one of these.
+    const canViewPlatformUserDirectory =
+        isPlatformAdmin &&
+        (hasPlatformOrgScope || hasPlatformStoreReach) &&
+        hasAnyPermissionInList(permissions, ["STORES.VIEW", "STORE_ACCESS.MANAGE"]);
+
+    // Organizations workspace: the owner, a Platform Admin with an organization scope and a reason to
+    // use it, a Primary Admin, or an organization member with EMPLOYEES.VIEW.
+    const canViewOrganizationWorkspace =
+        isPlatformOwner ||
+        (isPlatformAdmin &&
+            hasPlatformOrgScope &&
+            (canAppointOrgAdmins ||
+                hasAnyPermissionInList(permissions, ["STORES.VIEW", "STORE_ACCESS.MANAGE", "STORES.CREATE"]))) ||
+        isActivePrimaryAdmin ||
+        (!isPlatformAdmin && hasActiveOrgAdminMembership && hasPermissionInList(permissions, "EMPLOYEES.VIEW"));
+
     return {
+        canViewOrganizationWorkspace,
+        canViewPlatformUserDirectory,
         isPlatformOwner,
         hasPlatformOrgScope,
         hasPlatformStoreReach,
@@ -124,6 +151,15 @@ function isVisibilitySatisfied(visibility = {}, permissions, flags) {
     // Narrow opt-in: only items that declare allowPrimaryAdmin are shown to an active
     // Organization Primary Admin through its organization-admin authority.
     if (visibility.allowPrimaryAdmin && flags.isActivePrimaryAdmin) {
+        return true;
+    }
+    if (visibility.allowPlatformOwner && flags.isPlatformOwner) {
+        return true;
+    }
+    if (visibility.organizationWorkspaceOnly && !flags.canViewOrganizationWorkspace) {
+        return false;
+    }
+    if (visibility.allowPlatformUserDirectory && flags.canViewPlatformUserDirectory) {
         return true;
     }
     if (visibility.platformOwnerOnly && !flags.isPlatformOwner) {
@@ -176,9 +212,9 @@ export function resolveWorkspaceHome(auth = {}) {
             return "/owner/stores";
         }
         if (flags.hasPlatformOrgScope && hasPermissionInList(permissions, "EMPLOYEES.VIEW")) {
-            return "/owner/organization-admin";
+            return flags.canViewOrganizationWorkspace ? "/owner/organizations" : "/owner/organization-admin";
         }
-        if (hasPermissionInList(permissions, "EMPLOYEES.VIEW")) {
+        if (hasPermissionInList(permissions, "EMPLOYEES.VIEW") || flags.canViewPlatformUserDirectory) {
             return "/owner/users";
         }
         if (hasAnyPermissionInList(permissions, ["ROLES.VIEW", "PERMISSIONS.VIEW"])) {
@@ -193,7 +229,7 @@ export function resolveWorkspaceHome(auth = {}) {
         }
         if (hasPermissionInList(permissions, "CATALOGUE.VIEW")) return "/owner/products";
         if (hasPermissionInList(permissions, "VEHICLES.VIEW")) return "/owner/vehicles";
-        if (flags.canAppointOrgAdmins) return "/owner/organization-admin";
+        if (flags.canAppointOrgAdmins) return "/owner/organizations";
         return "/unauthorized";
     }
 
@@ -203,13 +239,13 @@ export function resolveWorkspaceHome(auth = {}) {
     if (flags.hasActiveOrgAdminMembership) {
         // An active Organization Primary Admin works from the Organization Admin workspace.
         if (flags.isActivePrimaryAdmin) {
-            return "/owner/organization-admin";
+            return "/owner/organizations";
         }
         if (flags.hasValidSelectedStore && canEnterStorePrefix && hasPermissionInList(permissions, "DASHBOARD.VIEW")) {
             return "/store/dashboard";
         }
         if (hasPermissionInList(permissions, "EMPLOYEES.VIEW")) {
-            return "/owner/organization-admin";
+            return "/owner/organizations";
         }
         if (hasPermissionInList(permissions, "STORES.VIEW")) {
             return "/owner/stores";
@@ -244,7 +280,7 @@ export function resolveWorkspaceHome(auth = {}) {
         return "/store/reports";
     }
     if (hasPermissionInList(permissions, "EMPLOYEES.VIEW")) {
-        return "/store/users";
+        return "/owner/users";
     }
     if (hasAnyPermissionInList(permissions, ["ROLES.VIEW", "PERMISSIONS.VIEW"])) {
         return "/store/roles";

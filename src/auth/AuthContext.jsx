@@ -70,6 +70,11 @@ export function AuthProvider({ children }) {
     }, [activeStoreId]);
 
     const logoutSession = useCallback(() => {
+        // Revoke the refresh token on the server; signing out here never waits for the answer.
+        const refreshToken = readStoredUser()?.refreshToken;
+        if (refreshToken) {
+            api.post("/users/logout", { refreshToken }).catch(() => {});
+        }
         localStorage.removeItem("token");
         localStorage.removeItem("user");
         localStorage.removeItem("activeStoreId");
