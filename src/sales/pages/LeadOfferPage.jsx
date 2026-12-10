@@ -4,11 +4,15 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { getLeadWorkflow, recordLeadDecision, prepareLeadSale, approveLeadSale, convertLeadSale } from "../../services/proformaService";
 import { AvailabilityBadge } from "../../owner/components/leads/LeadItemsTable";
 import "../../owner/components/leads/LeadWorkflow.css";
+import { useAuth } from "../../auth/AuthContext";
 
 const money = value => `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const messageOf = error => error?.response?.data?.message || (error?.message === "INVALID_QUANTITY" ? "Enter a whole sale quantity within the remaining quantity and select matching inventory." : "") || "Unable to complete this operation. Please try again.";
 
 export default function LeadOfferPage() {
+  const { hasPermission } = useAuth();
+  const canUpdateLead = hasPermission("LEADS.UPDATE");
+  const canSell = hasPermission("SALES.CREATE");
   const { id } = useParams();
   const location = useLocation();
   const base = location.pathname.startsWith("/owner/") ? "/owner/sales" : "/store/sales";
@@ -69,9 +73,9 @@ export default function LeadOfferPage() {
         <td><strong>{item.partNumber}</strong><small>{item.itemName} · {item.brandName}</small><ProductUnitLabel product={item}/></td><td><AvailabilityBadge value={item.availabilityStatus}/></td><td>{item.estimatedAvailabilityDate || "—"}</td>
         <td>{item.quantity}</td><td>{money(item.unitPrice)}</td><td>{item.acceptedQuantity || 0}</td><td>{current?.soldQuantity || 0}</td><td>{accepted ? current?.remainingQuantity || 0 : "Awaiting acceptance"}</td>
       </tr>; })}</tbody></table></div>
-    <div className="lead-actions">{open && !accepted && <button className="lead-primary" disabled={busy || !selected.length} onClick={() => decision("ACCEPT")}>Record customer acceptance</button>}
-      {open && !hasSales && <button disabled={busy} onClick={() => decision("CANCEL")}>Customer cancelled offer</button>}</div>
-    {open && accepted && <><h2>Sell items available now</h2><p>Enter only the quantity to sell now. Other accepted items remain pending. Review current batch prices with the customer before creating the sale.</p>
+    <div className="lead-actions">{canUpdateLead && open && !accepted && <button className="lead-primary" disabled={busy || !selected.length} onClick={() => decision("ACCEPT")}>Record customer acceptance</button>}
+      {canUpdateLead && open && !hasSales && <button disabled={busy} onClick={() => decision("CANCEL")}>Customer cancelled offer</button>}</div>
+    {canSell && open && accepted && <><h2>Sell items available now</h2><p>Enter only the quantity to sell now. Other accepted items remain pending. Review current batch prices with the customer before creating the sale.</p>
       <div className="lead-table-scroll"><table className="lead-items-table"><thead><tr><th>Part / product</th><th>Remaining qty</th><th>Store inventory</th><th>Current stock</th><th>Sell now qty</th></tr></thead><tbody>
         {progress.filter(row => row.remainingQuantity > 0).map(row => { const item = offer.items.find(value => value.id === row.itemId), input = quantities[row.itemId] || {}, inventory = row.inventoryChoices.find(value => value.inventoryId === Number(input.inventoryId)) || row.inventoryChoices[0]; return <tr key={row.itemId}>
           <td><strong>{item.partNumber}</strong><small>{item.itemName}</small></td><td>{row.remainingQuantity}</td>
@@ -81,10 +85,10 @@ export default function LeadOfferPage() {
     {prepared && <div className="lead-workflow-panel"><h2>Sale price review #{prepared.id}</h2>
       <div className="lead-table-scroll"><table className="lead-items-table"><thead><tr><th>Part / product</th><th>Batch</th><th>Qty</th><th>MRP</th><th>Current selling price</th><th>GST</th><th>Amount</th></tr></thead><tbody>{prepared.pricing.items.map((line, index) => <tr key={index}><td>{line.partNumber}<small>{line.productName}</small></td><td>{line.batchNumber || line.batchId}</td><td>{line.quantity} {line.stockUnit || "PCS"}</td><td>{money(line.mrp)}</td><td>{money(line.sellingPrice)}</td><td>{money(line.gstAmount)}</td><td>{money(line.lineTotal)}</td></tr>)}</tbody></table></div>
       <p><strong>Total payable: {money(prepared.pricing.netPayable)}</strong></p>
-      {prepared.orderId ? <Link to={`${base}/invoice/${prepared.orderId}`}>Open invoice #{prepared.orderId}</Link> : open && <div className="lead-actions">
+      {prepared.orderId ? <Link to={`${base}/invoice/${prepared.orderId}`}>Open invoice #{prepared.orderId}</Link> : canSell && open && <div className="lead-actions">
         {!prepared.approvedAt ? <><label><input type="checkbox" checked={approved} disabled={busy} onChange={event => setApproved(event.target.checked)}/> Customer approved these displayed prices</label><button disabled={busy || !approved} onClick={() => run(async () => { setPrepared(await approveLeadSale(id, prepared.id)); await refresh(); })}>Record price approval</button></> : <button className="lead-primary" disabled={busy} onClick={() => run(async () => { const orderId = await convertLeadSale(id, prepared.id); setPrepared(previous => ({ ...previous, orderId })); setQuantities({}); key.current = null; await refresh(); })}>Create sale and invoice</button>}
         <button disabled={busy} onClick={() => { setPrepared(null); setApproved(false); key.current = null; }}>Prepare a fresh price review</button>
       </div>}</div>}
-    <h2>Sale history and saved price reviews</h2><div className="lead-table-scroll"><table className="lead-items-table"><thead><tr><th>Review</th><th>Created</th><th>Total</th><th>Customer price approval</th><th>Sale / invoice</th></tr></thead><tbody>{fulfillments.map(sale => <tr key={sale.id}><td>#{sale.id}</td><td>{new Date(sale.createdAt).toLocaleString()}</td><td>{money(sale.pricing.netPayable)}</td><td>{sale.approvedAt ? "Recorded" : "Pending"}</td><td>{sale.orderId ? <Link to={`${base}/invoice/${sale.orderId}`}>Open invoice #{sale.orderId}</Link> : open ? <button disabled={busy} onClick={() => { setPrepared(sale); setApproved(false); }}>Open price review</button> : "No sale"}</td></tr>)}{!fulfillments.length && <tr><td colSpan="5">No sales or price reviews yet.</td></tr>}</tbody></table></div>
+    <h2>Sale history and saved price reviews</h2><div className="lead-table-scroll"><table className="lead-items-table"><thead><tr><th>Review</th><th>Created</th><th>Total</th><th>Customer price approval</th><th>Sale / invoice</th></tr></thead><tbody>{fulfillments.map(sale => <tr key={sale.id}><td>#{sale.id}</td><td>{new Date(sale.createdAt).toLocaleString()}</td><td>{money(sale.pricing.netPayable)}</td><td>{sale.approvedAt ? "Recorded" : "Pending"}</td><td>{sale.orderId ? <Link to={`${base}/invoice/${sale.orderId}`}>Open invoice #{sale.orderId}</Link> : canSell && open ? <button disabled={busy} onClick={() => { setPrepared(sale); setApproved(false); }}>Open price review</button> : "No sale"}</td></tr>)}{!fulfillments.length && <tr><td colSpan="5">No sales or price reviews yet.</td></tr>}</tbody></table></div>
   </section>;
 }

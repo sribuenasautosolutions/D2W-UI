@@ -1,0 +1,28 @@
+/* Roles & Permissions. Colours and spacing come from styles/tokens.css. */
+
+.role-page { max-width: var(--page-max); margin: 0 auto; font-family: var(--app-font); color: var(--c-text); }
+.role-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+
+.role-list { list-style: none; margin: 0; padding: var(--sp-1); border: 1px solid var(--c-border); border-radius: var(--r-lg); max-height: 70vh; overflow-y: auto; }
+.role-item { display: flex; align-items: center; gap: var(--sp-3); width: 100%; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-md); background: transparent; color: var(--c-text); text-align: left; cursor: pointer; }
+.role-item:hover { background: var(--c-bg-soft); }
+.role-item[aria-current="true"] { background: var(--c-primary-soft); }
+
+.role-detail { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; padding: var(--card-pad); border: 1px solid var(--c-border); border-radius: var(--r-lg); }
+.role-detail h2 { font-size: 18px; font-weight: 600; }
+.role-muted { color: var(--c-text-muted); font-size: 12px; }
+.role-link { padding: 0; border: 0; background: transparent; color: var(--c-primary); font-size: 12px; font-weight: 600; cursor: pointer; }
+
+.role-modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--sp-3); }
+.role-module { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--c-border); border-radius: var(--r-md); }
+.role-module h4 { font-size: 13px; font-weight: 600; }
+.role-pill { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--sp-3); border: 1px dashed var(--c-border); border-radius: var(--r-full); background: transparent; color: var(--c-text-muted); font-size: 12px; }
+button.role-pill { cursor: pointer; }
+.role-pill--on { border-style: solid; border-color: var(--c-primary); background: var(--c-primary-soft); color: var(--c-primary-dark); font-weight: 600; }
+.role-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.role-end { justify-content: flex-end; flex-wrap: nowrap; }
+
+@media (max-width: 960px) {
+  .role-layout { grid-template-columns: minmax(0, 1fr); }
+  .role-list { max-height: 240px; }
+}

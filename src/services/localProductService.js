@@ -53,34 +53,6 @@ export const approveLocalProduct = async (
    MERGE PRODUCT
 ========================= */
 
-export const mergeLocalProduct = async (
-    approvalRequestId,
-    mergeData
-) => {
-
-    const response = await api.post(
-        `/local-products/${approvalRequestId}/merge`,
-        mergeData
-    );
-
-    return response.data;
-
-};
-
 /* =========================
    REJECT PRODUCT
 ========================= */
-
-export const rejectLocalProduct = async (
-    approvalRequestId,
-    rejectData
-) => {
-
-    const response = await api.post(
-        `/local-products/${approvalRequestId}/reject`,
-        rejectData
-    );
-
-    return response.data;
-
-};

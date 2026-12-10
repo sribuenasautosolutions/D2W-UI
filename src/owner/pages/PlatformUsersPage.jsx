@@ -1,45 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import {
-    Building2,
-    ChevronLeft,
-    ChevronRight,
-    Eye,
-    EyeOff,
-    KeyRound,
-    Mail,
-    Pencil,
-    Phone,
-    Plus,
-    Search,
-    ShieldCheck,
-    UserRound,
-    Users,
-    X,
-    CheckCircle2,
-    XCircle,
-    Check,
-    LoaderCircle,
-    Power,
-    MoreVertical,
-    Lock,
-    Trash2,
-    UsersRound,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Mail,
+  Pencil,
+  Phone,
+  Plus,
+  Search,
+  ShieldCheck,
+  UserRound,
+  X,
+  Power,
+  MoreVertical,
 } from "lucide-react";
 import api from "../../services/api";
 import { useAuth } from "../../auth/AuthContext";
-import { getActiveStoresCached } from "../../services/storeService";
 import toast from "react-hot-toast";
 
-const emptyForm = {
-    name: "",
-    email: "",
-    confirmEmail: "",
-    phone: "",
-    password: "",
-    roleId: "",
-    storeId: "",
-};
 
 function apiErrorMessage(error, fallback) {
     const data = error.response?.data;
@@ -133,7 +115,7 @@ function getRoleDisplay(roleName = "") {
 }
 
 function PlatformUsersPage() {
-    const { user: currentUser, hasPermission, hasAnyPermission, permissionsLoading } = useAuth();
+    const { user: currentUser, hasPermission, permissionsLoading } = useAuth();
     const isPlatformOwner = currentUser?.platformOwner === true;
     const navigate = useNavigate();
     // P1: platform user administration is Platform Owner-only; no role-name identity.
@@ -143,8 +125,6 @@ function PlatformUsersPage() {
     const canView = isPlatformSuperAdmin && hasPermission?.("EMPLOYEES.VIEW");
     const canCreateUser = isPlatformSuperAdmin && hasPermission?.("EMPLOYEES.CREATE");
     const canUpdateUser = isPlatformSuperAdmin && hasPermission?.("EMPLOYEES.UPDATE");
-    const canManageRoles = isPlatformSuperAdmin && hasPermission?.("ROLES.ASSIGN");
-    const canManageStoreAccess = isPlatformSuperAdmin && hasPermission?.("STORE_ACCESS.MANAGE");
 
     const [users, setUsers] = useState([]);
     const [selectedId, setSelectedId] = useState(null);
@@ -188,18 +168,8 @@ function PlatformUsersPage() {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
     // Configurable role assignments
-    const [assignOpen, setAssignOpen] = useState(false);
-    const [assignUser, setAssignUser] = useState(null);
-    const [assignments, setAssignments] = useState([]);
     const [allRoles, setAllRoles] = useState([]);
     const [availableRoles, setAvailableRoles] = useState([]);
-    const [assignUserStores, setAssignUserStores] = useState([]);
-    const [selectedRoleId, setSelectedRoleId] = useState("");
-    const [selectedAssignStoreId, setSelectedAssignStoreId] = useState("");
-    const [assignLoading, setAssignLoading] = useState(false);
-    const [assignSaving, setAssignSaving] = useState(false);
-    const [assignError, setAssignError] = useState("");
-    const [assignSuccess, setAssignSuccess] = useState("");
 
     // Close 3-dots menu on window click
     useEffect(() => {
@@ -208,19 +178,6 @@ function PlatformUsersPage() {
         return () => window.removeEventListener("click", handleOutsideClick);
     }, []);
 
-    const updateField = (field, value) => {
-        setForm((current) => ({
-            ...current,
-            [field]: value,
-        }));
-
-        setCreateFieldErrors((current) => {
-            if (!current[field]) return current;
-            const next = { ...current };
-            delete next[field];
-            return next;
-        });
-    };
 
     const loadUsers = async () => {
         const response = await api.get("/users");
@@ -312,7 +269,6 @@ function PlatformUsersPage() {
 
     const selectedUser = users.find((user) => user.id === selectedId) || null;
 
-    const activeUsers = users.filter((user) => user.active).length;
 
     const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
     const currentPage = Math.min(page, totalPages);
@@ -524,88 +480,16 @@ function PlatformUsersPage() {
     };
 
     // Configurable role assignments
-    const loadRoleAssignmentData = async (userId) => {
-        setAssignLoading(true);
-        setAssignError("");
 
-        try {
-            const [assignmentRes, rolesRes] = await Promise.all([
-                api.get(`/access-control/users/${userId}/assignments`),
-                api.get("/access-control/roles"),
-            ]);
 
-            setAssignments(Array.isArray(assignmentRes.data) ? assignmentRes.data : []);
-            const fetchedRoles = Array.isArray(rolesRes.data) ? rolesRes.data : [];
-            setAllRoles(fetchedRoles);
-            setAvailableRoles(
-                fetchedRoles.filter((r) => r.active && r.scope === "SYSTEM")
-            );
-        } catch (requestError) {
-            setAssignError(apiErrorMessage(requestError, "Unable to load role assignments"));
-        } finally {
-            setAssignLoading(false);
-        }
-    };
 
-    const openRoleAssignments = async (user) => {
-        if (!canManageRoles) return;
-        setAssignUser(user);
-        setAssignOpen(true);
-        setSelectedRoleId("");
-        setAssignments([]);
-        setAvailableRoles([]);
-        setAssignError("");
-        setAssignSuccess("");
-        await loadRoleAssignmentData(user.id);
-    };
 
-    const closeRoleAssignments = () => {
-        if (assignSaving) return;
-        setAssignOpen(false);
-        setAssignUser(null);
-        setAssignments([]);
-        setSelectedRoleId("");
-        setAssignError("");
-        setAssignSuccess("");
-    };
 
-    const selectedRoleObj = useMemo(
-        () => availableRoles.find((r) => String(r.id) === String(selectedRoleId)) || null,
-        [availableRoles, selectedRoleId]
-    );
 
-    const handleRoleSelectChange = (roleIdValue) => {
-        setSelectedRoleId(roleIdValue);
-        setAssignError("");
-        setAssignSuccess("");
-    };
-
-    const activeAssignedRoleIds = useMemo(
-        () =>
-            new Set(
-                assignments
-                    .filter((a) => a.active)
-                    .map((a) => String(a.roleId))
-            ),
-        [assignments]
-    );
-
-    const assignableRoles = useMemo(() => {
-        return availableRoles.filter((role) => {
-            if (activeAssignedRoleIds.has(String(role.id))) {
-                return false;
-            }
-            // Allow multiple SYSTEM roles
-            return true;
-        });
-    }, [availableRoles, activeAssignedRoleIds]);
 
     // P1 §11.4 (F5): SYSTEM roles of Platform Admins are managed only in the Platform Admin detail
     // view (/owner/platform-admins/:id). This page offers no SYSTEM role assignment controls.
 
-    const roleMeta = (roleId) => {
-        return allRoles.find((r) => String(r.id) === String(roleId)) || null;
-    };
 
     // Close 3-dots menu on window click
     useEffect(() => {
@@ -901,7 +785,6 @@ function PlatformUsersPage() {
                                             <td className="py-3.5 px-4 border-r border-slate-200/60">
                                                 {(() => {
                                                     const RoleIcon = getRoleIcon(user.roleName);
-                                                    const scopeBadge = user.storeId === null ? "SYSTEM" : "STORE";
                                                     return (
                                                         <div className="flex flex-col gap-1">
                                                             <span

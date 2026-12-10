@@ -19,6 +19,8 @@ import CustomerRequirementTable from "./CustomerRequirementTable";
 import ActivityLogStream from "./ActivityLogStream";
 import LostReasonPicker from "./LostReasonPicker";
 import { buildLostReason } from "./leadLostReasons";
+import useConfirm from "../../../components/ui/useConfirm";
+import { useAuth } from "../../../auth/AuthContext";
 
 const STATUS_OPTIONS = ["FOLLOW_UP", "WON", "LOST"];
 
@@ -90,6 +92,7 @@ export default function LeadFollowUpDrawer({
   onToggleCustomerEdit,
   onItemCountChange,
 }) {
+  const [confirm, confirmDialog] = useConfirm();
   const [fullLead, setFullLead] = useState(() => lead || null);
   const [loading, setLoading] = useState(() => !lead?.items?.length && !lead?.customerRequirement);
   const [busy, setBusy] = useState(false);
@@ -165,6 +168,12 @@ if (colTableStyle) {
 }
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  // Actions follow the permission the backend checks for them.
+  const { hasPermission } = useAuth();
+  const canUpdateLead = hasPermission("LEADS.UPDATE");
+  const canProcure = hasPermission("LEADS.PROCUREMENT");
+  const canEstimate = hasPermission("LEADS.ESTIMATE");
 
   /* The next date/time is persisted with each follow-up activity. */
   const [schedule, setSchedule] = useState({ followUpDate: "", followUpTime: "" });
@@ -373,6 +382,14 @@ if (colTableStyle) {
   const handleDeleteItem = async (item) => {
     if (!item?.id || busy) return;
 
+    const confirmed = await confirm({
+      title: "Delete item?",
+      message: `Delete ${item.requirement || item.productName || item.partNumber || "this item"}?`,
+      confirmLabel: "Delete item",
+      danger: true,
+    });
+    if (!confirmed) return;
+
     setBusy(true);
     setError("");
     setSuccess("");
@@ -496,6 +513,7 @@ if (colTableStyle) {
 
   return (
     <div className="fu-root lead-drawer-container">
+      {confirmDialog}
       {/* ======================= HEADER ======================= */}
       {!isWorkspaceEmbedded && (
         <header className="fu-header">
@@ -505,16 +523,18 @@ if (colTableStyle) {
               <div className="fu-title-row">
                 <h2>{leadNumber}</h2>
                 <span className="fu-badge">{items.length}</span>
-                <button
-                  type="button"
-                  className={`fu-icon-btn fu-edit-toggle${editingCustomer ? " is-active" : ""}`}
-                  onClick={toggleCustomerEdit}
-                  aria-pressed={editingCustomer}
-                  aria-label={editingCustomer ? "Finish editing customer info" : "Edit customer info"}
-                  title={editingCustomer ? "Done editing" : "Edit customer info"}
-                >
-                  {editingCustomer ? <Check size={15} /> : <Pencil size={14} />}
-                </button>
+                {canUpdateLead && (
+                  <button
+                    type="button"
+                    className={`fu-icon-btn fu-edit-toggle${editingCustomer ? " is-active" : ""}`}
+                    onClick={toggleCustomerEdit}
+                    aria-pressed={editingCustomer}
+                    aria-label={editingCustomer ? "Finish editing customer info" : "Edit customer info"}
+                    title={editingCustomer ? "Done editing" : "Edit customer info"}
+                  >
+                    {editingCustomer ? <Check size={15} /> : <Pencil size={14} />}
+                  </button>
+                )}
               </div>
             </div>
             <button type="button" className="fu-icon-btn" onClick={onClose} aria-label="Close follow-up drawer">
@@ -532,7 +552,7 @@ if (colTableStyle) {
           <section className="fu-info pd-card" aria-label="Customer details">
             <div className="pd-card-header-row">
               <h3 className="fu-section-title">Customer Info</h3>
-              {!isWorkspaceEmbedded && (
+              {!isWorkspaceEmbedded && canUpdateLead && (
                 <button
                   type="button"
                   className={`fu-icon-btn fu-edit-toggle${editingCustomer ? " is-active" : ""}`}
@@ -611,7 +631,7 @@ if (colTableStyle) {
             <div className="pd-req-wrapper">
               <CustomerRequirementTable
                 requirement={customerRequirement}
-                actions={
+                actions={canUpdateLead &&
                   <>
                     <button type="button" className="fu-btn fu-btn--outline fu-btn--sm"
                       disabled={busy || !items.length} onClick={() => setEditingRequirements(true)}>
@@ -806,16 +826,18 @@ if (colTableStyle) {
                         <td className="lpt-td">{(item.availabilityStatus || "—").replaceAll("_", " ")}</td>
                         <td className="lpt-td">{item.estimatedAvailabilityDate || "—"}</td>
                         <td className="lpt-td lpt-col-action">
-                          <button
-                            type="button"
-                            className="lpt-row-remove delete-icon-btn"
-                            onClick={() => handleDeleteItem(item)}
-                            disabled={busy}
-                            aria-label={`Delete item ${item.partNumber || index + 1}`}
-                            title="Delete item"
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          {canProcure && (
+                            <button
+                              type="button"
+                              className="lpt-row-remove delete-icon-btn"
+                              onClick={() => handleDeleteItem(item)}
+                              disabled={busy}
+                              aria-label={`Delete item ${item.partNumber || index + 1}`}
+                              title="Delete item"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -836,15 +858,19 @@ if (colTableStyle) {
           Close
         </button>
         <div className="fu-footer-primary">
-          <button type="button" className="fu-btn fu-btn--outline" onClick={confirmStatus}
-            disabled={busy || (!statusDirty && !scheduleDirty) || (statusDirty && status === "LOST" && !lostReason.trim())}>
-            {busy ? "Saving..." : "Save Changes"}
-          </button>
-          <button type="button" className="fu-btn fu-btn--primary" onClick={handleDownloadEstimation}
-            disabled={busy || downloading || items.length === 0}>
-            <Download size={14} />
-            {downloading ? "Preparing..." : "Download Estimation / Proforma (PDF)"}
-          </button>
+          {canUpdateLead && (
+            <button type="button" className="fu-btn fu-btn--outline" onClick={confirmStatus}
+              disabled={busy || (!statusDirty && !scheduleDirty) || (statusDirty && status === "LOST" && !lostReason.trim())}>
+              {busy ? "Saving..." : "Save Changes"}
+            </button>
+          )}
+          {canEstimate && (
+            <button type="button" className="fu-btn fu-btn--primary" onClick={handleDownloadEstimation}
+              disabled={busy || downloading || items.length === 0}>
+              <Download size={14} />
+              {downloading ? "Preparing..." : "Download Estimation / Proforma (PDF)"}
+            </button>
+          )}
         </div>
       </footer>
     </div>

@@ -58,17 +58,6 @@ export const amendInvoice = async (orderId, payload) => {
 };
 
 /**
- * GET /orders
- * Returns every order across all stores (list/report row shape).
- *
- * @returns {Promise<Array>} OrderListResponseDTO[]
- */
-export const getAllOrders = async () => {
-  const response = await apiclient.get("/orders");
-  return response.data;
-};
-
-/**
  * GET /orders/store/{storeId}
  * Returns every order placed at a specific store.
  *

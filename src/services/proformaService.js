@@ -7,7 +7,6 @@ export const saveProforma = async (payload) => (await apiclient.post("/proforma-
 export const updateProforma = async (id, payload) => (await apiclient.put(`/proforma-invoices/${id}`, payload)).data;
 export const calculateProformaPreview = async (payload) => (await apiclient.post("/proforma-invoices/calculation-preview", payload)).data;
 export const cancelProforma = async (id) => (await apiclient.post(`/proforma-invoices/${id}/cancel`)).data;
-export const previewProformaConversion = async (id) => (await apiclient.get(`/proforma-invoices/${id}/conversion-preview`)).data;
 export const convertProforma = async (id, payload) => (await apiclient.post(`/proforma-invoices/${id}/convert`, payload)).data;
 export const downloadProformaTemplate = async () =>
   (await apiclient.get("/proforma-invoices/import-template", { responseType: "blob" })).data;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle2, Search, X } from "lucide-react";
@@ -17,6 +17,7 @@ import {
 import { useAuth } from "../../../auth/AuthContext";
 
 import "./LeadCreate.css";
+import toast from "react-hot-toast";
 
 const EMPTY_CUSTOMER = {
     customerName: "",
@@ -73,7 +74,7 @@ function LeadCreateForm({
 }) {
     const isEditMode = mode === "edit";
     const navigate = useNavigate();
-    const { user, hasPermission, hasAnyPermission, hasPlatformStoreReach, activeStoreId, accessibleStores, storesLoading } = useAuth();
+    const { user, hasPermission, hasPlatformStoreReach, activeStoreId, accessibleStores, storesLoading } = useAuth();
 
     // Role used only for routing base path, not for authorization
     const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
@@ -389,18 +390,18 @@ function LeadCreateForm({
 
     const handleSaveCustomer = async () => {
         if (!selectedStoreId) {
-            alert("Select a store first.");
+            toast.error("Select a store first.");
             return;
         }
         const name = customerForm.customerName.trim();
         const mobile = customerForm.mobileNumber.trim();
 
         if (!name) {
-            alert("Customer name is required.");
+            toast.error("Customer name is required.");
             return;
         }
         if (!/^\d{10}$/.test(mobile)) {
-            alert("Enter a valid 10-digit mobile number.");
+            toast.error("Enter a valid 10-digit mobile number.");
             return;
         }
 
@@ -409,7 +410,7 @@ function LeadCreateForm({
             customerForm.gstRegistrationType === "REGISTERED";
 
         if (requiresGst && !/^[0-9A-Za-z]{15}$/.test(customerForm.gstin.trim())) {
-            alert("A valid 15-character GSTIN is required.");
+            toast.error("A valid 15-character GSTIN is required.");
             return;
         }
 
@@ -435,7 +436,7 @@ function LeadCreateForm({
             setCustomerModalOpen(false);
         } catch (error) {
             console.error("Unable to save customer:", error);
-            alert(
+            toast.error(
                 error?.response?.data?.message ||
                     error?.response?.data?.error ||
                     "Unable to save customer."
@@ -471,15 +472,15 @@ function LeadCreateForm({
         const mobile = salespersonForm.mobileNumber.trim();
 
         if (!selectedStoreId) {
-            alert("Select a store first.");
+            toast.error("Select a store first.");
             return;
         }
         if (!name) {
-            alert("Salesperson name is required.");
+            toast.error("Salesperson name is required.");
             return;
         }
         if (!/^\d{10}$/.test(mobile)) {
-            alert("Enter a valid 10-digit mobile number.");
+            toast.error("Enter a valid 10-digit mobile number.");
             return;
         }
 
@@ -495,7 +496,7 @@ function LeadCreateForm({
             setSalespersonModalOpen(false);
         } catch (error) {
             console.error("Unable to save salesperson:", error);
-            alert(
+            toast.error(
                 error?.response?.data?.message ||
                     error?.response?.data?.error ||
                     "Unable to save salesperson."
@@ -508,17 +509,17 @@ function LeadCreateForm({
     /* ============================== CREATE / UPDATE ============================== */
     const handleCreateLead = async () => {
         if (!selectedStoreId) {
-            alert("Select a store first.");
+            toast.error("Select a store first.");
             return;
         }
         if (!selectedCustomer) {
-            alert("Enter customer mobile number.");
+            toast.error("Enter customer mobile number.");
             return;
         }
 
         if (isEditMode) {
             if (!lead?.id) {
-                alert("Lead ID is missing.");
+                toast.error("Lead ID is missing.");
                 return;
             }
 
@@ -560,7 +561,7 @@ function LeadCreateForm({
                 if (typeof onClose === "function") onClose();
             } catch (error) {
                 console.error("Unable to update lead:", error);
-                alert(
+                toast.error(
                     error?.response?.data?.message ||
                         error?.response?.data?.error ||
                         "Unable to update lead."
@@ -597,7 +598,7 @@ function LeadCreateForm({
                 error?.response?.data?.error ||
                 "Unable to create lead.";
             if (typeof onToast === "function") onToast(createMessage, "error");
-            else alert(createMessage);
+            else toast.error(createMessage);
         } finally {
             setCreatingLead(false);
         }

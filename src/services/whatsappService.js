@@ -18,9 +18,3 @@ export const disconnectWhatsapp = async (storeId = null) => {
     const response = await api.post("/api/whatsapp/disconnect", null, withStore(storeId));
     return response.data;
 };
-
-// Super Admin only: connection state of every store.
-export const getWhatsappStores = async () => {
-    const response = await api.get("/api/whatsapp/stores");
-    return response.data;
-};

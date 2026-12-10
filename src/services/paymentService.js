@@ -13,10 +13,6 @@ export const addPayment = async (salesPaymentCreateDTO) => {
   return response.data;
 };
 
-export const getPaymentsByOrder = async (orderId) => {
-  const response = await apiclient.get(`/sales-payments/order/${orderId}`);
-  return response.data;
-};
 // POS preview is read-only; checkout commits invoice, stock and payment together.
 export const previewPosPayment = async (request) => {
   const response = await apiclient.post("/orders/pos/payment-preview", request);

@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus, Search, ShieldCheck, Trash2, X, Eye, Building2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search, Trash2, X, Eye, Building2 } from "lucide-react";
 import { useAuth } from "../../auth/AuthContext";
 import api from "../../services/api";
 import toast from "react-hot-toast";
+import useConfirm from "../../components/ui/useConfirm";
 
 const emptyOrg = { name: "" };
 
 function PlatformAdminPage() {
+    const [confirm, confirmDialog] = useConfirm();
     const { user: currentUser, hasPermission } = useAuth();
     const isPlatformOwner = currentUser?.platformOwner === true;
 
     const [organizations, setOrganizations] = useState([]);
     const [selectedId, setSelectedId] = useState(null);
     const [detailsDrawerOpen, setDetailsDrawerOpen] = useState(false);
-    const [modal, setModal] = useState(null);
     const [form, setForm] = useState(emptyOrg);
     const [editForm, setEditForm] = useState(null);
     const [editOrg, setEditOrg] = useState(null);
@@ -183,7 +184,14 @@ function PlatformAdminPage() {
     };
 
     const deleteOrganization = async (org) => {
-        if (!confirm(`Delete organization "${org.name}"? This action cannot be undone.`)) return;
+        const confirmed = await confirm({
+            title: "Delete Organization permanently",
+            message: `Delete organization "${org.name}"? This action cannot be undone.`,
+            confirmLabel: "Delete Organization",
+            danger: true,
+            requireText: org.name,
+        });
+        if (!confirmed) return;
         try {
             await api.delete(`/access-control/organizations/${org.id}`);
             toast.success("Organization deleted");
@@ -193,10 +201,6 @@ function PlatformAdminPage() {
         }
     };
 
-    const orgName = (orgId) => {
-        const org = organizations.find((item) => String(item.id) === String(orgId));
-        return org?.name || `Organization #${orgId}`;
-    };
 
     return (
         <div className="w-full max-w-[1580px] mx-auto px-4 sm:px-6 py-6 font-sans text-slate-800 antialiased bg-white min-h-screen">
@@ -398,6 +402,7 @@ function PlatformAdminPage() {
                     </div>
                 </div>
             )}
+            {confirmDialog}
         </div>
     );
 }

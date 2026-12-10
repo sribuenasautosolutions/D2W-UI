@@ -11,13 +11,6 @@ const emptyVendor = {
     gstNumber: "", state: "", pincode: "", address: "",
 };
 
-function getUser() {
-    try {
-        return JSON.parse(localStorage.getItem("user")) || {};
-    } catch {
-        return {};
-    }
-}
 
 // GST is treated as a free-form string, not a strict GSTIN structure:
 // letters and numbers only, up to 15 characters, blank allowed.
@@ -33,7 +26,7 @@ function csvValue(value) {
 }
 
 export default function VendorsSection() {
-    const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach, activeStoreId } = useAuth();
+    const { user, hasPermission, hasPlatformStoreReach, activeStoreId } = useAuth();
     const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
     // Pure permission-based authorization for vendor management
     const canManageVendors = hasPermission?.("VENDORS.MANAGE");

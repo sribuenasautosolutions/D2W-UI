@@ -1,8 +1,9 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { resolveAuthContextFlags } from "../utils/navigationResolver";
+import { PageSkeleton } from "../components/ui/StateViews";
 
-function ProtectedRoute({ children, requiredPermissions, requiredAllPermissions, allowOrgAdminAppointment = false, allowPrimaryAdmin = false }) {
+function ProtectedRoute({ children, requiredPermissions, requiredAllPermissions, allowOrgAdminAppointment = false, allowPrimaryAdmin = false, allowPlatformOwner = false, allowPlatformUserDirectory = false, requireFlag }) {
 
     const { user, permissions, platformScope, permissionsLoading, scopeLoading, storesLoading, hasAnyPermission, hasPermission } = useAuth();
 
@@ -17,7 +18,7 @@ function ProtectedRoute({ children, requiredPermissions, requiredAllPermissions,
     // for the selected store) is the single source of truth here, exactly as on the backend.
 
     if (permissionsLoading || scopeLoading || storesLoading) {
-        return <div role="status" style={{ padding: "24px", textAlign: "center" }}>Loading permissions…</div>;
+        return <PageSkeleton />;
     }
 
     const hasPermissionRestriction =
@@ -34,13 +35,20 @@ function ProtectedRoute({ children, requiredPermissions, requiredAllPermissions,
     const routeFlags = resolveAuthContextFlags({ user, permissions, platformScope });
     const appointmentAllowed =
         allowOrgAdminAppointment === true && routeFlags.canAppointOrgAdmins === true;
-    // Narrow, opt-in exception used only by the Organization Admin route: an active Organization
-    // Primary Admin enters through its organization-admin authority (backend re-checks every call).
+    // Narrow, opt-in exception (Organization Admin and Product Approval routes): an active
+    // Organization Primary Admin enters through its organization-admin authority (backend re-checks).
     const primaryAdminAllowed =
         allowPrimaryAdmin === true && routeFlags.isActivePrimaryAdmin === true;
 
     if (hasPermissionRestriction) {
-        if (!permissionAllowed && !appointmentAllowed && !primaryAdminAllowed) {
+        // Opt-in (Product Approval and Users): the Platform Owner's authority needs no listed permission.
+        const platformOwnerAllowed = allowPlatformOwner === true && routeFlags.isPlatformOwner === true;
+        // Opt-in (Users): a scoped Platform Admin with STORES.VIEW or STORE_ACCESS.MANAGE.
+        const userDirectoryAllowed =
+            allowPlatformUserDirectory === true && routeFlags.canViewPlatformUserDirectory === true;
+
+        if (!permissionAllowed && !appointmentAllowed && !primaryAdminAllowed && !platformOwnerAllowed
+            && !userDirectoryAllowed) {
             return <Navigate to="/unauthorized" replace />;
         }
     }
@@ -50,6 +58,11 @@ function ProtectedRoute({ children, requiredPermissions, requiredAllPermissions,
     // appointment / primary-admin exception applies. The backend still authorizes every call.
     if (Array.isArray(requiredAllPermissions) && requiredAllPermissions.length > 0
         && !requiredAllPermissions.every((code) => hasPermission(code))) {
+        return <Navigate to="/unauthorized" replace />;
+    }
+
+    // Routes gated by a scope rule (not a single permission) name the resolver flag that must be true.
+    if (requireFlag && routeFlags[requireFlag] !== true) {
         return <Navigate to="/unauthorized" replace />;
     }
 

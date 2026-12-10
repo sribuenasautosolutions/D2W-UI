@@ -13,12 +13,6 @@ export const getStoreDashboard = async (storeId) => {
   return response.data;
 };
 
-// Left-panel product list, scoped to this store only.
-export const getStoreInventory = async (storeId) => {
-  const response = await api.get(`/store-inventory/store/${storeId}`);
-  return response.data;
-};
-
 export const getCurrentStockPage = async (storeId, filters = {}, signal) => {
   const url = storeId ? `/store-inventory/store/${storeId}/paged` : `/store-inventory/paged`;
   const response = await api.get(url, {
@@ -73,13 +67,6 @@ export const updateInventoryPrices = async (inventoryId, payload) => {
 
 export const updateInventoryBatch = async (batchId, payload) => {
   const response = await api.patch(`/store-inventory/batches/${batchId}`, payload);
-  return response.data;
-};
-
-// Transactions tab — history of stock movement for this product.
-export const getTransactionsByProduct = async (productId, storeId) => {
-  // P3 (L4): the backend requires an explicit storeId for product transaction history.
-  const response = await api.get(`/inventory-transactions/product/${productId}`, { params: { storeId } });
   return response.data;
 };
 

@@ -50,14 +50,6 @@ export const getCustomerDetails = async (customerId) => {
     return response.data;
 };
 
-export const getCustomerOrders = async (customerId) => {
-    const response = await api.get(
-        `/reports/customers/${customerId}/orders`
-    );
-
-    return response.data;
-};
-
 export const searchCustomersByStore = async (storeId, search = "") => {
     const response = await api.get("/customers/search", {
         params: { storeId, search },

@@ -923,18 +923,163 @@ input:focus-visible {
     }
 }
 
+/* Shown only on small screens (see below). */
+.pos-cart-bar,
+.pos-cart-backdrop,
+.cart-close-btn {
+    display: none;
+}
+
 @media (max-width: 900px) {
-    .cart-panel {
-        flex: 0 0 30%;
-        max-width: 30%;
+    .pos-wrap {
+        height: 100dvh;
     }
 
+    /* Products take the full width. */
     .pos-main {
-        flex: 0 0 70%;
-        max-width: 70%;
+        flex: 1 1 100%;
+        max-width: 100%;
+    }
+
+    /* The cart slides up from the bottom. */
+    .cart-panel {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 80dvh;
+        max-width: none;
+        z-index: var(--z-sheet);
+        border-left: 0;
+        border-radius: var(--r-xl) var(--r-xl) 0 0;
+        box-shadow: var(--shadow-panel);
+        transform: translateY(100%);
+        visibility: hidden;
+        transition: transform 0.2s ease, visibility 0.2s;
+    }
+
+    .cart-panel--open {
+        transform: translateY(0);
+        visibility: visible;
+    }
+
+    .pos-cart-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: calc(var(--z-sheet) - 1);
+        background: var(--c-overlay);
+    }
+
+    .cart-close-btn {
+        display: inline-block;
+        padding: 0 var(--sp-3);
+        border: 1px solid var(--c-border);
+        border-radius: var(--r-md);
+        background: var(--c-bg);
+        color: var(--c-text);
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .cart-header {
+        gap: var(--sp-3);
+    }
+
+    .cart-title {
+        flex: 1;
+    }
+
+    .pos-cart-bar {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--sp-3);
+        width: 100%;
+        min-height: 56px;
+        padding: var(--sp-2) var(--sp-4);
+        padding-bottom: max(var(--sp-2), env(safe-area-inset-bottom));
+        border: 0;
+        background: var(--c-primary);
+        color: var(--c-on-primary);
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .pos-cart-bar span {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--sp-2);
+    }
+
+    /* Top bar rows: logo and vehicle, then account buttons, then search. */
+    .pos-topbar {
+        flex-wrap: wrap;
+        height: auto;
+        padding: var(--sp-2) var(--sp-3);
+    }
+
+    .pos-logo {
+        order: 1;
+    }
+
+    .vehicle-wrap {
+        order: 2;
+        margin-left: auto;
+    }
+
+    .pos-nav-right {
+        order: 3;
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        min-width: 0;
+    }
+
+    .pos-nav-right button {
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+
+    .search-wrap {
+        order: 4;
+        flex: 1 1 260px;
+        min-width: 0;
     }
 
     .search-wrap-limited {
         max-width: none;
+    }
+
+    .nav-cart-icon {
+        display: none;
+    }
+
+    .vehicle-menu {
+        width: min(300px, calc(100vw - 24px));
+    }
+
+    .store-menu {
+        position: fixed;
+        top: 56px;
+        left: var(--sp-3);
+        right: var(--sp-3);
+        width: auto;
+        max-height: 60dvh;
+        overflow-y: auto;
+    }
+
+    /* Touch targets. */
+    .pos-wrap button,
+    .pos-wrap .pos-search-input,
+    .pos-wrap select {
+        min-height: var(--touch-min);
+    }
+
+    .pos-wrap .qty-btn,
+    .pos-wrap .cart-item-delete {
+        min-width: var(--touch-min);
     }
 }

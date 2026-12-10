@@ -15,7 +15,6 @@ import {
     ShoppingCart,
     SlidersHorizontal,
     Truck,
-    UserCog,
     UserRound,
     UsersRound,
 } from "lucide-react";
@@ -40,36 +39,6 @@ export const NAVIGATION_SECTIONS = [
                 icon: House,
                 to: "/owner/platform-dashboard",
                 visibility: { platformOwnerOnly: true },
-            },
-            {
-                id: "platform-organizations",
-                type: "link",
-                label: "Organizations",
-                icon: ShieldCheck,
-                to: "/owner/platform-admin",
-                visibility: {
-                    platformOwnerOnly: true,
-                    allPermissions: ["STORES.UPDATE", "STORES.VIEW"],
-                },
-            },
-            {
-                id: "platform-admins",
-                type: "link",
-                label: "Platform Admins",
-                icon: UserCog,
-                to: "/owner/platform-admins",
-                visibility: { platformOwnerOnly: true },
-            },
-            {
-                id: "platform-users",
-                type: "link",
-                label: "Platform Users",
-                icon: UsersRound,
-                to: "/owner/platform-users",
-                visibility: {
-                    platformOwnerOnly: true,
-                    allPermissions: ["EMPLOYEES.VIEW"],
-                },
             },
         ],
     },
@@ -101,7 +70,7 @@ export const NAVIGATION_SECTIONS = [
                 icon: Boxes,
                 to: "/owner/products",
                 visibility: {
-                    allPermissions: ["CATALOGUE.VIEW"],
+                    anyPermissions: ["CATALOGUE.VIEW", "CATALOGUE.CREATE", "CATALOGUE.UPDATE"],
                 },
             },
             {
@@ -112,6 +81,8 @@ export const NAVIGATION_SECTIONS = [
                 to: "/owner/product-approval",
                 visibility: {
                     allPermissions: ["LOCAL_PRODUCTS.APPROVE"],
+                    allowPrimaryAdmin: true,
+                    allowPlatformOwner: true,
                 },
             },
             {
@@ -260,6 +231,17 @@ export const NAVIGATION_SECTIONS = [
                 ],
             },
             {
+                id: "customers",
+                type: "link",
+                label: "Customers",
+                icon: UsersRound,
+                to: (flags) => (flags.isSystemWorkspace ? "/owner/customers" : "/store/customers"),
+                visibility: {
+                    requiresOperationalStore: true,
+                    allPermissions: ["CUSTOMERS.VIEW"],
+                },
+            },
+            {
                 id: "reports",
                 type: "link",
                 label: "Reports",
@@ -291,26 +273,21 @@ export const NAVIGATION_SECTIONS = [
                 icon: UserRound,
                 to: "/owner/users",
                 visibility: {
-                    systemWorkspaceOnly: true,
                     allPermissions: ["EMPLOYEES.VIEW"],
+                    // Matches the /owner/users route guard.
+                    allowPlatformOwner: true,
+                    allowPrimaryAdmin: true,
+                    allowPlatformUserDirectory: true,
                 },
             },
             {
-                id: "organization-admin",
+                id: "organizations",
                 type: "link",
-                label: "Organization Admin",
-                icon: Building2,
-                to: "/owner/organization-admin",
-                visibility: {
-                    orgAdminOrSystemOrgScope: true,
-                    allPermissions: ["EMPLOYEES.VIEW"],
-                    // Also shown to an ACTIVE Platform Admin with appointment delegation and an
-                    // active organization scope (appointment-only view; no EMPLOYEES.VIEW needed).
-                    allowOrgAdminAppointment: true,
-                    // Also shown to an active Organization Primary Admin (organization-admin
-                    // authority; no STORE-scoped EMPLOYEES.VIEW needed).
-                    allowPrimaryAdmin: true,
-                },
+                label: "Organizations",
+                icon: ShieldCheck,
+                to: "/owner/organizations",
+                // Matches the /owner/organizations route guard.
+                visibility: { organizationWorkspaceOnly: true },
             },
             {
                 id: "system-roles",
@@ -328,17 +305,6 @@ export const NAVIGATION_SECTIONS = [
         id: "team",
         label: "Team",
         items: [
-            {
-                id: "store-users",
-                type: "link",
-                label: "Employees",
-                icon: UserRound,
-                to: "/store/users",
-                visibility: {
-                    nonSystemTeamOnly: true,
-                    allPermissions: ["EMPLOYEES.VIEW"],
-                },
-            },
             {
                 id: "store-roles",
                 type: "link",

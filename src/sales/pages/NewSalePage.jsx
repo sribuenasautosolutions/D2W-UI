@@ -15,9 +15,20 @@ import {
 } from "../../services/proformaService";
 
 import {
-  AlertCircle, AlertTriangle, Calendar, CheckCircle2, Clock,
-  ChevronDown, IndianRupee, Info, Loader2, Pencil, Percent,
-  Plus, RotateCcw, Search, Store, Trash2, Upload, X,
+  AlertCircle,
+  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  Info,
+  Loader2,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  Store,
+  Trash2,
+  Upload,
+  X,
 } from "lucide-react";
 
 import {
@@ -129,10 +140,6 @@ const normalizeGstPercentage = (value) => {
   return 0;
 };
 
-const normalizePartNumber = (val) =>
-  String(val || "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
 
 /* =========================================================
    FRONTEND GST TYPE -> BACKEND GST TYPE
@@ -161,59 +168,6 @@ const toBackendGstType = (gstType, gstPercentage) => {
 
   return "NONE";
 };
-function DiscountTypeMenu({ value, onChange }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (e) => {
-      if (!ref.current?.contains(e.target)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
-
-  const Icon = value === "AMOUNT" ? IndianRupee : Percent;
-
-  return (
-    <div className="ns-dmenu" ref={ref}>
-      <button
-        type="button"
-        className="ns-dmenu-btn"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label="Discount type"
-      >
-        <Icon size={12} />
-        <ChevronDown size={11} />
-      </button>
-      {open && (
-        <div className="ns-dmenu-list" role="listbox">
-          {[
-            ["PERCENT", "Percentage", Percent],
-            ["AMOUNT", "Amount", IndianRupee],
-          ].map(([mode, label, Ico]) => (
-            <button
-              key={mode}
-              type="button"
-              role="option"
-              aria-selected={value === mode}
-              className={value === mode ? "active" : ""}
-              onClick={() => {
-                onChange(mode);
-                setOpen(false);
-              }}
-            >
-              <Ico size={12} /> {label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 function defaultValidatePrices(row, errors) {
   (row.enteredPriceFields || []).forEach((field) => {
     if (!Number.isFinite(Number(row[field])) || Number(row[field]) <= 0)
@@ -570,21 +524,6 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     );
   };
 
-  const handlePriceModeChange = (nextMode) => {
-    setColumnPriceMode(nextMode);
-    setItems((current) =>
-      current.map((item) => {
-        if (item.isManualPriceOverride || !item.sellingPrice || Number(item.sellingPrice) <= 0) {
-          return item;
-        }
-        const gstPct = Number(item.gstPercentage ?? defaultGstPercentage ?? 0);
-        const autoMrp = nextMode === "GST_INCLUSIVE"
-          ? item.sellingPrice
-          : calculateMrpFromRate(item.sellingPrice, gstPct);
-        return { ...item, mrp: autoMrp };
-      }),
-    );
-  };
 
   /* =====================================================
        STOCK SEARCH (used by the in-table row search)
@@ -1091,11 +1030,6 @@ export default function NewSalePage({ documentMode = "SALE" }) {
       );
     }
   };
-  const openAddItem = () => {
-  if (!selectedStoreId) return;
-  setRowSearch(null);
-  setAddItemOpen(true);
-};
 
 const handleItemCreated = async (result, submitted) => {
   setAddItemOpen(false);
@@ -1199,27 +1133,6 @@ const handleItemCreated = async (result, submitted) => {
     );
   };
 
-  const updateAllocatedQuantity = (itemIndex, allocatedQuantity, value) => {
-    const requestedAllocation = Math.floor(Number(value));
-    if (!Number.isFinite(requestedAllocation) || requestedAllocation < 1)
-      return;
-
-    setItems((current) =>
-      current.map((item, index) => {
-        if (index !== itemIndex) return item;
-
-        const currentTotal = Number(item.quantity ?? 0);
-        const availableQuantity = Number(item.availableQuantity ?? 0);
-        const requestedTotal =
-          currentTotal - Number(allocatedQuantity ?? 0) + requestedAllocation;
-
-        return {
-          ...item,
-          quantity: Math.min(Math.max(1, requestedTotal), availableQuantity),
-        };
-      }),
-    );
-  };
 
   /* Bidirectional MRP <-> Rate calculation based on GST percentage:
    * Rate = MRP / (1 + GST% / 100)
@@ -1857,13 +1770,6 @@ const handleItemCreated = async (result, submitted) => {
 
   const openCustomerModal = (customer = null, prefillMobile = "") => {
     setEditingCustomer(customer);
-    const legal = customer?.legalName || customer?.customerName || "";
-    const trade =
-      customer?.legalName &&
-      customer?.customerName &&
-      customer.legalName !== customer.customerName
-        ? customer.customerName
-        : customer?.tradeName || "";
 
     setCustomerForm(
       customer
@@ -1922,10 +1828,6 @@ const handleItemCreated = async (result, submitted) => {
     if (!/^\d{10}$/.test(customerForm.mobileNumber))
       return toast.warning("Enter a valid 10-digit mobile number.");
 
-    const isRegistered =
-      customerForm.gstRegistrationType !== "UNREGISTERED" ||
-      Boolean(customerForm.gstin?.trim()) ||
-      isProforma;
 
     if (
       customerForm.gstRegistrationType !== "UNREGISTERED" &&

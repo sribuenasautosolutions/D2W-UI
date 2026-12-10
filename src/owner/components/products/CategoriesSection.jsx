@@ -10,8 +10,11 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import api from "../../../services/api";
+import { useAuth } from "../../../auth/AuthContext";
 
 function CategoriesSection() {
+  const { hasPermission } = useAuth();
+  const canCreate = hasPermission("CATALOGUE.CREATE");
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -151,12 +154,16 @@ function CategoriesSection() {
           <p style={S.subtitle}>Manage category hierarchy — parents and sub-categories.</p>
         </div>
         <div style={{ display: "flex", gap: 10 }}>
+          {canCreate && (
           <button style={S.secondaryBtn} onClick={() => setShowBulkModal(true)}>
             <UploadCloud size={15} /> Bulk Upload
           </button>
+          )}
+          {canCreate && (
           <button style={S.primaryBtn} onClick={() => setShowAddModal(true)}>
             <Plus size={15} /> Add Category
           </button>
+          )}
         </div>
       </div>
 

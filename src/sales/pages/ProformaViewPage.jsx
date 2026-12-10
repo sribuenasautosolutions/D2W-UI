@@ -1,5 +1,5 @@
 import { ProductUnitLabel } from "../../components/ProductUnitFields";
-import InvoiceThemeSwitch, { useInvoiceTheme, SaleDocumentSheet } from "../../components/InvoiceThemeSwitch";
+import { useInvoiceTheme, SaleDocumentSheet } from "../../components/InvoiceThemeSwitch";
 import { printCleanDocument } from "../../utils/cleanPrint";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -136,7 +136,7 @@ export default function ProformaViewPage() {
   const { hasPermission } = useAuth();
   const canEditProforma = hasPermission?.("PROFORMA.CREATE") === true;
   const canConvertProforma = hasPermission?.("PROFORMA.CONVERT") === true && hasPermission?.("SALES.CREATE") === true;
-  const { themeKey, setTheme } = useInvoiceTheme();
+  const { themeKey } = useInvoiceTheme();
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

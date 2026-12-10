@@ -6,6 +6,7 @@ import logo from "../assets/NEW LOGO D2W.png";
 import { useAuth } from "../auth/AuthContext";
 import { NAVIGATION_SECTIONS } from "../config/navigationConfig";
 import { resolveNavigation } from "../utils/navigationResolver";
+import useMediaQuery from "../utils/useMediaQuery";
 import "../owner/components/Sidebar.css";
 
 function NavLabel({ collapsed, children }) {
@@ -16,6 +17,14 @@ function NavLabel({ collapsed, children }) {
     );
 }
 
+function readSavedCollapsed() {
+    try {
+        return localStorage.getItem("sidebar-collapsed") === "true";
+    } catch {
+        return false;
+    }
+}
+
 function GlobalSidebar() {
     const {
         user,
@@ -23,8 +32,6 @@ function GlobalSidebar() {
         activeStoreId,
         platformScope,
         accessibleStores,
-        storesLoading,
-        switchActiveStore,
         logoutSession,
     } = useAuth();
     const location = useLocation();
@@ -51,24 +58,31 @@ function GlobalSidebar() {
         return initial;
     });
 
-    const [collapsed, setCollapsed] = useState(() => {
-        try {
-            return localStorage.getItem("sidebar-collapsed") === "true";
-        } catch {
-            return false;
-        }
-    });
+    // On small screens the sidebar starts closed, and the saved desktop choice is left alone.
+    const isSmallScreen = useMediaQuery("(max-width: 768px)");
+    const [collapsed, setCollapsed] = useState(() => isSmallScreen || readSavedCollapsed());
+
+    useEffect(() => {
+        setCollapsed(isSmallScreen || readSavedCollapsed());
+    }, [isSmallScreen]);
 
     const [openFlyout, setOpenFlyout] = useState(null);
     const [flyoutRect, setFlyoutRect] = useState(null);
 
-    useEffect(() => {
+    const toggleSidebar = () => {
+        const next = !collapsed;
+        setCollapsed(next);
+        if (isSmallScreen) return;
         try {
-            localStorage.setItem("sidebar-collapsed", String(collapsed));
+            localStorage.setItem("sidebar-collapsed", String(next));
         } catch {
             // Ignore storage errors
         }
-    }, [collapsed]);
+    };
+
+    const closeAfterChoice = () => {
+        if (isSmallScreen) setCollapsed(true);
+    };
 
     useEffect(() => {
         setOpenGroups((prev) => {
@@ -153,12 +167,19 @@ function GlobalSidebar() {
     // Descriptive label only — never used for authorization or routing.
     const roleLabel = user?.role || "User";
 
-    const availableStores = Array.isArray(accessibleStores) ? accessibleStores : [];
-    const showStoreSwitcher =
-        !collapsed &&
-        (storesLoading ||
-            availableStores.length > 1 ||
-            ((flags.isPlatformOwner || flags.isPlatformAdmin) && availableStores.length > 0));
+    // Daily-work menus need a selected store in which the account has permissions.
+    const hasDailyWork = sections.some((section) =>
+        section.items.some((item) =>
+            ["operational-dashboard", "inventory", "purchases", "sales", "customers", "reports"].includes(item.id)
+        )
+    );
+    let menuNotice = "";
+    const quietForOwner = flags.isPlatformOwner && !flags.canAccessOperationalStore;
+    if (flags.isSystemWorkspace && !hasDailyWork && !quietForOwner) {
+        menuNotice = flags.canAccessOperationalStore
+            ? "Your account has no daily-work permissions in this store."
+            : "No store selected. Choose one at the top of the page to see daily-work menus.";
+    }
 
     const linkStyle = (isActive) => ({
         display: "flex",
@@ -291,7 +312,7 @@ function GlobalSidebar() {
                     <button
                         type="button"
                         className="sidebar-toggle-btn"
-                        onClick={() => setCollapsed((value) => !value)}
+                        onClick={toggleSidebar}
                         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                         title={collapsed ? "Expand" : "Collapse"}
                     >
@@ -327,6 +348,7 @@ function GlobalSidebar() {
                                             to={item.to}
                                             aria-current={item.active ? "page" : undefined}
                                             style={linkStyle(item.active)}
+                                            onClick={closeAfterChoice}
                                             title={collapsed ? item.label : undefined}
                                         >
                                             <Icon size={17} />
@@ -373,6 +395,7 @@ function GlobalSidebar() {
                                                             to={child.to}
                                                             aria-current={child.active ? "page" : undefined}
                                                             style={childLinkStyle(child.active)}
+                                                            onClick={closeAfterChoice}
                                                         >
                                                             <ChildIcon size={15} />
                                                             <span>{child.label}</span>
@@ -386,9 +409,12 @@ function GlobalSidebar() {
                             })}
                         </div>
                     ))}
+                    {menuNotice && !collapsed && (
+                        <p className="sidebar-menu-notice" role="status">{menuNotice}</p>
+                    )}
                 </nav>
 
-                {/* Footer profile & Store switcher */}
+                {/* Footer profile */}
                 <div
                     style={{
                         borderTop: "1px solid #1E293B",
@@ -417,60 +443,6 @@ function GlobalSidebar() {
                         </Link>
                     ) : (
                         <div>
-                            {showStoreSwitcher && (
-                                <div style={{ marginBottom: "8px" }}>
-                                    <label
-                                        htmlFor="global-sidebar-store-select"
-                                        style={{
-                                            fontSize: "10px",
-                                            color: "#94A3B8",
-                                            display: "block",
-                                            marginBottom: "3px",
-                                            textTransform: "uppercase",
-                                            letterSpacing: "0.5px",
-                                        }}
-                                    >
-                                        Active Store
-                                    </label>
-                                    {storesLoading ? (
-                                        <div style={{ fontSize: "11px", color: "#94A3B8", padding: "4px 2px" }}>
-                                            Loading stores…
-                                        </div>
-                                    ) : availableStores.length === 0 ? (
-                                        <div style={{ fontSize: "11px", color: "#94A3B8", padding: "4px 2px" }}>
-                                            No active stores
-                                        </div>
-                                    ) : (
-                                        <select
-                                            id="global-sidebar-store-select"
-                                            value={activeStoreId ?? ""}
-                                            onChange={(e) =>
-                                                switchActiveStore(e.target.value ? Number(e.target.value) : null)
-                                            }
-                                            style={{
-                                                width: "100%",
-                                                background: "#111827",
-                                                color: "#F8FAFC",
-                                                border: "1px solid #1E293B",
-                                                borderRadius: "6px",
-                                                padding: "4px 8px",
-                                                fontSize: "11px",
-                                                cursor: "pointer",
-                                            }}
-                                        >
-                                            {activeStoreId == null && (
-                                                <option value="">Select a store…</option>
-                                            )}
-                                            {availableStores.map((st) => (
-                                                <option key={st.id} value={st.id}>
-                                                    {st.storeName} ({st.storeCode || "—"})
-                                                </option>
-                                            ))}
-                                        </select>
-                                    )}
-                                </div>
-                            )}
-
                             <div
                                 style={{
                                     display: "grid",

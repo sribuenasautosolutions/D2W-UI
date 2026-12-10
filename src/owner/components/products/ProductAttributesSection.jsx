@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Plus, Save, X } from "lucide-react";
 import api from "../../../services/apiclient";
+import { useAuth } from "../../../auth/AuthContext";
 
 const EMPTY = { attributeName: "", attributeCode: "", inputType: "TEXT", unit: "", description: "", optionsText: "", active: true, requiredForCategory: false };
 
 function ProductAttributesSection() {
+    const { hasPermission } = useAuth();
+    const canCreate = hasPermission("CATALOGUE.CREATE");
+    const canUpdate = hasPermission("CATALOGUE.UPDATE");
     const [attributes, setAttributes] = useState([]);
     const [categories, setCategories] = useState([]);
     const [categoryId, setCategoryId] = useState("");
@@ -148,23 +152,24 @@ function ProductAttributesSection() {
                     </select>
                 </label>
                 <div className="items-spec-admin-table-wrap"><table className="items-table">
-                    <thead><tr><th>Use</th><th>Attribute</th><th>Required</th><th>Order</th><th>Actions</th></tr></thead>
+                    <thead><tr><th>Use</th><th>Attribute</th><th>Required</th><th>Order</th>{canUpdate && <th>Actions</th>}</tr></thead>
                     <tbody>{attributes.map((item) => {
                         const mapping = mappings[item.id] || {};
                         return <tr key={item.id}>
-                            <td><input type="checkbox" disabled={!item.active} checked={Boolean(mapping.mapped)} onChange={(e) => toggleMapping(item.id, "mapped", e.target.checked)} /></td>
+                            <td><input type="checkbox" disabled={!canUpdate || !item.active} checked={Boolean(mapping.mapped)} onChange={(e) => toggleMapping(item.id, "mapped", e.target.checked)} /></td>
                             <td>{item.attributeName} <small>{item.inputType}{item.unit ? ` · ${item.unit}` : ""}{!item.active ? " · inactive" : ""}</small></td>
-                            <td><input type="checkbox" disabled={!mapping.mapped} checked={Boolean(mapping.required)} onChange={(e) => toggleMapping(item.id, "required", e.target.checked)} /></td>
-                            <td><input className="items-input-sm" type="number" min="0" disabled={!mapping.mapped} value={mapping.displayOrder ?? 0} onChange={(e) => toggleMapping(item.id, "displayOrder", e.target.value)} /></td>
-                            <td><button type="button" className="items-btn-ghost" onClick={() => editAttribute(item)}>Edit</button>
-                                <button type="button" className="items-btn-ghost" onClick={() => setStatus(item)}>{item.active ? "Deactivate" : "Activate"}</button></td>
+                            <td><input type="checkbox" disabled={!canUpdate || !mapping.mapped} checked={Boolean(mapping.required)} onChange={(e) => toggleMapping(item.id, "required", e.target.checked)} /></td>
+                            <td><input className="items-input-sm" type="number" min="0" disabled={!canUpdate || !mapping.mapped} value={mapping.displayOrder ?? 0} onChange={(e) => toggleMapping(item.id, "displayOrder", e.target.value)} /></td>
+                            {canUpdate && <td><button type="button" className="items-btn-ghost" onClick={() => editAttribute(item)}>Edit</button>
+                                <button type="button" className="items-btn-ghost" onClick={() => setStatus(item)}>{item.active ? "Deactivate" : "Activate"}</button></td>}
                         </tr>;
                     })}</tbody>
                 </table></div>
-                <button className="items-btn-primary" disabled={saving} onClick={saveMappings}><Save size={15} /> Save category fields</button>
+                {canUpdate && <button className="items-btn-primary" disabled={saving} onClick={saveMappings}><Save size={15} /> Save category fields</button>}
             </>}
         </div>
 
+        {(canCreate || editingId) && (
         <div className="items-table-card">
             <h2>{editingId ? "Edit attribute" : `Create attribute${selectedCategory ? ` for ${selectedCategory.categoryName}` : ""}`}</h2>
             <form className="items-spec-definition-form" onSubmit={saveAttribute}>
@@ -184,6 +189,7 @@ function ProductAttributesSection() {
                 </div>
             </form>
         </div>
+        )}
         {(notice || error) && <p role="status" className={error ? "items-error" : "items-success"}>{error || notice}</p>}
         {selectedCategory && <p>Specification template is mapped to {selectedCategory.categoryName} only. Definitions can be reused by other categories.</p>}
     </div>;

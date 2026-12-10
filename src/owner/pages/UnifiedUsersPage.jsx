@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, RefreshCw, Search, Shield, Users } from "lucide-react";
 import { useAuth } from "../../auth/AuthContext";
 import { resolveAuthContextFlags } from "../../utils/navigationResolver";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
+import Avatar from "../../components/ui/Avatar";
+import Button from "../../components/ui/Button";
+import DataTable from "../../components/ui/DataTable";
+import FilterBar from "../../components/ui/FilterBar";
+import PageHeader from "../../components/ui/PageHeader";
 import UserDetailsDrawer from "../components/users/UserDetailsDrawer";
 import CreateUserModal from "../components/users/CreateUserModal";
 import {
     extractApiError,
     getUserDirectory,
-    listAccessControlStores,
     listOrganizations,
     listRoles,
 } from "../../services/userManagementService";
@@ -16,12 +19,15 @@ import { formatRoleName } from "../components/platformAdmins/formatRoleName";
 
 const PAGE_SIZE = 20;
 
-const CONTEXT_BADGES = {
-    PLATFORM_OWNER: "bg-indigo-50 text-indigo-700 border-indigo-200",
-    PLATFORM_ADMIN: "bg-violet-50 text-violet-700 border-violet-200",
-    ORGANIZATION: "bg-amber-50 text-amber-800 border-amber-200",
-    STORE: "bg-sky-50 text-sky-700 border-sky-200",
+// How the backend's access contexts are named on screen.
+const ACCESS_LABELS = {
+    PLATFORM_OWNER: "Platform owner",
+    PLATFORM_ADMIN: "Platform access",
+    ORGANIZATION: "Organization",
+    STORE: "Store",
 };
+
+const count = (n, word) => `${n || 0} ${word}${n === 1 ? "" : "s"}`;
 
 /**
  * Unified User Management Workspace.
@@ -124,14 +130,13 @@ function UnifiedUsersPage() {
         const loadPickers = async () => {
             try {
                 if (isPlatformOwner) {
-                    const [orgs, stores, roles] = await Promise.all([
+                    const [orgs, roles] = await Promise.all([
                         listOrganizations().catch(() => []),
-                        listAccessControlStores().catch(() => []),
                         listRoles().catch(() => []),
                     ]);
                     if (!cancelled) {
                         setScopedOrganizations(orgs);
-                        setScopedStores(stores);
+                        setScopedStores(Array.isArray(accessibleStores) ? accessibleStores : []);
                         setScopedRoles(roles);
                     }
                     return;
@@ -214,261 +219,161 @@ function UnifiedUsersPage() {
     }, [loadDirectory, page]);
 
     const contextOptions = useMemo(() => {
-        const opts = [{ value: "ALL", label: "All Contexts" }];
+        const opts = [{ value: "ALL", label: "All access types" }];
         if (isPlatformOwner) {
-            opts.push({ value: "PLATFORM_ADMIN", label: "Platform Admin" });
+            opts.push({ value: "PLATFORM_ADMIN", label: ACCESS_LABELS.PLATFORM_ADMIN });
         }
         if (isPlatformOwner || flags.hasPlatformOrgScope || flags.hasActiveOrgAdminMembership) {
-            opts.push({ value: "ORGANIZATION", label: "Organization" });
+            opts.push({ value: "ORGANIZATION", label: ACCESS_LABELS.ORGANIZATION });
         }
-        opts.push({ value: "STORE", label: "Store" });
+        opts.push({ value: "STORE", label: ACCESS_LABELS.STORE });
         return opts;
     }, [isPlatformOwner, flags.hasPlatformOrgScope, flags.hasActiveOrgAdminMembership]);
 
-    return (
-        <section className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
-            {/* Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <Users className="h-5 w-5 text-indigo-600" />
-                        <h1 className="text-xl font-bold text-slate-900">User Management</h1>
-                    </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                        {isPlatformOwner
-                            ? "Global user directory across Platform, Organizations, and Stores."
-                            : "Scoped directory of users within your authorized organizations and stores."}
-                    </p>
-                </div>
+    // Every filter change goes back to the first page.
+    const filterBy = (setter) => (value) => {
+        setPage(0);
+        setter(value);
+    };
 
-                <div className="flex items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => loadDirectory(page)}
-                        disabled={loading}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                    >
-                        <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-                        Refresh
-                    </button>
-                    {canCreateUser && (
-                        <button
-                            type="button"
-                            onClick={() => setCreateOpen(true)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
-                        >
-                            <Plus className="h-3.5 w-3.5" />
-                            Create User
-                        </button>
+    const filters = [
+        {
+            key: "status",
+            label: "Account status",
+            value: statusFilter,
+            onChange: filterBy(setStatusFilter),
+            options: [
+                { value: "", label: "All statuses" },
+                { value: "ACTIVE", label: "Active" },
+                { value: "INACTIVE", label: "Inactive" },
+            ],
+        },
+        { key: "context", label: "Access type", value: contextFilter, onChange: filterBy(setContextFilter), options: contextOptions },
+        scopedStores.length > 0 && {
+            key: "store",
+            label: "Store",
+            value: storeFilter,
+            onChange: filterBy(setStoreFilter),
+            options: [{ value: "", label: "All stores" }, ...scopedStores.map((s) => ({ value: s.id, label: s.storeName }))],
+        },
+        scopedOrganizations.length > 0 && {
+            key: "organization",
+            label: "Organization",
+            value: organizationFilter,
+            onChange: filterBy(setOrganizationFilter),
+            options: [{ value: "", label: "All organizations" }, ...scopedOrganizations.map((o) => ({ value: o.id, label: o.name }))],
+        },
+    ].filter(Boolean);
+
+    const filtered = Boolean(searchInput || statusFilter || contextFilter !== "ALL" || organizationFilter || storeFilter);
+    const resetFilters = () => {
+        setPage(0);
+        setSearchInput("");
+        setSearchQuery("");
+        setStatusFilter("");
+        setContextFilter("ALL");
+        setOrganizationFilter("");
+        setStoreFilter("");
+    };
+
+    const columns = [
+        {
+            key: "name",
+            header: "User",
+            render: (u) => (
+                <span className="ui-row">
+                    <Avatar name={u.name} />
+                    <span>
+                        <strong>{u.name}</strong>
+                        <span className="ui-table__sub">{[u.email, u.phone].filter(Boolean).join(" · ")}</span>
+                    </span>
+                </span>
+            ),
+        },
+        {
+            key: "access",
+            header: "Access",
+            render: (u) => (
+                <>
+                    <span className="ui-chips">
+                        {(u.contexts || []).length
+                            ? u.contexts.map((c) => <span key={c} className="ui-badge ui-badge--neutral">{ACCESS_LABELS[c] || c}</span>)
+                            : <span className="ui-table__sub">None</span>}
+                    </span>
+                    {u.roleName && (
+                        <span className="ui-table__sub">{[formatRoleName(u.roleName), u.storeName].filter(Boolean).join(" · ")}</span>
                     )}
-                </div>
-            </div>
-
-            {/* Filters */}
-            <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
-                <div className="relative lg:col-span-2">
-                    <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                    <input
-                        type="text"
-                        value={searchInput}
-                        onChange={(e) => setSearchInput(e.target.value)}
-                        placeholder="Search name, email, or phone…"
-                        className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
-                    />
-                </div>
-
-                <select
-                    value={statusFilter}
-                    onChange={(e) => {
-                        setPage(0);
-                        setStatusFilter(e.target.value);
+                </>
+            ),
+        },
+        { key: "active", header: "Status", render: (u) => <StatusBadge status={u.active ? "ACTIVE" : "INACTIVE"} /> },
+        {
+            key: "manage",
+            header: "",
+            align: "right",
+            render: (u) => (
+                <Button
+                    small
+                    variant="secondary"
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        setSelectedUserId(u.id);
                     }}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
                 >
-                    <option value="">All Statuses</option>
-                    <option value="ACTIVE">Active Accounts</option>
-                    <option value="INACTIVE">Inactive Accounts</option>
-                </select>
+                    Manage
+                </Button>
+            ),
+        },
+    ];
 
-                <select
-                    value={contextFilter}
-                    onChange={(e) => {
-                        setPage(0);
-                        setContextFilter(e.target.value);
-                    }}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
-                >
-                    {contextOptions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                        </option>
-                    ))}
-                </select>
+    const pager = directory.totalElements > 0 && (
+        <>
+            <span>
+                Page {directory.number + 1} of {Math.max(1, directory.totalPages)} · {count(directory.totalElements, "user")}
+            </span>
+            <span className="ui-page-header__actions">
+                <Button small variant="secondary" disabled={loading || directory.number <= 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
+                    Previous
+                </Button>
+                <Button small variant="secondary" disabled={loading || directory.number + 1 >= directory.totalPages} onClick={() => setPage((p) => p + 1)}>
+                    Next
+                </Button>
+            </span>
+        </>
+    );
 
-                {scopedStores.length > 0 && (
-                    <select
-                        value={storeFilter}
-                        onChange={(e) => {
-                            setPage(0);
-                            setStoreFilter(e.target.value);
-                        }}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
-                    >
-                        <option value="">All Accessible Stores</option>
-                        {scopedStores.map((s) => (
-                            <option key={s.id} value={s.id}>
-                                {s.storeName}
-                            </option>
-                        ))}
-                    </select>
-                )}
+    return (
+        <section className="mx-auto flex max-w-7xl flex-col gap-4">
+            <PageHeader
+                title="Users"
+                subtitle={isPlatformOwner ? "Everyone across organizations and stores" : "People in the organizations and stores you manage"}
+                actions={
+                    <>
+                        <Button variant="secondary" onClick={() => loadDirectory(page)} disabled={loading}>Refresh</Button>
+                        {canCreateUser && <Button onClick={() => setCreateOpen(true)}>Add staff</Button>}
+                    </>
+                }
+            />
 
-                {scopedOrganizations.length > 0 && (
-                    <select
-                        value={organizationFilter}
-                        onChange={(e) => {
-                            setPage(0);
-                            setOrganizationFilter(e.target.value);
-                        }}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none sm:col-span-2 lg:col-span-1"
-                    >
-                        <option value="">All Organizations</option>
-                        {scopedOrganizations.map((org) => (
-                            <option key={org.id} value={org.id}>
-                                {org.name}
-                            </option>
-                        ))}
-                    </select>
-                )}
-            </div>
+            <FilterBar
+                search={{ value: searchInput, onChange: setSearchInput, placeholder: "Search name, email or phone" }}
+                filters={filters}
+                onReset={resetFilters}
+                canReset={filtered}
+            />
 
-            {/* Directory Table */}
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                {error ? (
-                    <div className="flex flex-col items-center justify-center gap-3 p-10 text-center">
-                        <p className="text-sm text-red-600">{error}</p>
-                        <button
-                            type="button"
-                            onClick={() => loadDirectory(page)}
-                            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                        >
-                            Retry
-                        </button>
-                    </div>
-                ) : loading ? (
-                    <div className="p-10 text-center text-sm text-slate-500">Loading users…</div>
-                ) : directory.content.length === 0 ? (
-                    <div className="p-10 text-center text-sm text-slate-500">
-                        No users match the current filters within your scope.
-                    </div>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                            <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                                <tr>
-                                    <th className="px-4 py-3">User</th>
-                                    <th className="px-4 py-3">Status</th>
-                                    <th className="px-4 py-3">Access Contexts</th>
-                                    <th className="px-4 py-3">Primary Assignment</th>
-                                    <th className="px-4 py-3 text-right">Orgs</th>
-                                    <th className="px-4 py-3 text-right">Stores</th>
-                                    <th className="px-4 py-3 text-right">Roles</th>
-                                    <th className="px-4 py-3 text-right">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-200">
-                                {directory.content.map((item) => (
-                                    <tr
-                                        key={item.id}
-                                        onClick={() => setSelectedUserId(item.id)}
-                                        className="cursor-pointer hover:bg-slate-50"
-                                    >
-                                        <td className="px-4 py-3">
-                                            <div className="font-semibold text-slate-900">{item.name}</div>
-                                            <div className="text-[11px] text-slate-500">
-                                                {item.email} {item.phone ? `· ${item.phone}` : ""}
-                                            </div>
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <StatusBadge status={item.active ? "ACTIVE" : "REVOKED"} />
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div className="flex flex-wrap gap-1">
-                                                {(item.contexts || []).length === 0 ? (
-                                                    <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] text-slate-500">
-                                                        NONE
-                                                    </span>
-                                                ) : (
-                                                    item.contexts.map((ctx) => (
-                                                        <span
-                                                            key={ctx}
-                                                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                                                                CONTEXT_BADGES[ctx] || "bg-slate-100 text-slate-700 border-slate-200"
-                                                            }`}
-                                                        >
-                                                            {ctx === "PLATFORM_ADMIN" && <Shield className="h-2.5 w-2.5" />}
-                                                            {ctx.replace("_", " ")}
-                                                        </span>
-                                                    ))
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="px-4 py-3 text-slate-600">
-                                            {item.roleName ? formatRoleName(item.roleName) : "—"}
-                                            {item.storeName ? ` · ${item.storeName}` : ""}
-                                        </td>
-                                        <td className="px-4 py-3 text-right font-medium text-slate-700">
-                                            {item.organizationCount}
-                                        </td>
-                                        <td className="px-4 py-3 text-right font-medium text-slate-700">
-                                            {item.storeCount}
-                                        </td>
-                                        <td className="px-4 py-3 text-right font-medium text-slate-700">
-                                            {item.roleCount}
-                                        </td>
-                                        <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                                            <button
-                                                type="button"
-                                                onClick={() => setSelectedUserId(item.id)}
-                                                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                                            >
-                                                Manage
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-
-                {/* Pagination */}
-                {!error && directory.totalElements > 0 && (
-                    <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-                        <span>
-                            Page {directory.number + 1} of {Math.max(1, directory.totalPages)} · {directory.totalElements} user(s)
-                        </span>
-                        <div className="flex gap-2">
-                            <button
-                                type="button"
-                                disabled={loading || directory.number <= 0}
-                                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                            >
-                                Previous
-                            </button>
-                            <button
-                                type="button"
-                                disabled={loading || directory.number + 1 >= directory.totalPages}
-                                onClick={() => setPage((p) => p + 1)}
-                                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                            >
-                                Next
-                            </button>
-                        </div>
-                    </div>
-                )}
-            </div>
+            <DataTable
+                label="Users"
+                columns={columns}
+                rows={directory.content}
+                loading={loading}
+                keepRows
+                error={error}
+                onRetry={() => loadDirectory(page)}
+                emptyMessage={filtered ? "No users match these filters" : "No users yet"}
+                onRowClick={(u) => setSelectedUserId(u.id)}
+                footer={pager}
+            />
 
             {selectedUserId && (
                 <UserDetailsDrawer
@@ -478,6 +383,13 @@ function UnifiedUsersPage() {
                     canUpdateUser={canUpdateUser}
                     canManageStoreAccess={canManageStoreAccess}
                     canAssignRoles={canAssignRoles}
+                    classicPagePath={
+                        isPlatformOwner
+                            ? "/owner/platform-users"
+                            : !flags.isSystemWorkspace && hasPermission?.("EMPLOYEES.VIEW")
+                              ? "/store/users"
+                              : null
+                    }
                     scopedStores={scopedStores}
                     scopedOrganizations={scopedOrganizations}
                     administeredOrganizations={administeredOrganizations}
@@ -492,6 +404,7 @@ function UnifiedUsersPage() {
                     isPlatformOwner={isPlatformOwner}
                     canCreate={canCreateUser}
                     stores={scopedStores}
+                    organizations={scopedOrganizations}
                     roles={scopedRoles}
                     onCreated={(created) => {
                         setCreateOpen(false);

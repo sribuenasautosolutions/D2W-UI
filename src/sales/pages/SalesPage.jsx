@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useState,useRef,} from "react";
-import {Search,Plus,Bell,ChevronDown,FileText,Wallet,TrendingUp,Store,} from "lucide-react";
+import { Search, Plus, FileText, Wallet, TrendingUp, Store } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 
@@ -10,6 +10,8 @@ import SalesInvoiceTable from "../components/SalesInvoiceTable";
 import apiclient from "../../services/apiclient";
 import SelectStoreNotice from "../../components/SelectStoreNotice";
 import "./SalesPage.css";
+import toast from "react-hot-toast";
+import useConfirm from "../../components/ui/useConfirm";
 const localDateValue = (value = new Date()) => {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
@@ -33,6 +35,7 @@ const formatMoney = (value) => {
 const SALES_PAGE_SIZE = 25;
 const salesCache = new Map();
 export default function SalesPage() {
+    const [confirm, confirmDialog] = useConfirm();
 
     const navigate = useNavigate();
 
@@ -48,19 +51,7 @@ export default function SalesPage() {
     const canPermanentlyDeleteInvoice = authUser?.platformOwner === true;
 
 
-    const displayName =
-        user?.fullName ||
-        user?.name ||
-        user?.username ||
-        (user?.platformOwner === true ? "Platform Owner" : "User");
 
-    const initials =
-        displayName
-            .split(" ")
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((part) => part[0].toUpperCase())
-            .join("") || "U";
 
 
     // Only backend-authorized reachable stores (a Platform Admin's scoped stores, or
@@ -260,17 +251,6 @@ const loadSales = useCallback(
         : 0;
 
 
-    const selectedStore = useMemo(() => {
-
-        return stores.find(
-            (store) =>
-                String(
-                    store.id ??
-                    store.storeId
-                ) === selectedStoreId
-        );
-
-    }, [stores,selectedStoreId,]);
 
 
     const handleViewInvoice = (orderId) => {
@@ -281,10 +261,13 @@ const loadSales = useCallback(
 
     const handleDeleteInvoice = async (sale) => {
         const invoiceNumber = `INV-${String(sale.orderId).padStart(6, "0")}`;
-        const confirmed = window.confirm(
-            `Permanently delete ${invoiceNumber} for ${sale.customerName || "this customer"}?\n\n` +
-            `This removes the invoice, its line items, payments, ledger entries, returns, amendments, and linked stock transactions. Inventory will be adjusted to account for returned items. This cannot be undone.`
-        );
+        const confirmed = await confirm({
+            title: "Delete invoice permanently",
+            message: `Permanently delete ${invoiceNumber} for ${sale.customerName || "this customer"}? This removes the invoice, its line items, payments, ledger entries, returns, amendments, and linked stock transactions. Inventory will be adjusted to account for returned items. This cannot be undone.`,
+            confirmLabel: "Delete invoice",
+            danger: true,
+            requireText: invoiceNumber,
+        });
         if (!confirmed) return;
         try {
             const response = await apiclient.delete(`/orders/${sale.orderId}`);
@@ -293,16 +276,16 @@ const loadSales = useCallback(
             const summary = details && typeof details === "object"
                 ? Object.entries(details).map(([name, count]) => `${name}: ${count}`).join(", ")
                 : response.data?.message || `${invoiceNumber} deleted.`;
-            window.alert(`Invoice deleted successfully.\n\n${summary}`);
+            toast.success(`Invoice deleted. ${summary}`, { duration: 8000 });
             await loadSales();
         } catch (requestError) {
-            window.alert(requestError.response?.data?.message || "Unable to delete the invoice.");
+            toast.error(requestError.response?.data?.message || "Unable to delete the invoice.");
         }
     };
 
 
    if (!selectedStoreId) {
-       return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its sales invoices." />;
+       return <SelectStoreNotice message="Choose a store at the top of the page to view its sales invoices." />;
    }
 
    return (
@@ -493,6 +476,7 @@ const loadSales = useCallback(
             )}
         </div>
 
+        {confirmDialog}
     </section>
 );
 

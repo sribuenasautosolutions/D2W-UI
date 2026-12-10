@@ -24,6 +24,7 @@ import {
     Lock,
 } from "lucide-react";
 import api from "../../services/api";
+import { resolveAuthContextFlags } from "../../utils/navigationResolver";
 import { useAuth } from "../../auth/AuthContext";
 import { getActiveStoresCached } from "../../services/storeService";
 import toast from "react-hot-toast";
@@ -143,7 +144,20 @@ function UsersPage() {
     const canUpdateUser = isPlatformSuperAdmin || Boolean(hasPermission?.("EMPLOYEES.UPDATE"));
     const activeStoreName =
         (accessibleStores || []).find((s) => String(s.id ?? s.storeId) === String(activeStoreId))?.storeName || "";
-    const canManageStoreAccess = isPlatformSuperAdmin || Boolean(hasPermission?.("STORE_ACCESS.MANAGE"));
+    // Mirrors the backend: the Primary Admin, or a STORES_ACCESS_MANAGE delegation for the active
+    // store, may manage store access without the STORE_ACCESS.MANAGE permission.
+    const isPrimaryAdmin = resolveAuthContextFlags({ user: currentUser }).isActivePrimaryAdmin;
+    const [myGrants, setMyGrants] = useState([]);
+    useEffect(() => {
+        if (isPlatformSuperAdmin) return;
+        api.get("/access-control/admin-grants/me/active")
+            .then((response) => setMyGrants(Array.isArray(response.data) ? response.data : []))
+            .catch(() => setMyGrants([]));
+    }, [isPlatformSuperAdmin]);
+    const canManageStoreAccess = isPlatformSuperAdmin || isPrimaryAdmin
+        || Boolean(hasPermission?.("STORE_ACCESS.MANAGE"))
+        || myGrants.some((g) => g.authority === "STORES_ACCESS_MANAGE"
+            && String(g.storeId) === String(activeStoreId));
     const canAssignRoles = isPlatformSuperAdmin || Boolean(hasPermission?.("ROLES.ASSIGN"));
 
     const [users, setUsers] = useState([]);
@@ -175,7 +189,6 @@ function UsersPage() {
 
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
-    const [statusMessage, setStatusMessage] = useState(null);
 
     const [changePassword, setChangePassword] = useState(false);
     const [showCreatePassword, setShowCreatePassword] = useState(false);

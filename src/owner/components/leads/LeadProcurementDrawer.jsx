@@ -37,6 +37,7 @@ import ActivityLogStream from "./ActivityLogStream";
 
 // Legacy stylesheet stays imported: the Follow-up drawer shares its classes.
 import "./LeadProcurementDrawer.css";
+import useConfirm from "../../../components/ui/useConfirm";
 
 
 const PROCUREMENT_SOURCES = {
@@ -68,17 +69,8 @@ function toNumberOrEmpty(value) {
 }
 
 
-function getVendorStockItemId(vendor) {
-    return vendor?.vendorStockItemId;
-}
 
-function getVendorName(vendor) {
-    return vendor?.vendorName || "Vendor";
-}
 
-function getVendorQuantity(vendor) {
-    return vendor?.availableQuantity;
-}
 
 function todayDate() {
     const now = new Date();
@@ -182,6 +174,7 @@ function LeadProcurementDrawer({
     onToggleCustomerEdit,
     onItemCountChange,
 }) {
+    const [confirm, confirmDialog] = useConfirm();
     const { hasPermission } = useAuth();
 
     // Permission checks
@@ -858,6 +851,14 @@ const deleteItem = async (item) => {
     if (!item?.id || item.rawRequirement) return;
     if (savingItemId !== null || completing) return;
 
+    const confirmed = await confirm({
+        title: "Delete item?",
+        message: `Delete ${item.requirement || item.partNumber || "this item"} from procurement?`,
+        confirmLabel: "Delete item",
+        danger: true,
+    });
+    if (!confirmed) return;
+
     setSavingItemId(item.id);
     setErrorMessage("");
     setSuccessMessage("");
@@ -1219,6 +1220,7 @@ const deleteItem = async (item) => {
 
     return (
         <div className="pd-root lead-drawer-container">
+            {confirmDialog}
             {!isWorkspaceEmbedded && (
                 <header className="pd-header">
                     <div className="pd-header-top">

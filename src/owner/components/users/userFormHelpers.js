@@ -60,18 +60,3 @@ export function buildUserProfileUpdatePayload(values) {
         phone: (values.phone || "").trim(),
     };
 }
-
-export function buildUserUpdatePayload(values, { roleId = null, storeId = null, active = undefined } = {}) {
-    const payload = {
-        name: (values.name || "").trim(),
-        email: (values.email || "").trim(),
-        phone: (values.phone || "").trim(),
-        newPassword: values.password ? values.password : "",
-        roleId: roleId != null && roleId !== "" ? Number(roleId) : null,
-        storeId: storeId != null && storeId !== "" ? Number(storeId) : null,
-    };
-    if (active !== undefined) {
-        payload.active = Boolean(active);
-    }
-    return payload;
-}

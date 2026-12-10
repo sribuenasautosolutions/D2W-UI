@@ -1,0 +1,63 @@
+import api, { isNetworkError, isTimeoutError } from "./api";
+import { clearStoresCache } from "./storeService";
+
+/*
+ * API calls of the Organizations workspace. The backend authorizes every one of them;
+ * the UI only decides which controls to show.
+ */
+
+const ORGS = "/access-control/organizations";
+
+const list = (response) => (Array.isArray(response.data) ? response.data : []);
+
+export function apiError(error, fallback = "Request failed") {
+    if (isTimeoutError(error) || isNetworkError(error)) return "Network problem. Check your connection and retry.";
+    const data = error?.response?.data;
+    if (typeof data === "string" && data.trim()) return data;
+    if (Array.isArray(data?.errors) && data.errors.length) return data.errors.join(" • ");
+    return data?.message || data?.error || fallback;
+}
+
+// Organizations
+export const listAllOrganizations = async () => list(await api.get(ORGS)); // Platform Owner only
+export const listMyMemberships = async () => list(await api.get(`${ORGS}/my-memberships`));
+export const getOrganization = async (id) => (await api.get(`${ORGS}/${id}`)).data;
+export const createOrganization = async (body) => (await api.post(ORGS, body)).data;
+export const updateOrganization = async (id, body) => (await api.put(`${ORGS}/${id}`, body)).data;
+export const getQuota = async (id) => (await api.get(`${ORGS}/${id}/quotas`)).data;
+export const updateQuota = async (id, body) => (await api.put(`${ORGS}/${id}/quotas`, body)).data;
+
+// Members and Primary Admin
+export const listMembers = async (id) => list(await api.get(`${ORGS}/${id}/members`));
+export const addMember = async (id, userId) => api.post(`${ORGS}/${id}/members`, { userId: Number(userId) });
+export const setMemberStatus = async (id, membershipId, status) =>
+    api.put(`${ORGS}/${id}/members/${membershipId}/status`, { status });
+export const appointPrimaryAdmin = async (id, membershipId) =>
+    api.put(`${ORGS}/${id}/members/${membershipId}/primary-admin`);
+export const transferPrimaryAdmin = async (id, membershipId) =>
+    api.put(`${ORGS}/${id}/members/${membershipId}/transfer-primary-admin`);
+export const getAppointmentOverview = async (id) => (await api.get(`${ORGS}/${id}/primary-admin-appointment`)).data;
+export const listVisibleUsers = async () => list(await api.get("/users"));
+
+// Stores. /access-control/stores returns only the active stores the caller may reach, with organizationId.
+export async function listOrganizationStores(organizationId) {
+    try {
+        const stores = list(await api.get("/access-control/stores"));
+        return stores.filter((s) => s.organizationId != null && String(s.organizationId) === String(organizationId));
+    } catch (error) {
+        // The backend answers 403 when the caller can reach no store at all.
+        if (error?.response?.status === 403) return [];
+        throw error;
+    }
+}
+
+const changingStores = async (request) => {
+    const response = await request;
+    clearStoresCache();
+    return response;
+};
+export const getStore = async (storeId) => (await api.get(`/stores/${storeId}`)).data;
+export const setStoreActive = (storeId, active) => changingStores(api.patch(`/stores/${storeId}/status`, { active }));
+export const deleteStore = (storeId) => changingStores(api.delete(`/stores/${storeId}`));
+
+export const listPermissionCatalogue = async () => list(await api.get("/access-control/permissions"));

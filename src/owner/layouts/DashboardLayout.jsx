@@ -1,5 +1,8 @@
 import GlobalSidebar from "../../components/GlobalSidebar";
 import AppErrorBoundary from "../../components/AppErrorBoundary";
+import TopBar from "../../components/TopBar";
+import { Suspense } from "react";
+import { PageSkeleton } from "../../components/ui/StateViews";
 
 function DashboardLayout({ children }) {
     return (
@@ -67,12 +70,16 @@ function DashboardLayout({ children }) {
                         minWidth: 0,
                         height: "100vh",
                         overflow: "hidden",
+                        display: "flex",
+                        flexDirection: "column",
                     }}
                 >
+                    <TopBar />
                     <main
                         className="dashboard-main"
                         style={{
-                            height: "100vh",
+                            flex: 1,
+                            minHeight: 0,
                             width: "100%",
                             padding: "24px 28px", // layout baseline padding — pages use negative margin to escape if needed
                             margin: 0,
@@ -81,7 +88,9 @@ function DashboardLayout({ children }) {
                         }}
                     >
                         {/* A page that throws shows a recoverable message here; the sidebar stays usable. */}
-                        <AppErrorBoundary>{children}</AppErrorBoundary>
+                        <AppErrorBoundary>
+                            <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+                        </AppErrorBoundary>
                     </main>
                 </div>
             </div>

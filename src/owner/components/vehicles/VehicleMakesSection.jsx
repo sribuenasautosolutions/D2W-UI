@@ -16,6 +16,7 @@ import VehicleDrawer from "./VehicleDrawer";
 import VehicleStatCard from "./VehicleStatCard";
 import { showToast } from "./VehicleToast";
 import "./styles/vehicle-management.css";
+import { useAuth } from "../../../auth/AuthContext";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50];
 
@@ -23,6 +24,8 @@ const toTitleCase = (s = "") =>
   s.replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
 
 function VehicleMakesSection() {
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission("VEHICLES.MANAGE");
   const [makeName, setMakeName] = useState("");
   const [makes, setMakes] = useState([]);
 
@@ -227,6 +230,7 @@ function VehicleMakesSection() {
           <button className="vm-btn vm-btn-secondary" onClick={exportCsv}>
             <Download size={16} /> Export
           </button>
+          {canManage && (
           <button
             className="vm-btn vm-btn-primary"
             onClick={() => {
@@ -237,6 +241,7 @@ function VehicleMakesSection() {
           >
             <Plus size={17} /> Add Make
           </button>
+          )}
         </div>
       </div>
 
@@ -284,7 +289,7 @@ function VehicleMakesSection() {
                   <th className="vm-sortable" onClick={() => toggleSort("isActive")}>
                     Status <SortIcon columnKey="isActive" />
                   </th>
-                  <th className="vm-actions-col">Actions</th>
+                  {canManage && <th className="vm-actions-col">Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -305,6 +310,7 @@ function VehicleMakesSection() {
                           {active ? "Active" : "Inactive"}
                         </span>
                       </td>
+                      {canManage && (
                       <td className="vm-actions-col">
                         <div className="vm-row-actions">
                           <button
@@ -325,6 +331,7 @@ function VehicleMakesSection() {
                           </button>
                         </div>
                       </td>
+                      )}
                     </tr>
                   );
                 })}

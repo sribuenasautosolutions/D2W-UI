@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { getInventoryDetails, getCompatibleVehicles, getProductBatches } from "../../services/productService";
+import { getInventoryDetails, getCompatibleVehicles } from "../../services/productService";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../../auth/AuthContext";
 import BatchSelectionModal from "../components/product/BatchSelectionModal";

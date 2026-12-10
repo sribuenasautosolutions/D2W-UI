@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { PageSkeleton } from "../../components/ui/StateViews";
 import DashboardLayout from "../../owner/layouts/DashboardLayout";
 import ProtectedRoute from "../../auth/ProtectedRoute";
 
@@ -72,8 +73,12 @@ const WhatsAppChats = lazy(() => import("../../owner/components/leads/WhatsAppCh
 
 const WhatsAppConnect = lazy(() => import("../../owner/components/leads/WhatsAppConnect"));
 
-const StoreWiseReportPage = lazy(
-  () => import("../../store/pages/StoreWiseReportPage")
+const StoreReportsMenuPage = lazy(
+  () => import("../../store/pages/StoreReportsMenuPage")
+);
+
+const CustomersPage = lazy(
+  () => import("../../store/pages/CustomersPage")
 );
 
 const InventoryReportPage = lazy(
@@ -98,7 +103,7 @@ const CustomerDetailsPage = lazy(
 
 function StoreRoutes() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<PageSkeleton />}>
       <Routes>
         <Route
           path="/sales/proforma/:id/lead"
@@ -317,13 +322,24 @@ function StoreRoutes() {
           }
         />
 
+        <Route
+          path="/customers"
+          element={
+            <ProtectedRoute requiredPermissions={["CUSTOMERS.VIEW"]}>
+              <DashboardLayout>
+                <CustomersPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
         {/* Reports */}
         <Route
           path="/reports"
           element={
             <ProtectedRoute requiredPermissions={["REPORTS.VIEW"]}>
               <DashboardLayout>
-                <StoreWiseReportPage />
+                <StoreReportsMenuPage />
               </DashboardLayout>
             </ProtectedRoute>
           }

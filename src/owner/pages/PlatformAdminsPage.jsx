@@ -9,6 +9,8 @@ import {
     listPlatformAdmins,
 } from "../../services/platformAdminService";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
+import Button from "../../components/ui/Button";
+import PageHeader from "../../components/ui/PageHeader";
 import { formatDateTime } from "../components/platformAdmins/formatDateTime";
 import { formatRoleName } from "../components/platformAdmins/formatRoleName";
 
@@ -206,21 +208,22 @@ function PlatformAdminsPage() {
 
     return (
         <div className="w-full max-w-[1580px] mx-auto px-4 sm:px-6 py-6 font-sans text-slate-800 antialiased bg-white min-h-screen">
-            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-                <div>
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-0.5">Platform Owner</span>
-                    <h1 className="text-2xl font-bold tracking-tight text-slate-900">Platform Admins</h1>
-                    <p className="text-xs text-slate-500 mt-1">Authorizations, SYSTEM roles and organization/store scopes of Platform Admins.</p>
-                </div>
-                <button type="button" className="create-role-btn" onClick={() => setWizardOpen(true)}>
-                    <Plus size={15} /> Authorize Platform Admin
-                </button>
-            </header>
+            <div className="mb-4">
+                <PageHeader
+                    title="Platform Access"
+                    subtitle="Who helps run the platform, and which organizations and stores they cover"
+                    actions={
+                        <Button onClick={() => setWizardOpen(true)}>
+                            <Plus size={15} /> Give platform access
+                        </Button>
+                    }
+                />
+            </div>
 
             <section className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_3px_rgba(0,0,0,0.04)] overflow-hidden">
                 <div className="p-4 sm:px-6 sm:py-3.5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="flex items-center gap-2.5">
-                        <h2 className="text-base font-semibold text-slate-900 tracking-tight">Authorizations</h2>
+                        <h2 className="text-base font-semibold text-slate-900 tracking-tight">People</h2>
                         {data && (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200/70">
                                 {data.totalElements}
@@ -268,10 +271,10 @@ function PlatformAdminsPage() {
                         ) : (
                             <>
                                 <ShieldCheck size={28} className="mx-auto text-slate-300 mb-2" />
-                                <p className="text-sm text-slate-600 mb-3">No Platform Admins yet.</p>
-                                <button type="button" className="create-role-btn" onClick={() => setWizardOpen(true)}>
-                                    <Plus size={15} /> Authorize Platform Admin
-                                </button>
+                                <p className="text-sm text-slate-600 mb-3">Nobody has platform access yet</p>
+                                <Button onClick={() => setWizardOpen(true)}>
+                                    <Plus size={15} /> Give platform access
+                                </Button>
                             </>
                         )}
                     </div>

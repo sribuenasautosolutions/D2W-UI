@@ -40,6 +40,7 @@ import {
 import "./LeadList.css";
 import LeadKanbanCard from "./LeadKanbanCard";
 import { getLeadChatLinks } from "../../../services/whatsappChatService";
+import toast from "react-hot-toast";
 
 // Lazy-load heavy drawer components to optimize initial route loading
 const LeadCreate = lazy(() => import("./LeadCreate"));
@@ -643,14 +644,14 @@ function EditLeadModal({ lead, initialMode = "edit", canEdit = true, onClose, on
     const handleSaveCustomer = async () => {
         const name = customerForm.customerName.trim();
         const mobile = customerForm.mobileNumber.trim();
-        if (!name) return alert("Customer name is required.");
+        if (!name) return toast.error("Customer name is required.");
         if (!/^\d{10}$/.test(mobile))
-            return alert("Enter a valid 10-digit mobile number.");
+            return toast.error("Enter a valid 10-digit mobile number.");
         const requiresGst =
             customerForm.customerType !== "WALK_IN" &&
             customerForm.gstRegistrationType === "REGISTERED";
         if (requiresGst && !/^[0-9A-Za-z]{15}$/.test(customerForm.gstin.trim()))
-            return alert("A valid 15-character GSTIN is required.");
+            return toast.error("A valid 15-character GSTIN is required.");
         setSavingCustomer(true);
         try {
             const saved = await saveCustomer({
@@ -672,7 +673,7 @@ function EditLeadModal({ lead, initialMode = "edit", canEdit = true, onClose, on
             setCustomerMessage("New customer created.");
             setCustomerModalOpen(false);
         } catch (error) {
-            alert(
+            toast.error(
                 error?.response?.data?.message ||
                     error?.response?.data?.error ||
                     "Unable to save customer."
@@ -715,9 +716,9 @@ function EditLeadModal({ lead, initialMode = "edit", canEdit = true, onClose, on
     const handleSaveSalesperson = async () => {
         const name = salespersonForm.salespersonName.trim();
         const mobile = salespersonForm.mobileNumber.trim();
-        if (!name) return alert("Salesperson name is required.");
+        if (!name) return toast.error("Salesperson name is required.");
         if (!/^\d{10}$/.test(mobile))
-            return alert("Enter a valid 10-digit mobile number.");
+            return toast.error("Enter a valid 10-digit mobile number.");
         setSavingSalesperson(true);
         try {
             const saved = await createSalesperson({
@@ -732,7 +733,7 @@ function EditLeadModal({ lead, initialMode = "edit", canEdit = true, onClose, on
             setSalespersonMessage("New salesperson created.");
             setSalespersonModalOpen(false);
         } catch (error) {
-            alert(
+            toast.error(
                 error?.response?.data?.message ||
                     error?.response?.data?.error ||
                     "Unable to save salesperson."
@@ -745,10 +746,10 @@ function EditLeadModal({ lead, initialMode = "edit", canEdit = true, onClose, on
     /* ---- save lead ---- */
     const handleSave = async () => {
         if (!selectedCustomer?.id)
-            return alert("Please select or create the customer.");
+            return toast.error("Please select or create the customer.");
         if (!customerRequirement.trim())
-            return alert("Customer requirement is required.");
-        if (!source) return alert("Lead source is required.");
+            return toast.error("Customer requirement is required.");
+        if (!source) return toast.error("Lead source is required.");
         setSaving(true);
         try {
             const payload = {
@@ -767,7 +768,7 @@ function EditLeadModal({ lead, initialMode = "edit", canEdit = true, onClose, on
             const updatedLead = await updateLead(lead.id, payload);
             onSaved?.(updatedLead);
         } catch (error) {
-            alert(
+            toast.error(
                 error?.response?.data?.message ||
                     error?.response?.data?.error ||
                     "Unable to update lead."
@@ -1079,7 +1080,7 @@ function LeadList() {
     const navigate = useNavigate();
     const location = useLocation();
 
-    const { user: authUser, hasPermission, hasPlatformStoreReach, accessibleStores, activeStoreId } = useAuth();
+    const { hasPermission, accessibleStores, activeStoreId } = useAuth();
     const canCreateLead = hasPermission?.("LEADS.CREATE");
     // Store RBAC F2: editing lead details is LEADS.UPDATE on the backend (assigned or not).
     const canUpdateLead = hasPermission?.("LEADS.UPDATE") === true;

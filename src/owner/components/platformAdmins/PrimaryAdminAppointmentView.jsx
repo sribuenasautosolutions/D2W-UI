@@ -24,7 +24,8 @@ function apiErrorMessage(error, fallback) {
     return fallback;
 }
 
-function PrimaryAdminAppointmentView({ organizations = [] }) {
+// `embedded` drops the page heading and padding when shown inside the Organizations workspace.
+function PrimaryAdminAppointmentView({ organizations = [], embedded = false }) {
     const [selectedOrgId, setSelectedOrgId] = useState(
         organizations.length > 0 ? organizations[0].id : null
     );
@@ -156,8 +157,8 @@ function PrimaryAdminAppointmentView({ organizations = [] }) {
     }
 
     return (
-        <div className="p-6 space-y-5">
-            <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className={embedded ? "space-y-5" : "p-6 space-y-5"}>
+            {!embedded && <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <h1 className="text-xl font-semibold text-slate-900">Organization Admin</h1>
                     <p className="text-sm text-slate-500 mt-1">
@@ -181,7 +182,7 @@ function PrimaryAdminAppointmentView({ organizations = [] }) {
                         </select>
                     </div>
                 )}
-            </div>
+            </div>}
 
             <section className="rounded-2xl border border-slate-200 bg-white">
                 <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">

@@ -9,6 +9,8 @@ import { getCalculationLinesForCartItem, sumCalculatedAmount } from "../utils/ca
 import { readHeldPayments, writeHeldPayments } from "../utils/heldPayments";
 import d2wLogo from "./D2W-Logo.png";
 import "./CheckoutPage.css";
+import toast from "react-hot-toast";
+import useConfirm from "../../components/ui/useConfirm";
 
 
 const RECALC_DEBOUNCE_MS = 400;
@@ -24,16 +26,10 @@ const extractError = (error) => {
   return error?.message || "Something went wrong. Please try again.";
 };
 
-const getUser = () => {
-  try {
-    return JSON.parse(localStorage.getItem("user"));
-  } catch {
-    return null;
-  }
-};
 
 
 function CheckoutPage() {
+  const [confirm, confirmDialog] = useConfirm();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user: authUser, hasPermission, activeStoreId } = useAuth();
@@ -216,28 +212,28 @@ function CheckoutPage() {
     if (creatingInvoice || checkingQuantity || paymentDraft || calcLoading || !calculation) return;
 
     if (!canCreateSale) {
-      alert("You do not have permission to create sales orders.");
+      toast.error("You do not have permission to create sales orders.");
       return;
     }
     if (action === "PAY" && !canMakePayment) {
-      alert("You do not have permission to collect or process payments.");
+      toast.error("You do not have permission to collect or process payments.");
       return;
     }
 
     if (cartItems.length === 0) {
-      alert("Cart is empty. Please add at least one item before creating an invoice.");
+      toast.error("Cart is empty. Please add at least one item before creating an invoice.");
       return;
     }
     if (!customerName.trim()) {
-      alert("Customer name is required.");
+      toast.error("Customer name is required.");
       return;
     }
     if (!/^\d{10}$/.test(phone)) {
-      alert("Please enter a valid 10-digit mobile number.");
+      toast.error("Please enter a valid 10-digit mobile number.");
       return;
     }
     if (calcError) {
-      alert("Please resolve the highlighted issue before creating the invoice:\n" + calcError);
+      toast.error("Please resolve the highlighted issue before creating the invoice:\n" + calcError);
       return;
     }
 
@@ -298,7 +294,7 @@ function CheckoutPage() {
         },
       });
     } catch (error) {
-      alert(extractError(error));
+      toast.error(extractError(error));
     } finally {
       setCreatingInvoice(false);
     }
@@ -326,7 +322,7 @@ function CheckoutPage() {
       await calculateOrder(request);
       if (currentCartRef.current === snapshot) increaseQuantity(item.inventoryId, item.batchId);
     } catch (error) {
-      alert(extractError(error));
+      toast.error(extractError(error));
     } finally {
       quantityCheckRef.current = false;
       setCheckingQuantity(false);
@@ -613,10 +609,13 @@ function CheckoutPage() {
                 <button
                   type="button"
                   className="checkout-clear-btn"
-                  onClick={() => { if (window.confirm("Clear all items from the cart?")) clearCart(); }}
+                  onClick={async () => {
+                    if (await confirm({ title: "Clear cart?", message: "Clear all items from the cart?", confirmLabel: "Clear cart", danger: true })) clearCart();
+                  }}
                 >
                   🗑 Clear Cart
                 </button>
+                {confirmDialog}
               </div>
             )}
           </div>

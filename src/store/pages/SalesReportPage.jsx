@@ -157,7 +157,7 @@ export default function SalesReportPage() {
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
   // ── Guards ──────────────────────────────────────────────
-  if (!storeId) return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its sales report." />;
+  if (!storeId) return <SelectStoreNotice message="Choose a store at the top of the page to view its sales report." />;
   if (loading) return <p>Loading Sales Report…</p>;
   if (error)   return (
     <div>

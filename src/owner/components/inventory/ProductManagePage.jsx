@@ -45,7 +45,7 @@ const ProductManagePage = () => {
   const storeId = searchParams.get("storeId") || "";
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, hasPermission, hasGlobalStoreManagementAuthority, hasPlatformStoreReach } = useAuth();
+  const { user, hasPermission, hasPlatformStoreReach } = useAuth();
 
   const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
 

@@ -38,13 +38,17 @@ test("AuthContext prevents duplicate store-switch permission refresh and stale l
 });
 
 test("RoleManagementPage supports ORGANIZATION scope, assignedUserCount, shared-role warning, and Permission Catalogue", () => {
-    const filePath = path.resolve(__dirname, "../owner/pages/RoleManagementPage.jsx");
-    const source = fs.readFileSync(filePath, "utf8");
+    // The page is split into the list/detail view, the role form and the permission catalogue.
+    const source = [
+        "../owner/pages/RoleManagementPage.jsx",
+        "../owner/components/roles/RoleFormDrawer.jsx",
+        "../owner/components/roles/PermissionCatalogue.jsx",
+    ].map((file) => fs.readFileSync(path.resolve(__dirname, file), "utf8")).join("\n");
 
-    assert.match(source, /<option value="ORGANIZATION">ORGANIZATION<\/option>/);
+    assert.match(source, /<option value="ORGANIZATION">/);
     assert.match(source, /assignedUserCount/);
-    assert.match(source, /Saving permission changes will update effective permissions for all assigned users/);
-    assert.match(source, /Permission Catalogue/);
+    assert.match(source, /Their permissions change as soon as you save/);
+    assert.match(source, /<PermissionCatalogue /);
     assert.match(source, /\/permissions/);
 });
 
@@ -89,7 +93,9 @@ test("OrganizationAdminPage uses status===ACTIVE, selectedOrgId, activePrimaryAd
 });
 
 test("StoresPage requires organizationId and removes ownerPassword inputs on store creation", () => {
-    const storesSource = fs.readFileSync(path.resolve(__dirname, "../owner/pages/StoresPage.jsx"), "utf8");
+    const storesSource = ["../owner/pages/StoresPage.jsx", "../owner/components/stores/StoreFormDrawer.jsx"]
+        .map((file) => fs.readFileSync(path.resolve(__dirname, file), "utf8"))
+        .join("\n");
 
     assert.match(storesSource, /id="storeOrganizationId"/);
     assert.match(storesSource, /organizationId:\s*"Organization is required"/);

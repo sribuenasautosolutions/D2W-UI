@@ -59,10 +59,7 @@ export default function ProformaListPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const base = location.pathname.startsWith("/owner/") ? "/owner/sales" : "/store/sales";
-  const { user: authUser, hasPermission, hasPlatformStoreReach, activeStoreId } = useAuth();
-  const fallbackUser = useMemo(() => { try { return JSON.parse(localStorage.getItem("user")); } catch { return null; } }, []);
-  const user = authUser || fallbackUser;
-  const isPlatformSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
+  const { hasPermission, activeStoreId } = useAuth();
   // FND-20: PROFORMA.CREATE is a store permission; Platform Owner/Platform Admin reach does not imply it.
   const canCreateProforma = hasPermission?.("PROFORMA.CREATE") === true;
   // Store RBAC F2: match the backend. Edit and Cancel are PROFORMA.CREATE; Convert needs
@@ -180,7 +177,7 @@ export default function ProformaListPage() {
   );
 
   if (activeStoreId == null) {
-    return <SelectStoreNotice message="Choose a store from the store switcher in the sidebar to view its proforma invoices." />;
+    return <SelectStoreNotice message="Choose a store at the top of the page to view its proforma invoices." />;
   }
 
   return <section className="proforma-page" onClick={() => setOpenMenuId(null)}>

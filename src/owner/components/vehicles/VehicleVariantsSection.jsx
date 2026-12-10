@@ -5,6 +5,7 @@ import VehicleDrawer from "./VehicleDrawer";
 import VehicleStatCard from "./VehicleStatCard";
 import { showToast } from "./VehicleToast";
 import "./styles/vehicle-management.css";
+import { useAuth } from "../../../auth/AuthContext";
 
 const getGenerationStartYear = (generation) =>
     generation.productionStartYear ?? generation.gproductionStartYear;
@@ -30,6 +31,8 @@ const MAX_YEAR = 2099;
 const PAGE_SIZE = 10;
 
 function VehicleVariantsSection() {
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission("VEHICLES.MANAGE");
 
     const [makes, setMakes] = useState([]);
     const [models, setModels] = useState([]);
@@ -289,12 +292,14 @@ try {
                     <button className="vm-btn vm-btn-secondary" onClick={exportCsv}>
                         <Download size={16} /> Export
                     </button>
+                    {canManage && (
                     <button
                         className="vm-btn vm-btn-primary"
                         onClick={() => setIsDrawerOpen(true)}
                     >
                         <Plus size={17} /> Add Variant
                     </button>
+                    )}
                 </div>
             </div>
 
