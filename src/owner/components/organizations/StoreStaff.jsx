@@ -1,18 +1,22 @@
 import { useCallback, useState } from "react";
-import toast from "react-hot-toast";
+import { ArrowLeft } from "lucide-react";
 import Button from "../../../components/ui/Button";
 import DataTable from "../../../components/ui/DataTable";
-import FormField from "../../../components/ui/FormField";
 import { listStoreRoles, setUpStore } from "../../../services/peopleSetupService";
-import { createUser, getUserDirectory } from "../../../services/userManagementService";
-import { buildUserCreatePayload } from "../users/userFormHelpers";
-import AddPersonDialog from "./AddPersonDialog";
+import api from "../../../services/api";
+import { getUserAssignments, getUserDirectory } from "../../../services/userManagementService";
+import AddPersonWizard from "./AddPersonWizard";
+import useBatch from "./useBatch";
 import useLoad from "./useLoad";
 
-/** The people of one store, and "Add person" with their job. */
+/**
+ * The people of one store ("Employees"), and the shared Add person wizard with this store preselected.
+ * "Job in this store" comes from each person's ACTIVE role assignments for THIS store
+ * (GET /access-control/users/{id}/assignments), the same records the Roles tab counts. The user
+ * directory's single roleName can come from another store, so it is not used for this column.
+ */
 export default function StoreStaff({ organization, store, isPlatformOwner, canAdd, onBack, onChanged }) {
     const [adding, setAdding] = useState(false);
-    const [jobId, setJobId] = useState("");
 
     // The Platform Owner's visit also creates the Manager and Employee jobs if the store lacks them.
     const loadJobs = useCallback(async () => {
@@ -31,30 +35,51 @@ export default function StoreStaff({ organization, store, isPlatformOwner, canAd
     );
     const people = useLoad(loadPeople, "Unable to load staff");
 
-    const roles = jobs.data?.roles || [];
-    const problem = jobs.data && (jobs.data.problem || (!roles.length && "This store has no job yet."));
-    // Employee is the safer default: Manager has to be chosen.
-    const selectedJob = jobId || String(roles.find((r) => r.name === "Employee")?.id || "");
+    // Names for every role id, active or not, so an assignment to a switched-off role still shows its name.
+    const loadRoleNames = useCallback(async () => {
+        const all = (await api.get("/access-control/roles")).data;
+        return Object.fromEntries((Array.isArray(all) ? all : []).map((r) => [String(r.id), r]));
+    }, []);
+    const roleIndex = useLoad(loadRoleNames, "Unable to load roles");
 
-    const add = async (values) => {
-        if (!selectedJob) {
-            const error = new Error("Choose a job");
-            error.setupMessage = "Choose a job.";
-            throw error;
+    const personIds = (people.data || []).map((p) => String(p.id));
+    const [storeJobs] = useBatch(personIds, async (userId) => {
+        const assignments = await getUserAssignments(userId);
+        const active = assignments.filter((a) => a.active);
+        return {
+            here: active.filter((a) => String(a.storeId) === String(store.id)).map((a) => String(a.roleId)),
+            elsewhere: active.filter((a) => String(a.storeId) !== String(store.id)).length,
+        };
+    });
+
+    const jobOf = (person) => {
+        const value = storeJobs[String(person.id)];
+        if (value === undefined) return <span className="org-muted">…</span>;
+        if (value === null) return <span className="org-muted">Not visible</span>;
+        if (!value.here.length) {
+            return (
+                <span className="org-attention">
+                    No job in this store{value.elsewhere ? ` (has a job in another store)` : ""}
+                </span>
+            );
         }
-        await createUser(buildUserCreatePayload(values, { roleId: Number(selectedJob), storeId: store.id }));
-        toast.success("Person added");
-        setAdding(false);
-        people.reload();
-        onChanged();
+        return value.here
+            .map((roleId) => {
+                const role = roleIndex.data?.[roleId];
+                if (!role) return `Role #${roleId}`;
+                return role.active === false ? `${role.name} (switched off)` : role.name;
+            })
+            .join(", ");
     };
 
+    const roles = jobs.data?.roles || [];
+    const problem = jobs.data && (jobs.data.problem || (!roles.length && "This store has no job yet."));
     return (
         <div className="org-stack">
             <div className="org-bar">
                 <span className="org-actions">
-                    <Button small variant="secondary" onClick={onBack}>← Stores</Button>
-                    <strong>{store.storeName} staff</strong>
+                    <Button small variant="secondary" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Stores</Button>
+                    <strong>{store.storeName}: employees</strong>
                 </span>
                 {canAdd && roles.length > 0 && <Button onClick={() => setAdding(true)}>Add person</Button>}
             </div>
@@ -67,7 +92,7 @@ export default function StoreStaff({ organization, store, isPlatformOwner, canAd
                     { key: "name", header: "Name" },
                     { key: "email", header: "Email" },
                     { key: "phone", header: "Phone" },
-                    { key: "roleName", header: "Job" },
+                    { key: "job", header: "Job in this store", render: jobOf },
                 ]}
                 rows={people.data || []}
                 loading={people.loading}
@@ -77,12 +102,17 @@ export default function StoreStaff({ organization, store, isPlatformOwner, canAd
             />
 
             {adding && (
-                <AddPersonDialog title={`Add person to ${store.storeName}`} submitLabel="Add person" onSubmit={add} onClose={() => setAdding(false)}>
-                    <FormField label="Job" as="select" value={selectedJob} onChange={(e) => setJobId(e.target.value)}>
-                        <option value="">Select job</option>
-                        {roles.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
-                    </FormField>
-                </AddPersonDialog>
+                <AddPersonWizard
+                    organization={organization}
+                    presetStoreId={store.id}
+                    isPlatformOwner={isPlatformOwner}
+                    onClose={() => setAdding(false)}
+                    onDone={() => {
+                        setAdding(false);
+                        people.reload();
+                        onChanged();
+                    }}
+                />
             )}
         </div>
     );

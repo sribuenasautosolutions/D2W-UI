@@ -61,3 +61,14 @@ export const setStoreActive = (storeId, active) => changingStores(api.patch(`/st
 export const deleteStore = (storeId) => changingStores(api.delete(`/stores/${storeId}`));
 
 export const listPermissionCatalogue = async () => list(await api.get("/access-control/permissions"));
+
+// Platform Owner with STORES.UPDATE only. The backend refuses organizations that still have
+// active stores or memberships, or that a Platform Admin scope ever referenced.
+export const deleteOrganization = async (id) => api.delete(`${ORGS}/${id}`);
+
+/** Platform Owner only: one page of organizations with usage and Primary Admin per row. */
+export const listOrganizationPage = async ({ page = 0, size = 25, search = "", status = "ALL" } = {}) =>
+    (await api.get(`${ORGS}/page`, { params: { page, size, search: search || undefined, status } })).data;
+
+/** Platform Owner only: platform-wide totals for Home. */
+export const getPlatformSummary = async () => (await api.get("/access-control/platform/summary")).data;

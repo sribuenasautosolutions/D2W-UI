@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import Button from "../../../components/ui/Button";
 import DataTable from "../../../components/ui/DataTable";
@@ -14,6 +15,7 @@ import StoreFormDrawer from "../stores/StoreFormDrawer";
 import { deleteStoreQuestion } from "../stores/storeShared";
 import StoreStaff from "./StoreStaff";
 import useLoad from "./useLoad";
+import { useOwnerStoreSwitch } from "../../../utils/ownerWorkspace";
 
 function createBlockedReason(organization, quota) {
     if (organization.isActive === false) return "This organization is inactive.";
@@ -33,6 +35,7 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
     const [form, setForm] = useState(null); // { store } while the form is open
     const [staffOf, setStaffOf] = useState(null);
     const [confirm, confirmDialog] = useConfirm();
+    const { openStore } = useOwnerStoreSwitch();
 
     const load = useCallback(() => listOrganizationStores(organization.id), [organization.id]);
     const { data: stores = [], loading, error, reload } = useLoad(load, "Unable to load stores");
@@ -87,7 +90,8 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
             align: "right",
             render: (s) => (
                 <span className="org-actions">
-                    <Button small onClick={() => setStaffOf(s)}>Staff</Button>
+                    {isPlatformOwner && <Button small onClick={() => openStore(s.id)}>Open store</Button>}
+                    <Button small variant="secondary" onClick={() => setStaffOf(s)}>Employees</Button>
                     {access.canEditStore && <Button small variant="secondary" onClick={() => edit(s)}>Edit</Button>}
                     {access.canChangeStoreStatus && (
                         <Button small variant="secondary" onClick={() => deactivate(s)}>Deactivate</Button>
@@ -114,7 +118,7 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
     return (
         <div className="org-stack">
             <div className="org-bar">
-                <p className="org-muted">Active stores of this organization</p>
+                <p className="org-muted">Active stores of this organization. Open a store to work inside it.</p>
                 {access.canCreateStore &&
                     (blocked ? (
                         <span className="org-muted">{blocked}</span>
@@ -132,6 +136,13 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
                 onRetry={reload}
                 emptyMessage="No active stores yet."
             />
+
+            {/* Inactive stores and store permission delegation still live on the store settings page. */}
+            {isPlatformOwner && (
+                <p className="org-muted">
+                    Inactive stores and store permissions: <Link to="/owner/stores">Store settings</Link>
+                </p>
+            )}
 
             {form && (
                 <StoreFormDrawer

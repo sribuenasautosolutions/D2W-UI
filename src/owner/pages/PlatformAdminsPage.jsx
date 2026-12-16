@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Plus, Search, ShieldCheck, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import {
     authorizePlatformAdmin,
@@ -8,35 +8,54 @@ import {
     listEligibleUsers,
     listPlatformAdmins,
 } from "../../services/platformAdminService";
+import { createUser, extractFieldErrors } from "../../services/userManagementService";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
 import Button from "../../components/ui/Button";
+import DataTable from "../../components/ui/DataTable";
+import Dialog from "../../components/ui/Dialog";
+import FilterBar from "../../components/ui/FilterBar";
+import FormField from "../../components/ui/FormField";
 import PageHeader from "../../components/ui/PageHeader";
+import { EmptyState } from "../../components/ui/StateViews";
 import { formatDateTime } from "../components/platformAdmins/formatDateTime";
 import { formatRoleName } from "../components/platformAdmins/formatRoleName";
+import { buildUserCreatePayload, validateUserProfileForm } from "../components/users/userFormHelpers";
+import "../components/organizations/organizations.css";
 
 /*
- * P1 §11.2 / §11.3 — Platform Admin authorizations (Platform Owner only; the route is wrapped in
+ * Platform team: Platform Admin authorizations (Platform Owner only; the route is wrapped in
  * PlatformOwnerRoute and the backend enforces Platform Owner-only access on every call).
+ * A Platform Admin with no organization scope sees no customer data.
  */
 
 const PAGE_SIZE = 20;
 
 const STATUS_OPTIONS = [
-    { value: "", label: "Active & suspended" },
+    { value: "", label: "Active and suspended" },
     { value: "ACTIVE", label: "Active" },
     { value: "SUSPENDED", label: "Suspended" },
     { value: "REVOKED", label: "Revoked" },
     { value: "ALL", label: "All" },
 ];
 
-function AuthorizeWizard({ onClose, onAuthorized, initialUser = null }) {
+const EMPTY_PERSON = { name: "", email: "", phone: "", password: "" };
+
+/**
+ * "Add platform admin": pick an existing account or create one (POST /users with no store and no
+ * role, as the old Platform Users page did), then authorize it. Scopes and roles follow on the
+ * person's page, so nobody gets customer data until a scope is given.
+ */
+function AddPlatformAdminDialog({ onClose, onAuthorized, initialUser = null }) {
     const navigate = useNavigate();
+    const [mode, setMode] = useState("existing");
     const [search, setSearch] = useState(initialUser?.email || "");
     const [page, setPage] = useState(0);
     const [result, setResult] = useState(null);
     const [loading, setLoading] = useState(false);
     const [loadError, setLoadError] = useState("");
     const [selected, setSelected] = useState(initialUser);
+    const [person, setPerson] = useState(EMPTY_PERSON);
+    const [personErrors, setPersonErrors] = useState({});
     const [canAppoint, setCanAppoint] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState("");
@@ -54,19 +73,50 @@ function AuthorizeWizard({ onClose, onAuthorized, initialUser = null }) {
     }, [search, page]);
 
     useEffect(() => {
-        const timer = setTimeout(load, 250);
+        if (mode !== "existing") return undefined;
+        const timer = setTimeout(load, 300);
         return () => clearTimeout(timer);
-    }, [load]);
+    }, [load, mode]);
+
+    const authorize = async (userId) => {
+        const detail = await authorizePlatformAdmin(userId, canAppoint);
+        toast.success("Platform admin added. Next: give roles and scopes.");
+        onAuthorized();
+        navigate(`/owner/platform-team/${detail.summary.id}?setup=1`);
+    };
 
     const submit = async () => {
-        if (!selected || submitting) return;
-        setSubmitting(true);
+        if (submitting) return;
         setSubmitError("");
+        if (mode === "new") {
+            const found = validateUserProfileForm(person, { requirePassword: true });
+            setPersonErrors(found);
+            if (Object.keys(found).length) return;
+        } else if (!selected) {
+            setSubmitError("Choose a person.");
+            return;
+        }
+        setSubmitting(true);
         try {
-            const detail = await authorizePlatformAdmin(selected.userId, canAppoint);
-            toast.success("Platform Admin authorized. Next: assign SYSTEM roles and scopes.");
-            onAuthorized();
-            navigate(`/owner/platform-admins/${detail.summary.id}?setup=1`);
+            if (mode === "new") {
+                let created;
+                try {
+                    created = await createUser(buildUserCreatePayload(person, { roleId: null, storeId: null }));
+                } catch (error) {
+                    setPersonErrors(extractFieldErrors(error));
+                    throw error;
+                }
+                try {
+                    await authorize(created.id);
+                } catch (error) {
+                    // The account exists now; it can be picked from "Existing account" and authorized again.
+                    setMode("existing");
+                    setSearch(created.email || person.email);
+                    throw error;
+                }
+            } else {
+                await authorize(selected.userId);
+            }
         } catch (error) {
             setSubmitError(describePlatformAdminError(error).message);
         } finally {
@@ -75,96 +125,89 @@ function AuthorizeWizard({ onClose, onAuthorized, initialUser = null }) {
     };
 
     const users = result?.content || [];
+    const set = (key) => (event) => setPerson((p) => ({ ...p, [key]: event.target.value }));
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="authorize-title">
-            <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col">
-                <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
-                    <h2 id="authorize-title" className="text-base font-semibold text-slate-900">Authorize Platform Admin</h2>
-                    <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close">
-                        <X size={18} />
-                    </button>
-                </div>
-
-                <div className="px-5 py-4 overflow-y-auto space-y-4">
-                    <div>
-                        <p className="text-xs font-semibold text-slate-500 mb-2">Step 1 — Select an eligible user</p>
-                        <div className="relative">
-                            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-                                placeholder="Search by name or email..."
-                                className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
-                            />
-                        </div>
-                        <div className="mt-2 border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-64 overflow-y-auto">
-                            {loading && <div role="status" className="p-3 text-xs text-slate-500">Loading eligible users…</div>}
-                            {!loading && loadError && (
-                                <div className="p-3 text-xs text-red-600 flex items-center justify-between">
-                                    <span>{loadError}</span>
-                                    <button type="button" className="underline" onClick={load}>Retry</button>
-                                </div>
-                            )}
-                            {!loading && !loadError && users.length === 0 && (
-                                <div className="p-3 text-xs text-slate-500">No eligible users found.</div>
-                            )}
-                            {!loading && !loadError && users.map((u) => (
-                                <label key={u.userId} className={`flex items-center gap-3 p-3 cursor-pointer text-xs ${selected?.userId === u.userId ? "bg-indigo-50" : "hover:bg-slate-50"}`}>
-                                    <input type="radio" name="eligible-user" checked={selected?.userId === u.userId} onChange={() => setSelected(u)} />
-                                    <span className="font-medium text-slate-900">{u.name || "—"}</span>
-                                    <span className="text-slate-500">{u.email}</span>
-                                </label>
-                            ))}
-                        </div>
-                        {result && result.totalPages > 1 && (
-                            <div className="flex items-center justify-end gap-2 mt-2 text-xs text-slate-600">
-                                <button type="button" disabled={page === 0 || loading} onClick={() => setPage((p) => p - 1)} className="disabled:opacity-40" aria-label="Previous page"><ChevronLeft size={16} /></button>
-                                <span>Page {result.number + 1} of {result.totalPages}</span>
-                                <button type="button" disabled={page + 1 >= result.totalPages || loading} onClick={() => setPage((p) => p + 1)} className="disabled:opacity-40" aria-label="Next page"><ChevronRight size={16} /></button>
-                            </div>
-                        )}
-                    </div>
-
-                    <div>
-                        <p className="text-xs font-semibold text-slate-500 mb-2">Step 2 — Authorize</p>
-                        <label className="flex items-start gap-2 text-xs text-slate-700">
-                            <input type="checkbox" checked={canAppoint} onChange={(e) => setCanAppoint(e.target.checked)} className="mt-0.5" />
-                            <span>
-                                Allow this Platform Admin to appoint Organization Admins
-                                <span className="block text-slate-500">Only within organizations they are scoped to. Off by default.</span>
-                            </span>
-                        </label>
-                    </div>
-
-                    <p className="text-xs text-slate-500">
-                        After authorizing, you continue on the detail page to assign SYSTEM roles and scopes. Each step is saved separately.
-                    </p>
-
-                    {submitError && <p className="text-xs text-red-600" role="alert">{submitError}</p>}
-                </div>
-
-                <div className="flex justify-end gap-2 px-5 py-4 border-t border-slate-200">
-                    <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50">Cancel</button>
-                    <button
-                        type="button"
-                        onClick={submit}
-                        disabled={!selected || submitting}
-                        className="px-4 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
-                    >
-                        {submitting ? "Authorizing…" : "Authorize"}
-                    </button>
-                </div>
+        <Dialog
+            title="Add platform admin"
+            wide
+            full
+            onClose={submitting ? undefined : onClose}
+            footer={
+                <>
+                    <Button variant="secondary" onClick={onClose} disabled={submitting}>Cancel</Button>
+                    <Button onClick={submit} loading={submitting} loadingText="Adding…">Add platform admin</Button>
+                </>
+            }
+        >
+            <div className="ui-tabs ui-tabs--page" role="tablist" aria-label="Account">
+                <button type="button" role="tab" aria-selected={mode === "existing"} onClick={() => setMode("existing")}>Existing account</button>
+                <button type="button" role="tab" aria-selected={mode === "new"} onClick={() => setMode("new")}>New account</button>
             </div>
-        </div>
+
+            {mode === "existing" ? (
+                <div className="org-stack">
+                    <FormField
+                        label="Search by name or email"
+                        type="search"
+                        value={search}
+                        onChange={(e) => {
+                            setSearch(e.target.value);
+                            setPage(0);
+                        }}
+                    />
+                    {loading && <p className="org-muted" role="status">Loading people…</p>}
+                    {!loading && loadError && (
+                        <p className="org-error" role="alert">
+                            {loadError} <Button small variant="secondary" onClick={load}>Try again</Button>
+                        </p>
+                    )}
+                    {!loading && !loadError && users.length === 0 && <p className="org-muted">No eligible account found. Use "New account".</p>}
+                    {!loading && !loadError && users.length > 0 && (
+                        <ul className="org-list">
+                            {users.map((u) => (
+                                <li key={u.userId}>
+                                    <label className="ui-check">
+                                        <input type="radio" name="eligible-user" checked={selected?.userId === u.userId} onChange={() => setSelected(u)} />
+                                        <span>
+                                            {u.name || "—"} <span className="org-muted">{u.email}</span>
+                                        </span>
+                                    </label>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {result && result.totalPages > 1 && (
+                        <span className="org-actions">
+                            <Button small variant="secondary" disabled={page === 0 || loading} onClick={() => setPage((p) => p - 1)}>Previous</Button>
+                            <span className="org-muted ui-num">Page {result.number + 1} of {result.totalPages}</span>
+                            <Button small variant="secondary" disabled={page + 1 >= result.totalPages || loading} onClick={() => setPage((p) => p + 1)}>Next</Button>
+                        </span>
+                    )}
+                </div>
+            ) : (
+                <div className="org-form org-form--two">
+                    <FormField label="Full name" value={person.name} onChange={set("name")} error={personErrors.name} />
+                    <FormField label="Email" type="email" value={person.email} onChange={set("email")} error={personErrors.email} />
+                    <FormField label="Phone (10 digits)" inputMode="numeric" value={person.phone} onChange={set("phone")} error={personErrors.phone} />
+                    <FormField label="Temporary password" type="password" autoComplete="new-password" value={person.password} onChange={set("password")} error={personErrors.password} />
+                </div>
+            )}
+
+            <label className="ui-check">
+                <input type="checkbox" checked={canAppoint} onChange={(e) => setCanAppoint(e.target.checked)} />
+                Allow this person to appoint Organization Admins (only inside organizations you give them)
+            </label>
+            <p className="org-muted">Without a scope, a platform admin sees no customer data. You give roles and scopes on the next page.</p>
+            {submitError && <p className="org-error" role="alert">{submitError}</p>}
+        </Dialog>
     );
 }
 
 function PlatformAdminsPage() {
     const location = useLocation();
     const navigate = useNavigate();
-    // Arriving from user creation (PlatformUsersPage): open the authorize step for that user.
+    // Arriving with a user to authorize (old Platform Users flow): open the dialog for that user.
     const [initialUser] = useState(() => location.state?.authorizeUser || null);
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("");
@@ -172,13 +215,11 @@ function PlatformAdminsPage() {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-    const [wizardOpen, setWizardOpen] = useState(Boolean(initialUser));
+    const [dialogOpen, setDialogOpen] = useState(Boolean(initialUser));
 
     useEffect(() => {
-        // Drop the navigation state so a refresh does not reopen the wizard.
-        if (location.state?.authorizeUser) {
-            navigate(location.pathname, { replace: true, state: null });
-        }
+        // Drop the navigation state so a refresh does not reopen the dialog.
+        if (location.state?.authorizeUser) navigate(location.pathname, { replace: true, state: null });
     }, [location.pathname, location.state, navigate]);
 
     const load = useCallback(async () => {
@@ -187,177 +228,141 @@ function PlatformAdminsPage() {
         try {
             setData(await listPlatformAdmins({ search, status, page, size: PAGE_SIZE }));
         } catch (err) {
-            const described = describePlatformAdminError(err);
-            setError(described);
-            if (described.kind === "network" || described.kind === "server") {
-                toast.error(described.message);
-            }
+            setError(describePlatformAdminError(err));
         } finally {
             setLoading(false);
         }
     }, [search, status, page]);
 
     useEffect(() => {
-        const timer = setTimeout(load, 250);
+        const timer = setTimeout(load, 300);
         return () => clearTimeout(timer);
     }, [load]);
 
     const rows = data?.content || [];
     const filtersActive = search.trim() !== "" || status !== "";
-    const clearFilters = () => { setSearch(""); setStatus(""); setPage(0); };
+    const clearFilters = () => {
+        setSearch("");
+        setStatus("");
+        setPage(0);
+    };
+    const pathOf = (row) => `/owner/platform-team/${row.id}`;
+
+    const columns = [
+        {
+            key: "user",
+            header: "Person",
+            render: (row) => (
+                <>
+                    <Link to={pathOf(row)} onClick={(e) => e.stopPropagation()}>{row.user?.name || "—"}</Link>
+                    <span className="ui-table__sub">{row.user?.email}</span>
+                </>
+            ),
+        },
+        { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
+        {
+            key: "roles",
+            header: "Platform roles",
+            render: (row) => (row.systemRoles?.length ? row.systemRoles.map((r) => formatRoleName(r.name)).join(", ") : <span className="org-muted">None</span>),
+        },
+        {
+            key: "scopes",
+            header: "Scope",
+            render: (row) =>
+                row.organizationScopeCount || row.storeScopeCount ? (
+                    <span className="ui-num">
+                        {row.organizationScopeCount} organizations · {row.storeScopeCount} stores
+                    </span>
+                ) : (
+                    <span className="org-attention">No scope: no customer data</span>
+                ),
+        },
+        { key: "appoint", header: "Appoints admins", render: (row) => (row.canAppointOrgAdmins === true ? "Yes" : "No") },
+        {
+            key: "granted",
+            header: "Added",
+            render: (row) => (
+                <>
+                    {formatDateTime(row.grantedAt)}
+                    <span className="ui-table__sub">by {row.grantedBy?.name || "—"}</span>
+                </>
+            ),
+        },
+    ];
+
+    const footer = data && data.totalPages > 1 && (
+        <>
+            <span className="ui-num">
+                Page {data.number + 1} of {data.totalPages} · {data.totalElements} people
+            </span>
+            <span className="org-actions">
+                <Button small variant="secondary" disabled={page === 0 || loading} onClick={() => setPage((p) => p - 1)}>Previous</Button>
+                <Button small variant="secondary" disabled={page + 1 >= data.totalPages || loading} onClick={() => setPage((p) => p + 1)}>Next</Button>
+            </span>
+        </>
+    );
 
     return (
-        <div className="w-full max-w-[1580px] mx-auto px-4 sm:px-6 py-6 font-sans text-slate-800 antialiased bg-white min-h-screen">
-            <div className="mb-4">
-                <PageHeader
-                    title="Platform Access"
-                    subtitle="Who helps run the platform, and which organizations and stores they cover"
-                    actions={
-                        <Button onClick={() => setWizardOpen(true)}>
-                            <Plus size={15} /> Give platform access
-                        </Button>
-                    }
-                />
-            </div>
+        <div className="ui-page">
+            <PageHeader
+                title="Platform team"
+                subtitle="People who help run the platform, and the organizations and stores they cover"
+                actions={
+                    <Button onClick={() => setDialogOpen(true)}>
+                        <Plus size={16} aria-hidden="true" /> Add platform admin
+                    </Button>
+                }
+            />
 
-            <section className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_3px_rgba(0,0,0,0.04)] overflow-hidden">
-                <div className="p-4 sm:px-6 sm:py-3.5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="flex items-center gap-2.5">
-                        <h2 className="text-base font-semibold text-slate-900 tracking-tight">People</h2>
-                        {data && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200/70">
-                                {data.totalElements}
-                            </span>
-                        )}
-                    </div>
-                    <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
-                        <div className="relative w-full sm:w-80">
-                            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-                                placeholder="Search by name or email..."
-                                className="w-full pl-9 pr-3.5 py-2 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs focus:outline-none focus:border-indigo-500"
-                            />
-                        </div>
-                        <select
-                            aria-label="Filter by status"
-                            value={status}
-                            onChange={(e) => { setStatus(e.target.value); setPage(0); }}
-                            className="bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 px-3 py-2 focus:outline-none focus:border-indigo-500"
-                        >
-                            {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        </select>
-                    </div>
-                </div>
+            <FilterBar
+                search={{
+                    value: search,
+                    onChange: (value) => {
+                        setSearch(value);
+                        setPage(0);
+                    },
+                    placeholder: "Search by name or email",
+                }}
+                filters={[
+                    {
+                        key: "status",
+                        label: "Status",
+                        value: status,
+                        onChange: (value) => {
+                            setStatus(value);
+                            setPage(0);
+                        },
+                        options: STATUS_OPTIONS,
+                    },
+                ]}
+                onReset={clearFilters}
+                canReset={filtersActive}
+            />
 
-                {loading && !data && <div role="status" className="p-8 text-center text-sm text-slate-500">Loading Platform Admins…</div>}
-
-                {error && (
-                    <div className="p-6 text-sm text-red-600 flex items-center gap-3" role="alert">
-                        <span>{error.message}</span>
-                        <button type="button" className="underline text-xs" onClick={load}>Retry</button>
-                    </div>
-                )}
-
-                {!error && data && rows.length === 0 && (
-                    <div className="p-10 text-center">
-                        {filtersActive ? (
-                            <>
-                                <p className="text-sm text-slate-600 mb-3">No matches.</p>
-                                <button type="button" className="text-xs underline text-indigo-600" onClick={clearFilters}>Clear filters</button>
-                            </>
-                        ) : (
-                            <>
-                                <ShieldCheck size={28} className="mx-auto text-slate-300 mb-2" />
-                                <p className="text-sm text-slate-600 mb-3">Nobody has platform access yet</p>
-                                <Button onClick={() => setWizardOpen(true)}>
-                                    <Plus size={15} /> Give platform access
-                                </Button>
-                            </>
-                        )}
-                    </div>
-                )}
-
-                {!error && rows.length > 0 && (
-                    <div className={`overflow-x-auto ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
-                        <table className="w-full text-left border-collapse text-xs">
-                            <thead>
-                                <tr className="border-b-2 border-slate-200 text-black font-bold uppercase tracking-wider">
-                                    <th className="py-3 px-5">User</th>
-                                    <th className="py-3 px-4">Status</th>
-                                    <th className="py-3 px-4">Granted</th>
-                                    <th className="py-3 px-4">Last status change</th>
-                                    <th className="py-3 px-4">SYSTEM roles</th>
-                                    <th className="py-3 px-4">Scopes</th>
-                                    <th className="py-3 px-4">Appoints org admins</th>
-                                    <th className="py-3 px-4"><span className="sr-only">Actions</span></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {rows.map((row) => (
-                                    <tr key={row.id} className="border-b border-slate-100 hover:bg-slate-50/60 align-top">
-                                        <td className="py-3 px-5">
-                                            <div className="font-semibold text-slate-900">{row.user?.name || "—"}</div>
-                                            <div className="text-slate-500">{row.user?.email}</div>
-                                        </td>
-                                        <td className="py-3 px-4"><StatusBadge status={row.status} /></td>
-                                        <td className="py-3 px-4">
-                                            <div>{row.grantedBy?.name || "—"}</div>
-                                            <div className="text-slate-500">{formatDateTime(row.grantedAt)}</div>
-                                        </td>
-                                        <td className="py-3 px-4">
-                                            {row.lastStatusChange ? (
-                                                <>
-                                                    <div>{row.lastStatusChange} by {row.lastStatusChangeBy?.name || "—"}</div>
-                                                    <div className="text-slate-500">{formatDateTime(row.lastStatusChangeAt)}</div>
-                                                </>
-                                            ) : "—"}
-                                        </td>
-                                        <td className="py-3 px-4">
-                                            {row.systemRoles?.length ? row.systemRoles.map((r) => formatRoleName(r.name)).join(", ") : <span className="text-slate-400">None</span>}
-                                        </td>
-                                        <td className="py-3 px-4">
-                                            {row.organizationScopeCount} org · {row.storeScopeCount} store
-                                        </td>
-                                        <td className="py-3 px-4">{row.canAppointOrgAdmins === true ? "Yes" : "No"}</td>
-                                        <td className="py-3 px-4 text-right">
-                                            <Link to={`/owner/platform-admins/${row.id}`} className="text-indigo-600 font-semibold hover:underline">
-                                                View
-                                            </Link>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-
-                {data && data.totalPages > 1 && (
-                    <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 text-xs text-slate-600">
-                        <span>
-                            Page {data.number + 1} of {data.totalPages} · {data.totalElements} total
-                        </span>
-                        <div className="flex items-center gap-2">
-                            <button type="button" disabled={page === 0 || loading} onClick={() => setPage((p) => p - 1)} className="p-1 rounded border border-slate-200 disabled:opacity-40" aria-label="Previous page">
-                                <ChevronLeft size={16} />
-                            </button>
-                            <button type="button" disabled={page + 1 >= data.totalPages || loading} onClick={() => setPage((p) => p + 1)} className="p-1 rounded border border-slate-200 disabled:opacity-40" aria-label="Next page">
-                                <ChevronRight size={16} />
-                            </button>
-                        </div>
-                    </div>
-                )}
-            </section>
-
-            {wizardOpen && (
-                <AuthorizeWizard
-                    initialUser={initialUser}
-                    onClose={() => setWizardOpen(false)}
-                    onAuthorized={load}
+            {!loading && !error && data && rows.length === 0 && !filtersActive ? (
+                <EmptyState title="Nobody is on the platform team yet" message="Add a platform admin, then give them a scope.">
+                    <Button onClick={() => setDialogOpen(true)}>Add platform admin</Button>
+                </EmptyState>
+            ) : (
+                <DataTable
+                    label="Platform team"
+                    columns={columns}
+                    rows={rows}
+                    loading={loading}
+                    keepRows
+                    error={error?.message || ""}
+                    onRetry={load}
+                    emptyMessage="No one matches these filters."
+                    onRowClick={(row) => navigate(pathOf(row))}
+                    footer={footer}
                 />
             )}
+
+            <p className="org-muted">
+                Platform roles are managed on <Link to="/owner/roles">Platform roles</Link>.
+            </p>
+
+            {dialogOpen && <AddPlatformAdminDialog initialUser={initialUser} onClose={() => setDialogOpen(false)} onAuthorized={load} />}
         </div>
     );
 }

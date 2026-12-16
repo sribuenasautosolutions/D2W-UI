@@ -1,0 +1,9 @@
+/* Platform Home. Tokens only. */
+.home-section { display: flex; flex-direction: column; gap: var(--sp-4); }
+.home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--sp-5); }
+.home-picker { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
+.home-picker > .ui-field { flex: 1 1 200px; }
+@media (max-width: 640px) {
+  .home-grid { grid-template-columns: 1fr; }
+  .home-picker .ui-btn { width: 100%; }
+}

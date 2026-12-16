@@ -25,6 +25,8 @@ function MastersSection() {
 
   const [masterName, setMasterName] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  // Optional: a Subcategory of the selected Category. When set, the Part Type goes under it.
+  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState("");
   const [saving, setSaving] = useState(false);
 
   const [selectedFile, setSelectedFile] = useState(null);
@@ -70,7 +72,8 @@ function MastersSection() {
     return masters.filter(
       (m) =>
         m.masterName?.toLowerCase().includes(q) ||
-        m.categoryName?.toLowerCase().includes(q)
+        m.categoryName?.toLowerCase().includes(q) ||
+        m.subcategoryName?.toLowerCase().includes(q)
     );
   }, [masters, query]);
 
@@ -80,6 +83,7 @@ function MastersSection() {
   const resetAddModal = () => {
     setMasterName("");
     setSelectedCategoryId("");
+    setSelectedSubcategoryId("");
     setShowAddModal(false);
   };
 
@@ -89,17 +93,17 @@ function MastersSection() {
       return;
     }
     if (!masterName.trim()) {
-      setToast({ type: "error", msg: "Master name is required." });
+      setToast({ type: "error", msg: "Part type name is required." });
       return;
     }
 
     setSaving(true);
     try {
-      // Backend only needs masterName + category.id — slug, isActive,
-      // featured and timestamps are all generated server-side.
+      // category.id is the Subcategory when one is picked, otherwise the Category.
+      // Slug, status and timestamps are generated server-side.
       const payload = {
         masterName: masterName.trim(),
-        category: { id: Number(selectedCategoryId) },
+        category: { id: Number(selectedSubcategoryId || selectedCategoryId) },
       };
 
       const response = await api.post("/product-masters", payload);
@@ -108,20 +112,20 @@ function MastersSection() {
       resetAddModal();
       loadMasters();
     } catch (error) {
-      console.error("Failed to save master", error);
-      setToast({ type: "error", msg: "Error saving master." });
+      console.error("Failed to save part type", error);
+      setToast({ type: "error", msg: error.response?.data?.message || "Error saving part type." });
     }
     setSaving(false);
   };
 
   const downloadSampleFile = () => {
-    // Bulk upload needs 2 columns: Master Name, Category Name.
-    // If the category doesn't exist yet it's created automatically.
+    // Columns: Part Type, Category, optional Subcategory. The Category (and the
+    // Subcategory, when given) must already exist.
     const csvContent = [
-      "Master Name,Category Name",
-      "Brake Pads,Brake System",
-      "Spark Plugs,Engine Parts",
-      "Shock Absorbers,Suspension",
+      "Part Type,Category,Subcategory",
+      "Brake Pads,Brake System,Disc Brakes",
+      "Spark Plugs,Engine Parts,",
+      "Shock Absorbers,Suspension,",
     ].join("\n");
 
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -129,7 +133,7 @@ function MastersSection() {
 
     const link = document.createElement("a");
     link.href = url;
-    link.download = "master_bulk_upload_sample.csv";
+    link.download = "part_type_bulk_upload_sample.csv";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -160,7 +164,7 @@ function MastersSection() {
       });
       setSelectedFile(null);
       loadMasters();
-      loadCategories(); // bulk upload can auto-create categories
+      loadCategories();
     } catch (error) {
       console.error("Bulk upload failed", error);
       setToast({ type: "error", msg: "Bulk upload failed." });
@@ -174,9 +178,9 @@ function MastersSection() {
       <div style={S.headerRow}>
         <div>
           <div style={S.title}>
-            <Package size={20} style={{ color: "#2563EB" }} /> Subcategories
+            <Package size={20} style={{ color: "var(--c-primary)" }} /> Part Types
           </div>
-          <p style={S.subtitle}>Manage subcategories within each category.</p>
+          <p style={S.subtitle}>The kind of part, such as Brake Pads, under a category or subcategory.</p>
         </div>
         <div style={{ display: "flex", gap: 10 }}>
           {canCreate && (
@@ -186,7 +190,7 @@ function MastersSection() {
           )}
           {canCreate && (
           <button style={S.primaryBtn} onClick={() => setShowAddModal(true)}>
-            <Plus size={15} /> Add Subcategory
+            <Plus size={15} /> Add Part Type
           </button>
           )}
         </div>
@@ -194,18 +198,18 @@ function MastersSection() {
 
       {/* Stat cards */}
       <div style={S.statsGrid}>
-        <StatCard label="Total Subcategories" value={masters.length} icon={<Package size={16} />} tint="#EEF2FF" iconColor="#4F46E5" />
-        <StatCard label="Active" value={activeCount} icon={<CheckCircle2 size={16} />} tint="#ECFDF5" iconColor="#059669" />
-        <StatCard label="Latest Added" value={latestMaster} icon={<Package size={16} />} tint="#F5F3FF" iconColor="#7C3AED" small />
+        <StatCard label="Total Part Types" value={masters.length} icon={<Package size={16} />} tint="var(--c-bg-soft)" iconColor="var(--c-primary)" />
+        <StatCard label="Active" value={activeCount} icon={<CheckCircle2 size={16} />} tint="var(--c-success-bg)" iconColor="var(--c-success)" />
+        <StatCard label="Latest Added" value={latestMaster} icon={<Package size={16} />} tint="var(--c-primary-soft)" iconColor="var(--c-primary)" small />
       </div>
 
       {/* Toolbar */}
       <div style={S.toolbarRow}>
         <div style={S.searchWrap}>
-          <Search size={15} style={{ color: "#9CA3AF" }} />
+          <Search size={15} style={{ color: "var(--c-text-faint)" }} />
           <input
             style={S.searchInput}
-            placeholder="Search subcategories or categories..."
+            placeholder="Search part types, categories or subcategories..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -216,17 +220,18 @@ function MastersSection() {
       <div style={S.tableCard}>
         {loading ? (
           <div style={S.emptyState}>
-            <Loader2 size={18} className="pc-spin" /> Loading subcategories…
+            <Loader2 size={18} className="pc-spin" /> Loading part types…
           </div>
         ) : filteredMasters.length === 0 ? (
-          <div style={S.emptyState}>No subcategories found.</div>
+          <div style={S.emptyState}>No part types found.</div>
         ) : (
           <>
             <table style={S.table}>
               <thead>
                 <tr>
-                  <th style={S.th}>Subcategory</th>
+                  <th style={S.th}>Part Type</th>
                   <th style={S.th}>Category</th>
+                  <th style={S.th}>Subcategory</th>
                   <th style={S.th}>Slug</th>
                   <th style={S.th}>Status</th>
                 </tr>
@@ -236,6 +241,7 @@ function MastersSection() {
                   <tr key={master.id} style={S.tr}>
                     <td style={S.tdStrong}>{master.masterName}</td>
                     <td style={S.td}>{master.categoryName}</td>
+                    <td style={S.td}>{master.subcategoryName || "—"}</td>
                     <td style={S.td}>{master.slug}</td>
                     <td style={S.td}>
                       <span style={{ ...S.badge, ...(master.active ? S.badgeActive : S.badgeInactive) }}>
@@ -247,18 +253,18 @@ function MastersSection() {
               </tbody>
             </table>
             <div style={S.tableFooter}>
-              {filteredMasters.length} of {masters.length} subcategories
+              {filteredMasters.length} of {masters.length} part types
             </div>
           </>
         )}
       </div>
 
-      {/* Add Subcategory modal */}
+      {/* Add Part Type modal */}
       {showAddModal && (
         <div style={S.overlay} onClick={resetAddModal}>
           <div style={S.modal} onClick={(e) => e.stopPropagation()}>
             <div style={S.modalHeader}>
-              <span style={S.modalTitle}>Add Subcategory</span>
+              <span style={S.modalTitle}>Add Part Type</span>
               <button style={S.iconBtn} onClick={resetAddModal}>
                 <X size={16} />
               </button>
@@ -268,17 +274,39 @@ function MastersSection() {
             <select
               style={S.input}
               value={selectedCategoryId}
-              onChange={(e) => setSelectedCategoryId(e.target.value)}
+              onChange={(e) => {
+                setSelectedCategoryId(e.target.value);
+                setSelectedSubcategoryId("");
+              }}
             >
               <option value="">Select category</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.categoryName}
-                </option>
-              ))}
+              {categories
+                .filter((c) => !c.parentCategoryId && c.active !== false)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.categoryName}
+                  </option>
+                ))}
             </select>
 
-            <label style={{ ...S.label, marginTop: 14 }}>Subcategory Name *</label>
+            <label style={{ ...S.label, marginTop: 14 }}>Subcategory (optional)</label>
+            <select
+              style={S.input}
+              value={selectedSubcategoryId}
+              onChange={(e) => setSelectedSubcategoryId(e.target.value)}
+              disabled={!selectedCategoryId}
+            >
+              <option value="">None — directly under the category</option>
+              {categories
+                .filter((c) => selectedCategoryId && String(c.parentCategoryId) === String(selectedCategoryId) && c.active !== false)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.categoryName}
+                  </option>
+                ))}
+            </select>
+
+            <label style={{ ...S.label, marginTop: 14 }}>Part Type Name *</label>
             <input
               style={S.input}
               autoFocus
@@ -294,7 +322,7 @@ function MastersSection() {
               </button>
               <button style={S.primaryBtn} onClick={saveMaster} disabled={saving}>
                 {saving ? <Loader2 size={15} className="pc-spin" /> : <Package size={15} />}
-                {saving ? "Saving…" : "Save Subcategory"}
+                {saving ? "Saving…" : "Save Part Type"}
               </button>
             </div>
           </div>
@@ -306,15 +334,15 @@ function MastersSection() {
         <div style={S.overlay} onClick={() => setShowBulkModal(false)}>
           <div style={S.modal} onClick={(e) => e.stopPropagation()}>
             <div style={S.modalHeader}>
-              <span style={S.modalTitle}>Bulk Upload Subcategories</span>
+              <span style={S.modalTitle}>Bulk Upload Part Types</span>
               <button style={S.iconBtn} onClick={() => setShowBulkModal(false)}>
                 <X size={16} />
               </button>
             </div>
 
             <p style={S.hint}>
-              Each row needs Subcategory Name + Category Name. Unknown categories are created
-              automatically.
+              Columns: Part Type, Category, and an optional Subcategory. The category and
+              subcategory must already exist; create them on the Categories tab first.
             </p>
 
             <button style={S.linkBtn} onClick={downloadSampleFile}>
@@ -344,7 +372,7 @@ function MastersSection() {
                 <p style={S.label}>Skipped rows</p>
                 <ul style={{ margin: 0, paddingLeft: 18 }}>
                   {bulkResult.failedRows.map((f, idx) => (
-                    <li key={idx} style={{ fontSize: 13, color: "#B91C1C" }}>
+                    <li key={idx} style={{ fontSize: 13, color: "var(--c-danger)" }}>
                       Row {f.rowNumber}: {f.reason}
                     </li>
                   ))}
@@ -380,7 +408,7 @@ function StatCard({ label, value, icon, tint, iconColor, small }) {
 const S = {
   page: {
     fontFamily: "'Inter', -apple-system, sans-serif",
-    color: "#1F2937",
+    color: "var(--c-text)",
     maxWidth: 1100,
   },
   headerRow: {
@@ -398,7 +426,7 @@ const S = {
   },
   subtitle: {
     fontSize: 13.5,
-    color: "#6B7280",
+    color: "var(--c-text-muted)",
     marginTop: 4,
   },
   statsGrid: {
@@ -408,11 +436,11 @@ const S = {
     marginBottom: 18,
   },
   statCard: {
-    background: "#fff",
-    border: "1px solid #E5E7EB",
+    background: "var(--c-surface)",
+    border: "1px solid var(--c-border)",
     borderRadius: 10,
     padding: "14px 16px",
-    boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+    boxShadow: "0 1px 2px color-mix(in srgb, var(--c-text) 3%, transparent)",
   },
   statLabelRow: {
     display: "flex",
@@ -421,7 +449,7 @@ const S = {
   },
   statLabel: {
     fontSize: 12.5,
-    color: "#6B7280",
+    color: "var(--c-text-muted)",
     fontWeight: 500,
   },
   statIconWrap: {
@@ -451,8 +479,8 @@ const S = {
     display: "flex",
     alignItems: "center",
     gap: 8,
-    background: "#fff",
-    border: "1px solid #E5E7EB",
+    background: "var(--c-surface)",
+    border: "1px solid var(--c-border)",
     borderRadius: 8,
     padding: "8px 12px",
     width: 280,
@@ -464,8 +492,8 @@ const S = {
     width: "100%",
   },
   tableCard: {
-    background: "#fff",
-    border: "1px solid #E5E7EB",
+    background: "var(--c-surface)",
+    border: "1px solid var(--c-border)",
     borderRadius: 10,
     overflow: "hidden",
   },
@@ -478,24 +506,24 @@ const S = {
     fontSize: 11.5,
     letterSpacing: 0.4,
     textTransform: "uppercase",
-    color: "#9CA3AF",
+    color: "var(--c-text-faint)",
     padding: "12px 18px",
-    borderBottom: "1px solid #F3F4F6",
-    background: "#FAFAFA",
+    borderBottom: "1px solid var(--c-border-soft)",
+    background: "var(--c-bg-soft)",
   },
   tr: {
-    borderBottom: "1px solid #F3F4F6",
+    borderBottom: "1px solid var(--c-border-soft)",
   },
   td: {
     padding: "12px 18px",
     fontSize: 14,
-    color: "#374151",
+    color: "var(--c-text-soft)",
   },
   tdStrong: {
     padding: "12px 18px",
     fontSize: 14,
     fontWeight: 600,
-    color: "#111827",
+    color: "var(--c-text)",
   },
   badge: {
     fontSize: 12,
@@ -503,19 +531,19 @@ const S = {
     padding: "3px 10px",
     borderRadius: 999,
   },
-  badgeActive: { background: "#ECFDF5", color: "#059669" },
-  badgeInactive: { background: "#F3F4F6", color: "#6B7280" },
-  badgeFeatured: { background: "#FFFBEB", color: "#D97706" },
+  badgeActive: { background: "var(--c-success-bg)", color: "var(--c-success)" },
+  badgeInactive: { background: "var(--c-border-soft)", color: "var(--c-text-muted)" },
+  badgeFeatured: { background: "var(--c-accent-soft)", color: "var(--c-accent)" },
   tableFooter: {
     padding: "10px 18px",
     fontSize: 12.5,
-    color: "#9CA3AF",
-    borderTop: "1px solid #F3F4F6",
+    color: "var(--c-text-faint)",
+    borderTop: "1px solid var(--c-border-soft)",
   },
   emptyState: {
     padding: "40px 0",
     textAlign: "center",
-    color: "#9CA3AF",
+    color: "var(--c-text-faint)",
     fontSize: 14,
     display: "flex",
     alignItems: "center",
@@ -526,8 +554,8 @@ const S = {
     display: "flex",
     alignItems: "center",
     gap: 6,
-    background: "#2563EB",
-    color: "#fff",
+    background: "var(--c-primary)",
+    color: "var(--c-surface)",
     border: "none",
     borderRadius: 8,
     padding: "9px 16px",
@@ -539,9 +567,9 @@ const S = {
     display: "flex",
     alignItems: "center",
     gap: 6,
-    background: "#fff",
-    color: "#374151",
-    border: "1px solid #E5E7EB",
+    background: "var(--c-surface)",
+    color: "var(--c-text-soft)",
+    border: "1px solid var(--c-border)",
     borderRadius: 8,
     padding: "9px 16px",
     fontSize: 13.5,
@@ -550,8 +578,8 @@ const S = {
   },
   ghostBtn: {
     background: "transparent",
-    color: "#6B7280",
-    border: "1px solid #E5E7EB",
+    color: "var(--c-text-muted)",
+    border: "1px solid var(--c-border)",
     borderRadius: 8,
     padding: "9px 16px",
     fontSize: 13.5,
@@ -564,7 +592,7 @@ const S = {
     gap: 6,
     background: "transparent",
     border: "none",
-    color: "#2563EB",
+    color: "var(--c-primary)",
     fontSize: 13.5,
     fontWeight: 600,
     cursor: "pointer",
@@ -575,29 +603,29 @@ const S = {
     background: "transparent",
     border: "none",
     cursor: "pointer",
-    color: "#9CA3AF",
+    color: "var(--c-text-faint)",
   },
   hint: {
     fontSize: 12.5,
-    color: "#6B7280",
+    color: "var(--c-text-muted)",
     marginTop: -6,
     marginBottom: 14,
   },
   overlay: {
     position: "fixed",
     inset: 0,
-    background: "rgba(17,24,39,0.4)",
+    background: "color-mix(in srgb, var(--c-text) 40%, transparent)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     zIndex: 50,
   },
   modal: {
-    background: "#fff",
+    background: "var(--c-surface)",
     borderRadius: 12,
     padding: 22,
     width: 380,
-    boxShadow: "0 10px 30px rgba(0,0,0,0.15)",
+    boxShadow: "0 10px 30px color-mix(in srgb, var(--c-text) 15%, transparent)",
   },
   modalHeader: {
     display: "flex",
@@ -612,19 +640,19 @@ const S = {
   label: {
     fontSize: 12.5,
     fontWeight: 600,
-    color: "#374151",
+    color: "var(--c-text-soft)",
     marginBottom: 6,
     display: "block",
   },
   input: {
     width: "100%",
-    border: "1px solid #E5E7EB",
+    border: "1px solid var(--c-border)",
     borderRadius: 8,
     padding: "9px 12px",
     fontSize: 14,
     outline: "none",
     boxSizing: "border-box",
-    background: "#fff",
+    background: "var(--c-surface)",
   },
   fileRow: {
     marginBottom: 8,
@@ -638,8 +666,8 @@ const S = {
   failedBox: {
     marginTop: 16,
     padding: 12,
-    background: "#FEF2F2",
-    border: "1px solid #FEE2E2",
+    background: "var(--c-danger-bg)",
+    border: "1px solid var(--c-danger-bg)",
     borderRadius: 8,
     maxHeight: 140,
     overflowY: "auto",
@@ -652,11 +680,11 @@ const S = {
     borderRadius: 8,
     fontSize: 13.5,
     fontWeight: 500,
-    boxShadow: "0 6px 16px rgba(0,0,0,0.15)",
+    boxShadow: "0 6px 16px color-mix(in srgb, var(--c-text) 15%, transparent)",
     zIndex: 60,
   },
-  toastSuccess: { background: "#ECFDF5", color: "#059669", border: "1px solid #A7F3D0" },
-  toastError: { background: "#FEF2F2", color: "#B91C1C", border: "1px solid #FECACA" },
+  toastSuccess: { background: "var(--c-success-bg)", color: "var(--c-success)", border: "1px solid var(--c-success)" },
+  toastError: { background: "var(--c-danger-bg)", color: "var(--c-danger)", border: "1px solid var(--c-danger-bg)" },
 };
 
 export default MastersSection;

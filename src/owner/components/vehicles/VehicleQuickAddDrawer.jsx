@@ -3,15 +3,44 @@ import { Check, ChevronDown, Loader2, Plus } from "lucide-react";
 import api from "../../../services/api";
 import VehicleDrawer from "./VehicleDrawer";
 import { showToast } from "./VehicleToast";
+import VariantReviewDialog from "./VariantReviewDialog";
+import { EMISSION_STANDARDS, getVariantReviewCandidates } from "../../../services/vehicleService";
 
 /* ---- Option lists ---- */
-const FUEL_TYPES = ["Petrol", "Diesel", "CNG", "Electric", "Hybrid", "LPG"];
+// The backend reads "Petrol CNG" as PETROL_CNG: spaces become underscores. A slash would be kept and refused.
+const FUEL_TYPES = ["Petrol", "Diesel", "CNG", "Electric", "Hybrid", "LPG", "Petrol CNG", "Petrol LPG"];
+const FUEL_LABELS = { "Petrol CNG": "Petrol/CNG", "Petrol LPG": "Petrol/LPG" };
 const TRANSMISSIONS = ["Manual", "Automatic", "AMT", "CVT", "DCT", "iMT"];
 const REGIONS = ["India", "Global", "Europe", "Middle East", "USA"];
-const EMISSION_STANDARDS = ["BS3", "BS4", "BS6 Phase 1", "BS6 Phase 2", "Euro 5", "Euro 6"];
 const DOOR_OPTIONS = [2, 3, 4, 5];
 const MIN_YEAR = 1900;
 const MAX_YEAR = 2099;
+
+/** The option whose backend enum name is `enumName` (e.g. PETROL_CNG, MANUAL), or "" when none matches. */
+const optionFor = (options, enumName) =>
+    (enumName && options.find((option) => option.toUpperCase().replace(/[ .-]/g, "_") === enumName)) || "";
+
+/** Lower case, no outer spaces, single inner spaces. */
+const normalName = (value) => (value == null ? "" : String(value).trim().replace(/\s+/g, " ").toLowerCase());
+
+/**
+ * The combo value for a name passed in initialValues: the one existing item with exactly that name, "Create new" when
+ * none has it, or null when the name is missing or several items have it (the user then chooses).
+ */
+const prefillChoice = (items, name, accept = () => true) => {
+    const wanted = normalName(name);
+    if (!wanted) return null;
+    const named = items.filter((item) => normalName(item.name) === wanted);
+    const found = named.filter(accept);
+    if (found.length === 1) return found[0];
+    if (named.length === 0) return { id: "__new__", name: String(name).trim().replace(/\s+/g, " "), __new: true };
+    return null;
+};
+
+const text = (value) => (value == null ? "" : String(value));
+
+/** The id in a save answer, or null. */
+const savedId = (response) => response?.data?.data?.id ?? response?.data?.id ?? null;
 
 /* ------------------------------------------------------------------
    Combo — typeahead that picks an existing item OR creates a new one.
@@ -180,7 +209,18 @@ function Combo({
 /* ------------------------------------------------------------------
    Quick Add Vehicle drawer — full form, 3-column layout
    ------------------------------------------------------------------ */
-function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
+/**
+ * Optional, for the Boodmo review screen; other screens leave them out:
+ * - initialValues prefills the form: { makeName, modelName, generationName, generationNumber, facelift, variantName,
+ *   variantType, engineCapacity, engineCode, fuel, transmission, powerHp, startYear, startMonth, endYear, endMonth },
+ *   with fuel and transmission as backend enum names. Missing values leave the field empty. A make, model or generation
+ *   name selects the one existing entry with exactly that name (a generation also needs the same facelift flag), offers
+ *   "Create new" when none has it, and stays empty when several do. With initialValues the form also shows variant
+ *   type, start and end month and horsepower for reference only: the variant API refuses them. Pass a stable object.
+ * - onSaved(variantId) receives the new variant's id (null if the answer had none).
+ * - onUseExistingVariant(variantId) adds "Use this variant" to the similar-variants dialog.
+ */
+function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExistingVariant }) {
     const [makes, setMakes] = useState([]);
     const [models, setModels] = useState([]);
     const [generations, setGenerations] = useState([]);
@@ -216,9 +256,16 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
     const [chassisCode, setChassisCode] = useState("");
     const [vinPrefix, setVinPrefix] = useState("");
     const [region, setRegion] = useState("");
+    // Boodmo review only. POST /vehicle-variants refuses variant type, months and horsepower (only variants that Boodmo
+    // creates may carry them), so these values are shown for reference and never sent.
+    const reviewMode = Boolean(initialValues);
+    const reference = initialValues || {};
+    // Names from initialValues still to be matched, level by level; cleared once the user picks by hand.
+    const pendingNames = useRef({});
 
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
+    const [review, setReview] = useState(null); // { payload, candidates } while similar variants need a decision
 
     /* ---------- Reset ---------- */
     useEffect(() => {
@@ -229,26 +276,77 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
         setModels([]);
         setGenerations([]);
         setVariants([]);
-        setGenerationNumber("");
         setBodyType("");
         setProductionStartYear("");
         setProductionEndYear("");
-        setFacelift(false);
-        setVariantName("");
+        const start = initialValues || {};
+        pendingNames.current = {
+            make: start.makeName,
+            model: start.modelName,
+            generation: start.generationName,
+            facelift: Boolean(start.facelift),
+        };
+        setGenerationNumber(text(start.generationNumber));
+        setFacelift(Boolean(start.facelift));
+        setVariantName(text(start.variantName));
         setDoors("");
-        setVariantStartYear("");
-        setVariantEndYear("");
-        setFuelType("");
-        setTransmission("");
+        setVariantStartYear(start.startYear != null ? String(start.startYear) : "");
+        setVariantEndYear(start.endYear != null ? String(start.endYear) : "");
+        setFuelType(optionFor(FUEL_TYPES, start.fuel));
+        setTransmission(optionFor(TRANSMISSIONS, start.transmission));
         setEngineType("");
-        setEngineCode("");
-        setEngineCapacity("");
+        setEngineCode(start.engineCode || "");
+        setEngineCapacity(start.engineCapacity || "");
         setEmissionStandard("");
         setChassisCode("");
         setVinPrefix("");
         setRegion("");
         setSaveError("");
-    }, [open]);
+        setReview(null);
+    }, [open, initialValues]);
+
+    /* ---------- Prefill from initialValues ---------- */
+    // Each level is matched when its list arrives. A "Create new" level makes the levels below new as well, since they
+    // cannot exist yet. A missing or ambiguous name stops the chain there.
+    const newChoice = (name) => (normalName(name) ? { id: "__new__", name: String(name).trim().replace(/\s+/g, " "), __new: true } : null);
+
+    const prefillGeneration = (list) => {
+        const names = pendingNames.current;
+        pendingNames.current = {};
+        if (names.generation) setGeneration(prefillChoice(list, names.generation, (g) => g.facelift === names.facelift));
+    };
+
+    const prefillModel = (list) => {
+        const names = pendingNames.current;
+        if (!names.model) {
+            pendingNames.current = {};
+            return;
+        }
+        const choice = prefillChoice(list, names.model);
+        setModel(choice);
+        if (!choice) pendingNames.current = {};
+        else if (choice.__new) {
+            setGeneration(newChoice(names.generation));
+            pendingNames.current = {};
+        }
+    };
+
+    const prefillMake = (list) => {
+        const names = pendingNames.current;
+        if (!names.make) {
+            pendingNames.current = {};
+            return;
+        }
+        const choice = prefillChoice(list, names.make);
+        setMake(choice);
+        if (!choice) pendingNames.current = {};
+        else if (choice.__new) {
+            const model = newChoice(names.model);
+            setModel(model);
+            setGeneration(model ? newChoice(names.generation) : null);
+            pendingNames.current = {};
+        }
+    };
 
     /* ---------- Loads ---------- */
     useEffect(() => {
@@ -258,12 +356,12 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
             .get("/vehicle-makes")
             .then((r) => {
                 const raw = r.data?.data ?? r.data?.content ?? r.data ?? [];
-                setMakes(
-                    raw.map((m) => ({
-                        id: m.id,
-                        name: m.makeName ?? m.name ?? `Make ${m.id}`,
-                    }))
-                );
+                const list = raw.map((m) => ({
+                    id: m.id,
+                    name: m.makeName ?? m.name ?? `Make ${m.id}`,
+                }));
+                setMakes(list);
+                prefillMake(list);
             })
             .catch(() => showToast("Failed to load makes", "error"))
             .finally(() => setMakesLoading(false));
@@ -279,12 +377,12 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
             .get(`/vehicle-models/by-make/${make.id}`)
             .then((r) => {
                 const raw = r.data?.data ?? r.data?.content ?? r.data ?? [];
-                setModels(
-                    raw.map((m) => ({
-                        id: m.id,
-                        name: m.modelName ?? m.name ?? `Model ${m.id}`,
-                    }))
-                );
+                const list = raw.map((m) => ({
+                    id: m.id,
+                    name: m.modelName ?? m.name ?? `Model ${m.id}`,
+                }));
+                setModels(list);
+                prefillModel(list);
             })
             .catch(() => showToast("Failed to load models", "error"))
             .finally(() => setModelsLoading(false));
@@ -300,16 +398,17 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
             .get(`/vehicle-generations/by-model/${model.id}`)
             .then((r) => {
                 const raw = r.data?.data ?? r.data?.content ?? r.data ?? [];
-                setGenerations(
-                    raw.map((g) => ({
-                        id: g.id,
-                        name:
-                            g.generationName ??
-                            g.name ??
-                            g.title ??
-                            `Generation ${g.id}`,
-                    }))
-                );
+                const list = raw.map((g) => ({
+                    id: g.id,
+                    name:
+                        g.generationName ??
+                        g.name ??
+                        g.title ??
+                        `Generation ${g.id}`,
+                    facelift: Boolean(g.facelift),
+                }));
+                setGenerations(list);
+                prefillGeneration(list);
             })
             .catch(() => showToast("Failed to load generations", "error"))
             .finally(() => setGenerationsLoading(false));
@@ -340,6 +439,13 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
 
     /* ---------- Save ---------- */
     const canSave = Boolean(make && model && generation && variantName.trim()) && !saving;
+
+    const finishSave = (variantId = null) => {
+        setReview(null);
+        showToast("Vehicle added", "success");
+        onSaved?.(variantId);
+        onClose();
+    };
 
     const handleSave = async () => {
         if (!canSave) return;
@@ -394,16 +500,23 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
             if (engineType.trim()) variantPayload.engineType = engineType.trim();
             if (engineCode.trim()) variantPayload.engineCode = engineCode.trim();
             if (engineCapacity.trim()) variantPayload.engineCapacity = engineCapacity.trim();
-            if (emissionStandard) variantPayload.emissionStandard = emissionStandard;
+            variantPayload.emissionStandard = emissionStandard || null;
             if (chassisCode.trim()) variantPayload.chassisCode = chassisCode.trim();
             if (vinPrefix.trim()) variantPayload.vinPrefix = vinPrefix.trim();
             if (region) variantPayload.region = region;
 
-            await api.post("/vehicle-variants", variantPayload);
+            let created;
+            try {
+                created = await api.post("/vehicle-variants", variantPayload);
+            } catch (error) {
+                const candidates = getVariantReviewCandidates(error);
+                if (!candidates) throw error;
+                // Make, model and generation are saved by now; the review saves only the variant.
+                setReview({ payload: variantPayload, candidates });
+                return;
+            }
 
-            showToast("Vehicle added", "success");
-            onSaved?.();
-            onClose();
+            finishSave(savedId(created));
         } catch (error) {
             const message =
                 error.response?.data?.errors?.join(", ") ||
@@ -418,6 +531,7 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
     };
 
     return (
+        <>
         <VehicleDrawer
             open={open}
             size="wide"
@@ -458,6 +572,7 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
                         placeholder="Type or create…"
                         value={make}
                         onChange={(v) => {
+                            pendingNames.current = {};
                             setMake(v);
                             setModel(null);
                             setGeneration(null);
@@ -475,6 +590,7 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
                         placeholder={make ? "Type or create…" : "Pick make first"}
                         value={model}
                         onChange={(v) => {
+                            pendingNames.current = {};
                             setModel(v);
                             setGeneration(null);
                         }}
@@ -492,6 +608,7 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
                         placeholder={model ? "Type or create…" : "Pick model first"}
                         value={generation}
                         onChange={(v) => {
+                            pendingNames.current = {};
                             setGeneration(v);
                             setVariantName("");
                         }}
@@ -703,11 +820,23 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
                         >
                             <option value="">Select</option>
                             {FUEL_TYPES.map((f) => (
-                                <option key={f} value={f}>{f}</option>
+                                <option key={f} value={f}>{FUEL_LABELS[f] || f}</option>
                             ))}
                         </select>
                     </div>
                 </div>
+
+                {reviewMode && (
+                    <div className="vm-alert" style={{ margin: 0 }}>
+                        <span>
+                            From Boodmo, for reference only (Quick Add cannot save these): variant type{" "}
+                            <strong>{text(reference.variantType) || "not provided"}</strong>, start month{" "}
+                            <strong>{text(reference.startMonth) || "not provided"}</strong>, end month{" "}
+                            <strong>{text(reference.endMonth) || "not provided"}</strong>, horsepower{" "}
+                            <strong>{text(reference.powerHp) || "not provided"}</strong>.
+                        </span>
+                    </div>
+                )}
 
                 <div className="vm-grid-3">
                     <div className="vm-field">
@@ -772,8 +901,8 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
                             onChange={(e) => setEmissionStandard(e.target.value)}
                         >
                             <option value="">Select</option>
-                            {EMISSION_STANDARDS.map((e) => (
-                                <option key={e} value={e}>{e}</option>
+                            {EMISSION_STANDARDS.map(({ value, label }) => (
+                                <option key={value} value={value}>{label}</option>
                             ))}
                         </select>
                     </div>
@@ -817,7 +946,26 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved }) {
                 </div>
             )}
         </VehicleDrawer>
+
+        {review && (
+            <VariantReviewDialog
+                payload={review.payload}
+                candidates={review.candidates}
+                onClose={() => setReview(null)}
+                onSaved={(response) => finishSave(savedId(response))}
+                onUseExisting={
+                    onUseExistingVariant
+                        ? (variantId) => {
+                              setReview(null);
+                              onUseExistingVariant(variantId);
+                              onClose();
+                          }
+                        : undefined
+                }
+            />
+        )}
+        </>
     );
 }
 
-export default VehicleQuickAddDrawer;
+export default VehicleQuickAddDrawer;

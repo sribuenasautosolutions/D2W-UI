@@ -5,7 +5,7 @@ import Dialog from "../../../components/ui/Dialog";
 import FormField from "../../../components/ui/FormField";
 import useConfirm from "../../../components/ui/useConfirm";
 import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
-import { apiError, updateOrganization, updateQuota } from "../../../services/organizationService";
+import { apiError, deleteOrganization, updateOrganization, updateQuota } from "../../../services/organizationService";
 
 const QUOTAS = [
     { key: "maxStores", used: "usedStores", status: "storeQuotaStatus", label: "Stores" },
@@ -35,7 +35,7 @@ function QuotaCard({ label, used, max, status }) {
     );
 }
 
-function QuotaDialog({ organizationId, quota, onClose, onSaved }) {
+export function QuotaDialog({ organizationId, quota, onClose, onSaved }) {
     const [confirm, confirmDialog] = useConfirm();
     const [values, setValues] = useState({ maxStores: quota.maxStores ?? "", maxMembers: quota.maxMembers ?? "" });
     const [error, setError] = useState("");
@@ -150,7 +150,16 @@ function RenameDialog({ organization, onClose, onSaved }) {
     );
 }
 
-export default function OverviewTab({ organization, quota, access, onChanged }) {
+function usageText(quota, used, max) {
+    if (!quota) return "—";
+    return `${quota[used]} of ${quota[max] ?? "not set"}`;
+}
+
+/**
+ * mode "overview": status, usage summary, rename, activate/deactivate and (owner) permanent delete.
+ * mode "limits": store and member limits with use, and Edit limits (owner).
+ */
+export default function OverviewTab({ organization, quota, access, onChanged, onDeleted, primaryAdmin, mode = "overview" }) {
     const [confirm, confirmDialog] = useConfirm();
     const [dialog, setDialog] = useState(null);
     const [busy, setBusy] = useState(false);
@@ -176,47 +185,106 @@ export default function OverviewTab({ organization, quota, access, onChanged }) 
         }
     };
 
+    const remove = async () => {
+        const yes = await confirm({
+            title: `Delete ${organization.name} permanently?`,
+            message: "This cannot be undone. The server refuses it while the organization still has active stores or members.",
+            confirmLabel: "Delete organization",
+            danger: true,
+            requireText: organization.name,
+        });
+        if (!yes) return;
+        try {
+            await deleteOrganization(organization.id);
+            toast.success("Organization deleted");
+            onDeleted?.();
+        } catch (requestError) {
+            toast.error(apiError(requestError, "Unable to delete organization"));
+        }
+    };
+
     const saved = () => {
         setDialog(null);
         onChanged();
     };
 
+    const quotaBlock = quota.loading ? (
+        <LoadingState message="Loading limits…" />
+    ) : quota.error ? (
+        <ErrorState message={quota.error} onRetry={quota.reload} />
+    ) : null;
+
+    if (mode === "limits") {
+        return (
+            <div className="org-stack">
+                <div className="org-bar">
+                    <p className="org-muted">Members count active and suspended people. Stores count active stores.</p>
+                    {access.canEditQuotas && quota.data && <Button onClick={() => setDialog("quota")}>Edit limits</Button>}
+                </div>
+                {quotaBlock ||
+                    (quota.data && (
+                        <>
+                            <div className="org-grid">
+                                {QUOTAS.map(({ key, used, status, label }) => (
+                                    <QuotaCard key={key} label={label} used={quota.data[used]} max={quota.data[key]} status={quota.data[status]} />
+                                ))}
+                            </div>
+                            {quota.data.warning && <p className="org-note">{quota.data.warning}</p>}
+                        </>
+                    ))}
+                {dialog === "quota" && (
+                    <QuotaDialog organizationId={organization.id} quota={quota.data} onClose={() => setDialog(null)} onSaved={saved} />
+                )}
+                {confirmDialog}
+            </div>
+        );
+    }
+
     return (
         <div className="org-stack">
-            {quota.loading ? (
-                <LoadingState message="Loading limits…" />
-            ) : quota.error ? (
-                <ErrorState message={quota.error} onRetry={quota.reload} />
-            ) : (
-                quota.data && (
-                    <>
-                        <div className="org-grid">
-                            {QUOTAS.map(({ key, used, status, label }) => (
-                                <QuotaCard key={key} label={label} used={quota.data[used]} max={quota.data[key]} status={quota.data[status]} />
-                            ))}
-                        </div>
-                        {quota.data.warning && <p className="org-note">{quota.data.warning}</p>}
-                    </>
-                )
-            )}
-
-            {(access.canEditOrganization || access.canEditQuotas) && (
-                <div className="org-actions">
-                    {access.canEditQuotas && quota.data && <Button onClick={() => setDialog("quota")}>Edit limits</Button>}
+            <section className="ui-panel org-stack">
+                <div className="org-bar">
+                    <h2 className="org-section-title">Details</h2>
                     {access.canEditOrganization && (
-                        <>
+                        <span className="org-actions">
                             <Button variant="secondary" onClick={() => setDialog("rename")}>Rename</Button>
-                            <Button variant={active ? "danger" : "secondary"} onClick={toggleStatus} loading={busy}>
+                            <Button variant="secondary" onClick={toggleStatus} loading={busy}>
                                 {active ? "Deactivate" : "Activate"}
                             </Button>
-                        </>
+                        </span>
                     )}
                 </div>
+                <dl className="ui-dl">
+                    <dt>Name</dt>
+                    <dd>{organization.name}</dd>
+                    <dt>Status</dt>
+                    <dd>{active ? "Active" : "Inactive"}</dd>
+                    {primaryAdmin !== undefined && (
+                        <>
+                            <dt>Primary Admin</dt>
+                            <dd>{primaryAdmin || <span className="org-attention">None yet</span>}</dd>
+                        </>
+                    )}
+                    <dt>Stores</dt>
+                    <dd className="ui-num">{quotaBlock ? "…" : usageText(quota.data, "usedStores", "maxStores")}</dd>
+                    <dt>Members</dt>
+                    <dd className="ui-num">{quotaBlock ? "…" : usageText(quota.data, "usedMembers", "maxMembers")}</dd>
+                </dl>
+                {quota.data?.storeQuotaStatus === "NOT_CONFIGURED" || quota.data?.memberQuotaStatus === "NOT_CONFIGURED" ? (
+                    <p className="ui-note ui-note--attention">A limit is not set yet, so new stores or members cannot be added. Set it under Limits.</p>
+                ) : null}
+            </section>
+
+            {access.canEditOrganization && (
+                <section className="org-danger" aria-label="Danger zone">
+                    <span className="org-danger__text">
+                        <strong>Delete organization</strong>
+                        Permanent. Only possible when it has no active stores or members. Deactivating is usually the better choice.
+                    </span>
+                    <Button variant="danger" onClick={remove}>Delete organization</Button>
+                </section>
             )}
 
-            {dialog === "quota" && (
-                <QuotaDialog organizationId={organization.id} quota={quota.data} onClose={() => setDialog(null)} onSaved={saved} />
-            )}
             {dialog === "rename" && <RenameDialog organization={organization} onClose={() => setDialog(null)} onSaved={saved} />}
             {confirmDialog}
         </div>

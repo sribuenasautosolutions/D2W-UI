@@ -1,46 +1,23 @@
 import apiclient from "./apiclient";
 
-/* Makes */
-export const fetchFitmentMakes = async () => {
-    const { data } = await apiclient.get("/fitments/makes");
-    return data; // [{ id, name }]
+/*
+ * Item Fitment drawer. Fitment is stored per vehicle variant (product × variant).
+ * Makes, models, years and variants come from productFitmentService
+ * (/vehicle-makes, /vehicle-models, /vehicle-generations).
+ */
+
+/* Existing fits for a part: [{ fitmentId, variantId, make, model, year, variantFullName, ... }] */
+export const fetchFitments = async (productId) => {
+    const { data } = await apiclient.get("/fitment/product", {
+        params: { productId },
+    });
+    return Array.isArray(data) ? data : [];
 };
 
-/* Models for a make */
-export const fetchFitmentModels = async (makeId) => {
-    const { data } = await apiclient.get(`/fitments/makes/${makeId}/models`);
-    return data; // [{ id, name }]
-};
-
-/* Years for a make + model */
-export const fetchFitmentYears = async (makeId, modelId) => {
-    const { data } = await apiclient.get(
-        `/fitments/makes/${makeId}/models/${modelId}/years`
-    );
-    return data; // [{ value: "2018" }, ...]
-};
-
-/* Existing fits for a part */
-export const fetchFitments = async (partNumber) => {
-    const { data } = await apiclient.get(
-        `/products/${encodeURIComponent(partNumber)}/fitments`
-    );
-    return data; // [{ id, makeId, modelId, year, make, model }]
-};
-
-/* Save fits (replace) for a part */
-export const saveFitments = async (partNumber, fits) => {
-    const payload = {
-        partNumber,
-        vehicles: fits.map((f) => ({
-            makeId: f.makeId,
-            modelId: f.modelId,
-            year: f.year,
-        })),
-    };
-    const { data } = await apiclient.put(
-        `/products/${encodeURIComponent(partNumber)}/fitments`,
-        payload
-    );
-    return data;
+/* Apply drawer changes: add these variants, remove these existing fitments. */
+export const saveFitmentChanges = async (productId, addVariantIds, removeFitmentIds) => {
+    await apiclient.put(`/product-fitment/product/${productId}`, {
+        addVariantIds,
+        removeFitmentIds,
+    });
 };

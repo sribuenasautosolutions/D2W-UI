@@ -56,7 +56,8 @@ function CategoriesSection() {
   const filteredCategories = useMemo(() => {
     if (!query.trim()) return categories;
     const q = query.trim().toLowerCase();
-    return categories.filter((c) => c.categoryName?.toLowerCase().includes(q));
+    return categories.filter((c) =>
+      c.categoryName?.toLowerCase().includes(q) || c.parentCategoryName?.toLowerCase().includes(q));
   }, [categories, query]);
 
   const activeCount = useMemo(() => categories.filter((c) => c.active).length, [categories]);
@@ -76,11 +77,11 @@ function CategoriesSection() {
 
     setSaving(true);
     try {
-      // Backend only strictly needs categoryName — slug, status and
-      // timestamps are generated server-side. parentCategoryId is optional.
+      // Slug, status and timestamps are generated server-side. A parent makes
+      // this a Subcategory (one level only: the parent must be a top-level category).
       const response = await api.post("/categories", {
         categoryName: categoryName.trim(),
-        parentCategoryId: parentCategoryId || null,
+        parentCategoryId: parentCategoryId ? Number(parentCategoryId) : null,
       });
 
       setToast({ type: "success", msg: response.data });
@@ -88,18 +89,21 @@ function CategoriesSection() {
       loadCategories();
     } catch (error) {
       console.error("Failed to save category", error);
-      setToast({ type: "error", msg: "Error saving category." });
+      setToast({ type: "error", msg: error.response?.data?.message || "Error saving category." });
     }
     setSaving(false);
   };
 
   const downloadSampleFile = () => {
-    // Bulk upload only reads column 1 (category name); header row is
-    // skipped. Bulk-imported categories always land as top-level —
-    // there's no parent-category column support server-side.
-    const csvContent = ["Category Name", "Engine Parts", "Brake System", "Electricals", "Suspension"].join(
-      "\n"
-    );
+    // Column 1 = Category Name, column 2 = optional Subcategory. A row with a
+    // Subcategory creates it under that Category (the Category is created if new).
+    const csvContent = [
+      "Category Name,Subcategory",
+      "Engine Parts,",
+      "Brake System,",
+      "Brake System,Disc Brakes",
+      "Electricals,Lighting",
+    ].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
 
@@ -149,9 +153,9 @@ function CategoriesSection() {
       <div style={S.headerRow}>
         <div>
           <div style={S.title}>
-            <FolderTree size={20} style={{ color: "#2563EB" }} /> Product Categories
+            <FolderTree size={20} style={{ color: "var(--c-primary)" }} /> Product Categories
           </div>
-          <p style={S.subtitle}>Manage category hierarchy — parents and sub-categories.</p>
+          <p style={S.subtitle}>Categories and their optional subcategories (one level).</p>
         </div>
         <div style={{ display: "flex", gap: 10 }}>
           {canCreate && (
@@ -169,15 +173,15 @@ function CategoriesSection() {
 
       {/* Stat cards */}
       <div style={S.statsGrid}>
-        <StatCard label="Total Categories" value={categories.length} icon={<FolderTree size={16} />} tint="#EEF2FF" iconColor="#4F46E5" />
-        <StatCard label="Active" value={activeCount} icon={<CheckCircle2 size={16} />} tint="#ECFDF5" iconColor="#059669" />
-        <StatCard label="Latest Added" value={latestCategory} icon={<FolderTree size={16} />} tint="#F5F3FF" iconColor="#7C3AED" small />
+        <StatCard label="Total Categories" value={categories.length} icon={<FolderTree size={16} />} tint="var(--c-bg-soft)" iconColor="var(--c-primary)" />
+        <StatCard label="Active" value={activeCount} icon={<CheckCircle2 size={16} />} tint="var(--c-success-bg)" iconColor="var(--c-success)" />
+        <StatCard label="Latest Added" value={latestCategory} icon={<FolderTree size={16} />} tint="var(--c-primary-soft)" iconColor="var(--c-primary)" small />
       </div>
 
       {/* Toolbar */}
       <div style={S.toolbarRow}>
         <div style={S.searchWrap}>
-          <Search size={15} style={{ color: "#9CA3AF" }} />
+          <Search size={15} style={{ color: "var(--c-text-faint)" }} />
           <input
             style={S.searchInput}
             placeholder="Search categories..."
@@ -201,6 +205,7 @@ function CategoriesSection() {
               <thead>
                 <tr>
                   <th style={S.th}>Category</th>
+                  <th style={S.th}>Subcategory</th>
                   <th style={S.th}>Slug</th>
                   <th style={S.th}>Status</th>
                 </tr>
@@ -208,7 +213,12 @@ function CategoriesSection() {
               <tbody>
                 {filteredCategories.map((category) => (
                   <tr key={category.id} style={S.tr}>
-                    <td style={S.tdStrong}>{category.categoryName}</td>
+                    <td style={category.parentCategoryId ? S.td : S.tdStrong}>
+                      {category.parentCategoryId ? category.parentCategoryName : category.categoryName}
+                    </td>
+                    <td style={category.parentCategoryId ? S.tdStrong : S.td}>
+                      {category.parentCategoryId ? category.categoryName : "—"}
+                    </td>
                     <td style={S.td}>{category.slug}</td>
                     <td style={S.td}>
                       <span style={{ ...S.badge, ...(category.active ? S.badgeActive : S.badgeInactive) }}>
@@ -237,29 +247,34 @@ function CategoriesSection() {
               </button>
             </div>
 
-            <label style={S.label}>Category Name *</label>
+            <label style={S.label}>Name *</label>
             <input
               style={S.input}
               autoFocus
-              placeholder="e.g. Engine Parts"
+              placeholder={parentCategoryId ? "e.g. Disc Brakes" : "e.g. Engine Parts"}
               value={categoryName}
               onChange={(e) => setCategoryName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && saveCategory()}
             />
 
-            <label style={{ ...S.label, marginTop: 14 }}>Parent Category</label>
+            <label style={{ ...S.label, marginTop: 14 }}>Subcategory of (optional)</label>
             <select
               style={S.input}
               value={parentCategoryId}
               onChange={(e) => setParentCategoryId(e.target.value)}
             >
-              <option value="">None — top-level category</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.categoryName}
-                </option>
-              ))}
+              <option value="">None — this is a top-level category</option>
+              {categories
+                .filter((c) => !c.parentCategoryId && c.active !== false)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.categoryName}
+                  </option>
+                ))}
             </select>
+            <p style={S.hint}>
+              Pick a category to add this as its subcategory. Subcategories are optional and only one level deep.
+            </p>
 
             <div style={S.modalActions}>
               <button style={S.ghostBtn} onClick={resetAddModal}>
@@ -286,7 +301,8 @@ function CategoriesSection() {
             </div>
 
             <p style={S.hint}>
-              Bulk import creates top-level categories only — assign parents individually afterward.
+              Columns: Category Name, and an optional Subcategory. Leave Subcategory blank to add a
+              top-level category; fill it to add that subcategory under the category.
             </p>
 
             <button style={S.linkBtn} onClick={downloadSampleFile}>
@@ -316,7 +332,7 @@ function CategoriesSection() {
                 <p style={S.label}>Skipped rows</p>
                 <ul style={{ margin: 0, paddingLeft: 18 }}>
                   {bulkResult.failedRows.map((f, idx) => (
-                    <li key={idx} style={{ fontSize: 13, color: "#B91C1C" }}>
+                    <li key={idx} style={{ fontSize: 13, color: "var(--c-danger)" }}>
                       Row {f.rowNumber}: {f.reason}
                     </li>
                   ))}
@@ -352,7 +368,7 @@ function StatCard({ label, value, icon, tint, iconColor, small }) {
 const S = {
   page: {
     fontFamily: "'Inter', -apple-system, sans-serif",
-    color: "#1F2937",
+    color: "var(--c-text)",
     maxWidth: 1100,
   },
   headerRow: {
@@ -370,7 +386,7 @@ const S = {
   },
   subtitle: {
     fontSize: 13.5,
-    color: "#6B7280",
+    color: "var(--c-text-muted)",
     marginTop: 4,
   },
   statsGrid: {
@@ -380,11 +396,11 @@ const S = {
     marginBottom: 18,
   },
   statCard: {
-    background: "#fff",
-    border: "1px solid #E5E7EB",
+    background: "var(--c-surface)",
+    border: "1px solid var(--c-border)",
     borderRadius: 10,
     padding: "14px 16px",
-    boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+    boxShadow: "0 1px 2px color-mix(in srgb, var(--c-text) 3%, transparent)",
   },
   statLabelRow: {
     display: "flex",
@@ -393,7 +409,7 @@ const S = {
   },
   statLabel: {
     fontSize: 12.5,
-    color: "#6B7280",
+    color: "var(--c-text-muted)",
     fontWeight: 500,
   },
   statIconWrap: {
@@ -423,8 +439,8 @@ const S = {
     display: "flex",
     alignItems: "center",
     gap: 8,
-    background: "#fff",
-    border: "1px solid #E5E7EB",
+    background: "var(--c-surface)",
+    border: "1px solid var(--c-border)",
     borderRadius: 8,
     padding: "8px 12px",
     width: 280,
@@ -436,8 +452,8 @@ const S = {
     width: "100%",
   },
   tableCard: {
-    background: "#fff",
-    border: "1px solid #E5E7EB",
+    background: "var(--c-surface)",
+    border: "1px solid var(--c-border)",
     borderRadius: 10,
     overflow: "hidden",
   },
@@ -450,24 +466,24 @@ const S = {
     fontSize: 11.5,
     letterSpacing: 0.4,
     textTransform: "uppercase",
-    color: "#9CA3AF",
+    color: "var(--c-text-faint)",
     padding: "12px 18px",
-    borderBottom: "1px solid #F3F4F6",
-    background: "#FAFAFA",
+    borderBottom: "1px solid var(--c-border-soft)",
+    background: "var(--c-bg-soft)",
   },
   tr: {
-    borderBottom: "1px solid #F3F4F6",
+    borderBottom: "1px solid var(--c-border-soft)",
   },
   td: {
     padding: "12px 18px",
     fontSize: 14,
-    color: "#374151",
+    color: "var(--c-text-soft)",
   },
   tdStrong: {
     padding: "12px 18px",
     fontSize: 14,
     fontWeight: 600,
-    color: "#111827",
+    color: "var(--c-text)",
   },
   badge: {
     fontSize: 12,
@@ -475,18 +491,18 @@ const S = {
     padding: "3px 10px",
     borderRadius: 999,
   },
-  badgeActive: { background: "#ECFDF5", color: "#059669" },
-  badgeInactive: { background: "#F3F4F6", color: "#6B7280" },
+  badgeActive: { background: "var(--c-success-bg)", color: "var(--c-success)" },
+  badgeInactive: { background: "var(--c-border-soft)", color: "var(--c-text-muted)" },
   tableFooter: {
     padding: "10px 18px",
     fontSize: 12.5,
-    color: "#9CA3AF",
-    borderTop: "1px solid #F3F4F6",
+    color: "var(--c-text-faint)",
+    borderTop: "1px solid var(--c-border-soft)",
   },
   emptyState: {
     padding: "40px 0",
     textAlign: "center",
-    color: "#9CA3AF",
+    color: "var(--c-text-faint)",
     fontSize: 14,
     display: "flex",
     alignItems: "center",
@@ -497,8 +513,8 @@ const S = {
     display: "flex",
     alignItems: "center",
     gap: 6,
-    background: "#2563EB",
-    color: "#fff",
+    background: "var(--c-primary)",
+    color: "var(--c-surface)",
     border: "none",
     borderRadius: 8,
     padding: "9px 16px",
@@ -510,9 +526,9 @@ const S = {
     display: "flex",
     alignItems: "center",
     gap: 6,
-    background: "#fff",
-    color: "#374151",
-    border: "1px solid #E5E7EB",
+    background: "var(--c-surface)",
+    color: "var(--c-text-soft)",
+    border: "1px solid var(--c-border)",
     borderRadius: 8,
     padding: "9px 16px",
     fontSize: 13.5,
@@ -521,8 +537,8 @@ const S = {
   },
   ghostBtn: {
     background: "transparent",
-    color: "#6B7280",
-    border: "1px solid #E5E7EB",
+    color: "var(--c-text-muted)",
+    border: "1px solid var(--c-border)",
     borderRadius: 8,
     padding: "9px 16px",
     fontSize: 13.5,
@@ -535,7 +551,7 @@ const S = {
     gap: 6,
     background: "transparent",
     border: "none",
-    color: "#2563EB",
+    color: "var(--c-primary)",
     fontSize: 13.5,
     fontWeight: 600,
     cursor: "pointer",
@@ -546,29 +562,29 @@ const S = {
     background: "transparent",
     border: "none",
     cursor: "pointer",
-    color: "#9CA3AF",
+    color: "var(--c-text-faint)",
   },
   hint: {
     fontSize: 12.5,
-    color: "#6B7280",
+    color: "var(--c-text-muted)",
     marginTop: -6,
     marginBottom: 14,
   },
   overlay: {
     position: "fixed",
     inset: 0,
-    background: "rgba(17,24,39,0.4)",
+    background: "color-mix(in srgb, var(--c-text) 40%, transparent)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     zIndex: 50,
   },
   modal: {
-    background: "#fff",
+    background: "var(--c-surface)",
     borderRadius: 12,
     padding: 22,
     width: 380,
-    boxShadow: "0 10px 30px rgba(0,0,0,0.15)",
+    boxShadow: "0 10px 30px color-mix(in srgb, var(--c-text) 15%, transparent)",
   },
   modalHeader: {
     display: "flex",
@@ -583,19 +599,19 @@ const S = {
   label: {
     fontSize: 12.5,
     fontWeight: 600,
-    color: "#374151",
+    color: "var(--c-text-soft)",
     marginBottom: 6,
     display: "block",
   },
   input: {
     width: "100%",
-    border: "1px solid #E5E7EB",
+    border: "1px solid var(--c-border)",
     borderRadius: 8,
     padding: "9px 12px",
     fontSize: 14,
     outline: "none",
     boxSizing: "border-box",
-    background: "#fff",
+    background: "var(--c-surface)",
   },
   fileRow: {
     marginBottom: 8,
@@ -609,8 +625,8 @@ const S = {
   failedBox: {
     marginTop: 16,
     padding: 12,
-    background: "#FEF2F2",
-    border: "1px solid #FEE2E2",
+    background: "var(--c-danger-bg)",
+    border: "1px solid var(--c-danger-bg)",
     borderRadius: 8,
     maxHeight: 140,
     overflowY: "auto",
@@ -623,11 +639,11 @@ const S = {
     borderRadius: 8,
     fontSize: 13.5,
     fontWeight: 500,
-    boxShadow: "0 6px 16px rgba(0,0,0,0.15)",
+    boxShadow: "0 6px 16px color-mix(in srgb, var(--c-text) 15%, transparent)",
     zIndex: 60,
   },
-  toastSuccess: { background: "#ECFDF5", color: "#059669", border: "1px solid #A7F3D0" },
-  toastError: { background: "#FEF2F2", color: "#B91C1C", border: "1px solid #FECACA" },
+  toastSuccess: { background: "var(--c-success-bg)", color: "var(--c-success)", border: "1px solid var(--c-success)" },
+  toastError: { background: "var(--c-danger-bg)", color: "var(--c-danger)", border: "1px solid var(--c-danger-bg)" },
 };
 
 export default CategoriesSection;

@@ -11,15 +11,20 @@ import RoleFormDrawer from "../roles/RoleFormDrawer";
 import { permissionsForScope, words } from "../roles/roleLabels";
 import "../roles/roles.css";
 import useLoad from "./useLoad";
+import DelegationsSection from "./DelegationsSection";
 
-/** STORE roles of this organization's stores only. Roles of any other store are filtered out. */
-export default function RolesTab({ organization, isPlatformOwner, hasPermission }) {
+/**
+ * STORE roles of this organization's stores only (roles of any other store are filtered out), picked by
+ * name; the permission table opens only under "Customize". Delegations (admin authority grants) follow.
+ */
+export default function RolesTab({ organization, isPlatformOwner, hasPermission, canViewDelegations = false }) {
     const canCreate = isPlatformOwner || hasPermission("ROLES.CREATE");
     const canUpdate = isPlatformOwner || hasPermission("ROLES.UPDATE");
     const [confirm, confirmDialog] = useConfirm();
     const [selectedId, setSelectedId] = useState(null);
     const [form, setForm] = useState(null); // { role? }
     const [busy, setBusy] = useState(false);
+    const [customizing, setCustomizing] = useState(false);
 
     const load = useCallback(async () => {
         const [stores, roles, permissions] = await Promise.all([
@@ -78,8 +83,8 @@ export default function RolesTab({ organization, isPlatformOwner, hasPermission 
                 </>
             ),
         },
-        { key: "permissions", header: "Permissions", render: (r) => r.permissions?.length || 0 },
-        { key: "users", header: "Users", render: (r) => r.assignedUserCount ?? 0 },
+        { key: "permissions", header: "Permissions", align: "right", render: (r) => <span className="ui-num">{r.permissions?.length || 0}</span> },
+        { key: "users", header: "People", align: "right", render: (r) => <span className="ui-num">{r.assignedUserCount ?? 0}</span> },
         { key: "active", header: "Status", render: (r) => <StatusBadge status={r.active ? "ACTIVE" : "INACTIVE"} /> },
         {
             key: "view",
@@ -90,9 +95,12 @@ export default function RolesTab({ organization, isPlatformOwner, hasPermission 
                     small
                     variant="secondary"
                     aria-expanded={r.id === selectedId}
-                    onClick={() => setSelectedId(r.id === selectedId ? null : r.id)}
+                    onClick={() => {
+                        setCustomizing(false);
+                        setSelectedId(r.id === selectedId ? null : r.id);
+                    }}
                 >
-                    {r.id === selectedId ? "Hide" : "View"}
+                    {r.id === selectedId ? "Close" : "Open"}
                 </Button>
             ),
         },
@@ -119,18 +127,28 @@ export default function RolesTab({ organization, isPlatformOwner, hasPermission 
                 <section className="org-stack" aria-label={words(selected.name)}>
                     <div className="org-bar">
                         <strong>{words(selected.name)} · {storeName(selected.storeId)}</strong>
+                        <span className="org-actions">
+                            <Button small variant="secondary" aria-expanded={customizing} onClick={() => setCustomizing((v) => !v)}>
+                                {customizing ? "Hide permissions" : "Customize"}
+                            </Button>
                         {canUpdate && (
-                            <span className="org-actions">
+                            <>
                                 <Button small variant="secondary" onClick={() => setForm({ role: selected })}>Edit</Button>
                                 <Button small variant="secondary" disabled={busy} onClick={() => changeStatus(selected)}>
                                     {selected.active ? "Deactivate" : "Activate"}
                                 </Button>
-                            </span>
+                            </>
                         )}
+                        </span>
                     </div>
-                    <PermissionGrid permissions={gridPermissions(selected)} selected={selected.permissions || []} />
+                    <p className="org-muted">
+                        {selected.permissions?.length || 0} permissions. People with this role get exactly these permissions in {storeName(selected.storeId)}.
+                    </p>
+                    {customizing && <PermissionGrid permissions={gridPermissions(selected)} selected={selected.permissions || []} />}
                 </section>
             )}
+
+            {canViewDelegations && <DelegationsSection organization={organization} />}
 
             {form && (
                 <RoleFormDrawer

@@ -148,7 +148,7 @@ function ProductAttributesSection() {
             {!categories.length ? <p>No active categories are available. Add categories in the Categories tab first.</p> : <>
                 <label className="items-spec-field"><span>Category</span>
                     <select className="items-input" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
-                        {categories.map((item) => <option value={item.id} key={item.id}>{item.categoryName}</option>)}
+                        {categories.map((item) => <option value={item.id} key={item.id}>{item.parentCategoryName ? `${item.parentCategoryName} › ${item.categoryName}` : item.categoryName}</option>)}
                     </select>
                 </label>
                 <div className="items-spec-admin-table-wrap"><table className="items-table">
@@ -191,7 +191,7 @@ function ProductAttributesSection() {
         </div>
         )}
         {(notice || error) && <p role="status" className={error ? "items-error" : "items-success"}>{error || notice}</p>}
-        {selectedCategory && <p>Specification template is mapped to {selectedCategory.categoryName} only. Definitions can be reused by other categories.</p>}
+        {selectedCategory && <p>Specification template is mapped to {selectedCategory.categoryName} only{selectedCategory.parentCategoryName ? `; parts here also use the fields of ${selectedCategory.parentCategoryName}` : ""}. Definitions can be reused by other categories.</p>}
     </div>;
 }
 

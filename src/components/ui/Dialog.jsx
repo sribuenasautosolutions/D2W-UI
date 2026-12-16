@@ -6,7 +6,8 @@ import "./ui.css";
 const stopHere = (event) => event.stopPropagation();
 
 /** A modal window. Escape calls onClose. Render it only while it should be open, or pass `open`. */
-export default function Dialog({ open = true, title, onClose, footer, wide = false, children }) {
+/** `full`: fills the screen under 640px (wizards). */
+export default function Dialog({ open = true, title, onClose, footer, wide = false, full = false, children }) {
     const titleId = useId();
     const panelRef = useRef(null);
 
@@ -23,7 +24,7 @@ export default function Dialog({ open = true, title, onClose, footer, wide = fal
 
     return createPortal(
         <div
-            className="ui-dialog-backdrop"
+            className={full ? "ui-dialog-backdrop ui-dialog-backdrop--full" : "ui-dialog-backdrop"}
             onClick={stopHere}
             onMouseDown={stopHere}
             onKeyDown={(event) => {
@@ -31,7 +32,7 @@ export default function Dialog({ open = true, title, onClose, footer, wide = fal
                 if (event.key === "Escape") onClose?.();
             }}
         >
-            <div className={wide ? "ui-dialog ui-dialog--wide" : "ui-dialog"} ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+            <div className={["ui-dialog", wide && "ui-dialog--wide", full && "ui-dialog--full"].filter(Boolean).join(" ")} ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId}>
                 <h2 className="ui-dialog__title" id={titleId}>
                     {title}
                 </h2>

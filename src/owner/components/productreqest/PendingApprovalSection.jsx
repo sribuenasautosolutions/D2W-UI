@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getPendingApprovalRequests } from "../../../services/localProductService";
 import "./styles/vehicle-management.css";
 import "./styles/product-approval.css";
+import { Inbox } from "lucide-react";
 
 
 const PA_PAGE_SIZE = 25;
@@ -64,7 +65,7 @@ const pagedProducts = filteredProducts.slice(
             {/* KPI — single card */}
             <div className="pa-kpi-grid">
                 <div className="pa-kpi-card">
-                    <span className="pa-kpi-icon" aria-hidden="true">📥</span>
+                    <span className="pa-kpi-icon" aria-hidden="true"><Inbox size={18} /></span>
                     <div className="pa-kpi-content">
                         <span className="pa-kpi-label">Total Pending</span>
                         <strong className="pa-kpi-value">
@@ -85,7 +86,7 @@ const pagedProducts = filteredProducts.slice(
                     </div>
                 ) : filteredProducts.length === 0 ? (
                     <div className="pa-empty">
-                        <div className="pa-empty-icon">📥</div>
+                        <div className="pa-empty-icon"><Inbox size={24} aria-hidden="true" /></div>
                         <div className="pa-empty-title">
                             No pending products found
                         </div>

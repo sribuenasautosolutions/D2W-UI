@@ -606,12 +606,12 @@ export default function ProductFitmentEnterprise() {
     <div style={styles.appShell}>
       <style>{`
         @keyframes pf-spin { to { transform: rotate(360deg); } }
-        .pf-select:disabled, .pf-input:disabled { background: #f1f5f9; color: #94a3b8; cursor: not-allowed; }
+        .pf-select:disabled, .pf-input:disabled { background: var(--c-border-soft); color: var(--c-primary); cursor: not-allowed; }
         .pf-select:focus, .pf-input:focus, .pf-textarea:focus { outline: none; border-color: ${COLORS.primary} !important; box-shadow: 0 0 0 3px ${COLORS.primary}22; }
         .pf-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
-        .pf-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+        .pf-scroll::-webkit-scrollbar-thumb { background: var(--c-border-strong); border-radius: 8px; }
         .pf-scroll::-webkit-scrollbar-track { background: transparent; }
-        .pf-suggest-item:hover, .pf-suggest-item.active { background: #eff6ff !important; }
+        .pf-suggest-item:hover, .pf-suggest-item.active { background: var(--c-bg-soft) !important; }
       `}</style>
 
       {/* ---------------- Fixed header ---------------- */}
@@ -695,7 +695,7 @@ export default function ProductFitmentEnterprise() {
                     disabled={productSearchLoading}
                     style={styles.primaryButton}
                   >
-                    {productSearchLoading ? <Spinner size={14} color="#ffffff" /> : "Search"}
+                    {productSearchLoading ? <Spinner size={14} color="var(--c-surface)" /> : "Search"}
                   </button>
                 </div>
                 <Banner tone="error">{productSearchError}</Banner>
@@ -821,7 +821,7 @@ export default function ProductFitmentEnterprise() {
                     disabled={!canSave}
                     style={canSave ? styles.primaryButton : styles.disabledButton}
                   >
-                    {saving ? <Spinner size={14} color="#ffffff" /> : "Save Fitment"}
+                    {saving ? <Spinner size={14} color="var(--c-surface)" /> : "Save Fitment"}
                   </button>
                 </div>
                 <Banner tone="error">{saveError}</Banner>
@@ -867,7 +867,7 @@ export default function ProductFitmentEnterprise() {
                   disabled={!selectedFile || uploading}
                   style={selectedFile && !uploading ? styles.primaryButton : styles.disabledButton}
                 >
-                  {uploading ? <Spinner size={14} color="#ffffff" /> : "Upload"}
+                  {uploading ? <Spinner size={14} color="var(--c-surface)" /> : "Upload"}
                 </button>
               </div>
 
@@ -1014,20 +1014,20 @@ export default function ProductFitmentEnterprise() {
    ============================================================ */
 
 const COLORS = {
-  primary: "#2563eb",
-  primaryDark: "#1e40af",
-  background: "#eef2f9",
-  cardBg: "#ffffff",
-  border: "#e2e8f0",
-  textPrimary: "#0f172a",
-  textSecondary: "#64748b",
-  successBg: "#ecfdf5",
-  successText: "#15803d",
-  errorBg: "#fef2f2",
-  errorText: "#b91c1c",
-  warningText: "#b45309",
-  infoBg: "#eff6ff",
-  infoText: "#1d4ed8",
+  primary: "var(--c-primary)",
+  primaryDark: "var(--c-primary)",
+  background: "var(--c-border-soft)",
+  cardBg: "var(--c-surface)",
+  border: "var(--c-border)",
+  textPrimary: "var(--c-text)",
+  textSecondary: "var(--c-text-muted)",
+  successBg: "var(--c-success-bg)",
+  successText: "var(--c-success)",
+  errorBg: "var(--c-danger-bg)",
+  errorText: "var(--c-danger)",
+  warningText: "var(--c-accent-text)",
+  infoBg: "var(--c-bg-soft)",
+  infoText: "var(--c-primary)",
 };
 
 const styles = {
@@ -1089,11 +1089,11 @@ const styles = {
     borderRadius: 7,
     border: "none",
     background: COLORS.primary,
-    color: "#ffffff",
+    color: "var(--c-surface)",
     fontWeight: 600,
     fontSize: 13,
     cursor: "pointer",
-    boxShadow: "0 2px 8px rgba(37,99,235,0.35)",
+    boxShadow: "0 2px 8px color-mix(in srgb, var(--c-primary) 35%, transparent)",
   },
   bodyScroll: {
     flex: "1 1 auto",
@@ -1118,7 +1118,7 @@ const styles = {
     background: COLORS.cardBg,
     borderRadius: 14,
     padding: 18,
-    boxShadow: "0 2px 10px rgba(15,23,42,0.05)",
+    boxShadow: "0 2px 10px color-mix(in srgb, var(--c-text) 5%, transparent)",
     border: `1px solid ${COLORS.border}`,
     boxSizing: "border-box",
   },
@@ -1161,10 +1161,10 @@ const styles = {
     top: "calc(100% + 4px)",
     left: 0,
     right: 0,
-    background: "#ffffff",
+    background: "var(--c-surface)",
     border: `1px solid ${COLORS.border}`,
     borderRadius: 10,
-    boxShadow: "0 10px 28px rgba(15,23,42,0.14)",
+    boxShadow: "0 10px 28px color-mix(in srgb, var(--c-text) 14%, transparent)",
     maxHeight: 260,
     overflowY: "auto",
     zIndex: 30,
@@ -1195,7 +1195,7 @@ const styles = {
     border: `1px solid ${COLORS.border}`,
     fontSize: 13.5,
     color: COLORS.textPrimary,
-    background: "#ffffff",
+    background: "var(--c-surface)",
     boxSizing: "border-box",
     width: "100%",
   },
@@ -1225,7 +1225,7 @@ const styles = {
     borderRadius: 8,
     border: "none",
     background: COLORS.primary,
-    color: "#ffffff",
+    color: "var(--c-surface)",
     fontWeight: 600,
     fontSize: 13.5,
     cursor: "pointer",
@@ -1239,7 +1239,7 @@ const styles = {
     padding: "9px 16px",
     borderRadius: 8,
     border: `1px solid ${COLORS.primary}`,
-    background: "#ffffff",
+    background: "var(--c-surface)",
     color: COLORS.primary,
     fontWeight: 600,
     fontSize: 13.5,
@@ -1252,8 +1252,8 @@ const styles = {
     padding: "9px 18px",
     borderRadius: 8,
     border: "none",
-    background: "#cbd5e1",
-    color: "#ffffff",
+    background: "var(--c-border-strong)",
+    color: "var(--c-surface)",
     fontWeight: 600,
     fontSize: 13.5,
     cursor: "not-allowed",
@@ -1266,7 +1266,7 @@ const styles = {
     marginTop: 14,
     padding: "18px 14px",
     borderRadius: 10,
-    background: "#f8fafc",
+    background: "var(--c-bg-soft)",
     border: `1px dashed ${COLORS.border}`,
     color: COLORS.textSecondary,
     fontSize: 12.5,
@@ -1276,7 +1276,7 @@ const styles = {
     marginTop: 14,
     padding: 14,
     borderRadius: 10,
-    background: "#f8fafc",
+    background: "var(--c-bg-soft)",
     border: `1px solid ${COLORS.border}`,
   },
   productDetailGrid: {
@@ -1326,7 +1326,7 @@ const styles = {
     marginBottom: 16,
   },
   statCard: {
-    background: "#f8fafc",
+    background: "var(--c-bg-soft)",
     border: `1px solid ${COLORS.border}`,
     borderRadius: 10,
     padding: "12px 14px",
@@ -1353,7 +1353,7 @@ const styles = {
   th: {
     textAlign: "left",
     padding: "10px 12px",
-    background: "#f8fafc",
+    background: "var(--c-bg-soft)",
     color: COLORS.textSecondary,
     fontWeight: 700,
     fontSize: 11,
@@ -1401,7 +1401,7 @@ const styles = {
     padding: "7px 14px",
     borderRadius: 7,
     border: `1px solid ${COLORS.border}`,
-    background: "#ffffff",
+    background: "var(--c-surface)",
     color: COLORS.textPrimary,
     fontWeight: 600,
     fontSize: 12.5,
@@ -1411,8 +1411,8 @@ const styles = {
     padding: "7px 14px",
     borderRadius: 7,
     border: `1px solid ${COLORS.border}`,
-    background: "#f1f5f9",
-    color: "#94a3b8",
+    background: "var(--c-border-soft)",
+    color: "var(--c-primary)",
     fontWeight: 600,
     fontSize: 12.5,
     cursor: "not-allowed",

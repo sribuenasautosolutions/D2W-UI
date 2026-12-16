@@ -1,13 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Search, Store as StoreIcon } from "lucide-react";
+import { Check, ChevronDown, Menu, Search, Store as StoreIcon } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAuth } from "../auth/AuthContext";
-import api from "../services/api";
 import { filterStoreGroups, groupStoresByOrganization } from "../utils/storeGroups";
+import { useOwnerOrganizations } from "../utils/ownerWorkspace";
 import "./TopBar.css";
 
-// Organization names change rarely; keep the last list so the bar does not flicker between pages.
-let ownerOrganizationCache = { userId: null, list: [] };
+// Plain names for the Platform pages, shown where non-owners see the store picker.
+const PLATFORM_TITLES = [
+    ["/owner/platform-dashboard", "Home"],
+    ["/owner/organizations", "Organizations"],
+    ["/owner/catalogue", "Catalogue"],
+    ["/owner/products", "Catalogue"],
+    ["/owner/vehicles", "Catalogue"],
+    ["/owner/product-approval", "Catalogue"],
+    ["/owner/platform-team", "Platform team"],
+    ["/owner/activity", "Activity & support"],
+    ["/owner/settings", "Settings"],
+    ["/owner/users", "People"],
+    ["/owner/roles", "Platform roles"],
+];
+
+const openMenu = () => window.dispatchEvent(new Event("sidebar:toggle"));
 
 /**
  * Current Organization and Store, with a searchable picker. The selection is AuthContext's
@@ -19,29 +34,9 @@ export default function TopBar() {
 
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState("");
-    const [ownerOrganizations, setOwnerOrganizations] = useState(() =>
-        ownerOrganizationCache.userId === user?.userId ? ownerOrganizationCache.list : []
-    );
+    const ownerOrganizations = useOwnerOrganizations();
+    const location = useLocation();
     const rootRef = useRef(null);
-
-    // Only the Platform Owner may list Organizations; everyone else gets names from their session.
-    useEffect(() => {
-        if (!isPlatformOwner) return undefined;
-        let cancelled = false;
-        api.get("/access-control/organizations")
-            .then((response) => {
-                if (cancelled) return;
-                const list = Array.isArray(response.data) ? response.data : [];
-                ownerOrganizationCache = { userId: user.userId, list };
-                setOwnerOrganizations(list);
-            })
-            .catch(() => {
-                // Stores are still listed, under their Organization number.
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [isPlatformOwner, user?.userId, open]);
 
     useEffect(() => {
         if (!open) return undefined;
@@ -89,8 +84,34 @@ export default function TopBar() {
     if (storesLoading) storeLabel = "Loading stores…";
     else if (storeCount === 0) storeLabel = "No active stores";
 
+    const menuButton = (
+        <button type="button" className="topbar__menu" onClick={openMenu} aria-label="Open menu">
+            <Menu size={18} aria-hidden="true" />
+        </button>
+    );
+
+    // Platform mode: the owner opens a store from Organizations or Home, not from this bar.
+    if (isPlatformOwner && !currentStore && !storesLoading) {
+        const title = PLATFORM_TITLES.find(([path]) => location.pathname === path || location.pathname.startsWith(`${path}/`))?.[1];
+        return (
+            <header className="topbar">
+                {menuButton}
+                <nav className="topbar__crumbs" aria-label="Breadcrumb">
+                    <span>Platform</span>
+                    {title && (
+                        <>
+                            <span aria-hidden="true">/</span>
+                            <strong>{title}</strong>
+                        </>
+                    )}
+                </nav>
+            </header>
+        );
+    }
+
     return (
         <header className="topbar">
+            {menuButton}
             <div className="topbar__picker" ref={rootRef}>
                 <button
                     type="button"
