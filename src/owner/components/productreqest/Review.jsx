@@ -156,8 +156,8 @@ function Review({
                 <div
                     style={{
                         padding: "15px",
-                        background: "#EEF6FF",
-                        border: "1px solid #BFDBFE",
+                        background: "var(--c-bg-soft)",
+                        border: "1px solid var(--c-border-strong)",
                         borderRadius: "8px",
                     }}
                 >

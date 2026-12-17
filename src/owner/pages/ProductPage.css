@@ -3,20 +3,20 @@
    Styling only. Class names match ProductPage.jsx exactly.
    ========================================================================== */
 .product-management-page {
-    --blue: #002d74;
-    --blue-hover: #0a3b8f;
-    --blue-soft: #ebf1fa;
+    --blue: var(--c-primary-dark);
+    --blue-hover: var(--c-primary);
+    --blue-soft: var(--c-border-soft);
 
-    --ink: #172033;
-    --text: #1f2937;
-    --muted: #64748b;
-    --soft: #94a3b8;
+    --ink: var(--c-text);
+    --text: var(--c-text);
+    --muted: var(--c-text-muted);
+    --soft: var(--c-primary);
 
-    --border: #e2e8f0;
-    --border-strong: #cbd5e1;
-    --surface: #ffffff;
-    --surface-soft: #f8fafc;
-    --page-bg: #fff;
+    --border: var(--c-border);
+    --border-strong: var(--c-border-strong);
+    --surface: var(--c-surface);
+    --surface-soft: var(--c-bg-soft);
+    --page-bg: var(--c-surface);
 
     padding: 0 0 24px;
     margin:  -24px -28px 0;
@@ -116,7 +116,7 @@
 
 .pm-navbar-search:focus-within {
     border-color: var(--blue);
-    box-shadow: 0 0 0 3px rgba(0, 45, 116, 0.12);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-primary-dark) 12%, transparent);
 }
 
 .pm-navbar-search svg {
@@ -153,13 +153,13 @@
     background: transparent;
     border: 1px solid transparent;
     border-radius: 8px;
-    color: #475569;
+    color: var(--c-text-soft);
     cursor: pointer;
     transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .pm-navbar-bell:hover {
-    background: #eef2f6;
+    background: var(--c-border-soft);
     color: var(--ink);
 }
 
@@ -169,8 +169,8 @@
     right: 8px;
     width: 7px;
     height: 7px;
-    background: #ef4444;
-    border: 1.5px solid #ffffff;
+    background: var(--c-danger);
+    border: 1.5px solid var(--c-surface);
     border-radius: 50%;
 }
 
@@ -195,7 +195,7 @@
 }
 
 .pm-navbar-profile:hover {
-    background: #eef2f6;
+    background: var(--c-border-soft);
 }
 
 .pm-navbar-profile-initials {
@@ -208,7 +208,7 @@
 
     background: var(--blue);
     border-radius: 50%;
-    color: #ffffff;
+    color: var(--c-surface);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.02em;
@@ -242,7 +242,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 10px;
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+    box-shadow: 0 10px 24px color-mix(in srgb, var(--c-text) 10%, transparent);
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -266,15 +266,15 @@
 }
 
 .pm-navbar-dropdown button:hover {
-    background: #eef2f6;
+    background: var(--c-border-soft);
 }
 
 .pm-navbar-dropdown button.is-danger {
-    color: #dc2626;
+    color: var(--c-danger);
 }
 
 .pm-navbar-dropdown button.is-danger:hover {
-    background: #fef2f2;
+    background: var(--c-danger-bg);
 }
 
 /* ==========================================================================
@@ -435,7 +435,7 @@
 
 .pm-btn-primary {
     background: var(--blue);
-    color: #ffffff;
+    color: var(--c-surface);
     border: 1px solid var(--blue);
 }
 

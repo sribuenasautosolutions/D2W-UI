@@ -87,7 +87,7 @@ function ProductPage() {
         { id: "items",           label: "Items",            Icon: Boxes },
         { id: "brands",          label: "Brands",           Icon: Tag },
         { id: "categories",      label: "Categories",       Icon: LayoutGrid },
-       { id: "masters", label: "Subcategories", Icon: Layers },
+       { id: "masters", label: "Part Types", Icon: Layers },
         { id: "crossReferences", label: "Cross References", Icon: GitCompareArrows },
         { id: "fitments",        label: "Fitments",         Icon: Wrench },
         { id: "specifications", label: "Specifications", Icon: SlidersHorizontal },
@@ -142,7 +142,7 @@ function ProductPage() {
 
             {/* TABS ROW (sticky): tabs left, actions right */}
             <div className="sticky  top-10 z-[29] flex min-h-10 flex-col bg-page px-4 min-[901px]:flex-row min-[901px]:items-center min-[901px]:justify-between min-[901px]:gap-3 min-[901px]:px-6 ">
-                <div className="flex min-h-10 min-w-0 flex-none items-stretch gap-1 self-stretch overflow-x-auto shadow-[inset_0_-1px_0_#e2e8f0] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:!hidden [&::-webkit-scrollbar]:!h-0 [&::-webkit-scrollbar]:!w-0 min-[901px]:min-h-0 min-[901px]:flex-1 min-[901px]:shadow-none" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+                <div className="flex min-h-10 min-w-0 flex-none items-stretch gap-1 self-stretch overflow-x-auto shadow-[inset_0_-1px_0_var(--c-border)] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:!hidden [&::-webkit-scrollbar]:!h-0 [&::-webkit-scrollbar]:!w-0 min-[901px]:min-h-0 min-[901px]:flex-1 min-[901px]:shadow-none" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
                   role="tablist"
                 >
                     {tabs.map((tab) => {

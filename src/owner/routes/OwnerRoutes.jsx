@@ -5,6 +5,7 @@ import { lazy, Suspense } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import ProtectedRoute from "../../auth/ProtectedRoute";
 import PlatformOwnerRoute from "../../auth/PlatformOwnerRoute";
+import { OwnerRedirect, PlatformAdminDetailRedirect } from "./LegacyRedirects";
 
 const LeadOfferPage = lazy(() => import("../../sales/pages/LeadOfferPage"));
 const DashboardHome = lazy(() => import("../pages/DashboardHome"));
@@ -18,7 +19,6 @@ const InventoryPage = lazy(() => import("../pages/InventoryPage"));
 const PurchasesPage = lazy(() => import("../pages/PurchasesPage"));
 const ReportsPage = lazy(() => import("../pages/ReportsPage"));
 const StoresPage = lazy(() => import("../pages/StoresPage"));
-const UsersPage = lazy(() => import("../pages/UsersPage"));
 const UnifiedUsersPage = lazy(() => import("../pages/UnifiedUsersPage"));
 const UnifiedOrganizationsPage = lazy(() => import("../pages/UnifiedOrganizationsPage"));
 
@@ -68,14 +68,6 @@ const RoleManagementPage = lazy(
   () => import("../pages/RoleManagementPage")
 );
 
-const PlatformAdminPage = lazy(
-  () => import("../pages/PlatformAdminPage")
-);
-
-const PlatformUsersPage = lazy(
-  () => import("../pages/PlatformUsersPage")
-);
-
 const PlatformAdminsPage = lazy(
   () => import("../pages/PlatformAdminsPage")
 );
@@ -97,8 +89,17 @@ const CustomerDetailsPage = lazy(() => import("../../store/pages/CustomerDetails
 
 const CustomersPage = lazy(() => import("../../store/pages/CustomersPage"));
 
-const PlatformDashboardPage = lazy(
-  () => import("../pages/PlatformDashboardPage")
+// Platform Owner redesign (UI_PLAN.md Phase 2). The previous PlatformDashboardPage file is kept, unrouted.
+const PlatformHomePage = lazy(() => import("../pages/PlatformHomePage"));
+const OrganizationWorkspacePage = lazy(() => import("../pages/OrganizationWorkspacePage"));
+const CataloguePage = lazy(() => import("../pages/CataloguePage"));
+const ActivitySupportPage = lazy(() => import("../pages/ActivitySupportPage"));
+const PlatformSettingsPage = lazy(() => import("../pages/PlatformSettingsPage"));
+
+const ownerPage = (page) => (
+  <PlatformOwnerRoute>
+    <DashboardLayout>{page}</DashboardLayout>
+  </PlatformOwnerRoute>
 );
 
 function OwnerRoutes() {
@@ -110,7 +111,7 @@ function OwnerRoutes() {
           element={
             <PlatformOwnerRoute>
               <DashboardLayout>
-                <PlatformDashboardPage />
+                <PlatformHomePage />
               </DashboardLayout>
             </PlatformOwnerRoute>
           }
@@ -458,9 +459,8 @@ function OwnerRoutes() {
           path="/users-legacy"
           element={
             <ProtectedRoute requiredPermissions={["EMPLOYEES.VIEW"]}>
-              <DashboardLayout>
-                <UsersPage />
-              </DashboardLayout>
+              {/* Replaced by /owner/users (same data, broader guard). */}
+              <Navigate to="/owner/users" replace />
             </ProtectedRoute>
           }
         />
@@ -483,46 +483,47 @@ function OwnerRoutes() {
             // Organization management (its navigation entry is Platform Owner only; quotas and
             // organization changes are Platform Owner-only on the backend). Not an OR of store permissions.
             <PlatformOwnerRoute>
-              <DashboardLayout>
-                <PlatformAdminPage />
-              </DashboardLayout>
+              {/* Organization management moved to /owner/organizations (delete is on Overview). */}
+              <Navigate to="/owner/organizations" replace />
             </PlatformOwnerRoute>
           }
         />
 
-        {/* P1 §11: Platform Admin authorizations — Platform Owner only */}
+        {/* P1 §11: Platform Admin authorizations, now "Platform team". Platform Owner only. */}
+        <Route path="/platform-team" element={ownerPage(<PlatformAdminsPage />)} />
+        <Route path="/platform-team/:id" element={ownerPage(<div className="ui-retint"><PlatformAdminDetailPage /></div>)} />
         <Route
           path="/platform-admins"
           element={
             <PlatformOwnerRoute>
-              <DashboardLayout>
-                <PlatformAdminsPage />
-              </DashboardLayout>
+              <Navigate to="/owner/platform-team" replace />
             </PlatformOwnerRoute>
           }
         />
-
         <Route
           path="/platform-admins/:id"
           element={
             <PlatformOwnerRoute>
-              <DashboardLayout>
-                <PlatformAdminDetailPage />
-              </DashboardLayout>
+              <PlatformAdminDetailRedirect />
+            </PlatformOwnerRoute>
+          }
+        />
+        <Route
+          path="/platform-users"
+          element={
+            // Account creation for platform staff is now "Add platform admin" on Platform team.
+            <PlatformOwnerRoute>
+              <Navigate to="/owner/platform-team" replace />
             </PlatformOwnerRoute>
           }
         />
 
-        <Route
-          path="/platform-users"
-          element={
-            <PlatformOwnerRoute>
-              <DashboardLayout>
-                <PlatformUsersPage />
-              </DashboardLayout>
-            </PlatformOwnerRoute>
-          }
-        />
+        <Route path="/catalogue" element={ownerPage(<CataloguePage />)} />
+        <Route path="/catalogue/:tab" element={ownerPage(<CataloguePage />)} />
+        {/* Plans are not part of the product; limits are set on each organization's Limits tab. */}
+        <Route path="/plans" element={ownerPage(<Navigate to="/owner/organizations" replace />)} />
+        <Route path="/activity" element={ownerPage(<ActivitySupportPage />)} />
+        <Route path="/settings" element={ownerPage(<PlatformSettingsPage />)} />
 
         <Route
           path="/organizations"
@@ -536,6 +537,18 @@ function OwnerRoutes() {
         />
 
         <Route
+          path="/organizations/:organizationId/:tab?"
+          element={
+            // Same guard as the list; the page also requires the id to be in the caller's own directory.
+            <ProtectedRoute requireFlag="canViewOrganizationWorkspace">
+              <DashboardLayout>
+                <OrganizationWorkspacePage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
           path="/organization-admin"
           element={
             <ProtectedRoute
@@ -543,9 +556,12 @@ function OwnerRoutes() {
               allowOrgAdminAppointment
               allowPrimaryAdmin
             >
-              <DashboardLayout>
-                <OrganizationAdminPage />
-              </DashboardLayout>
+              {/* The owner uses the organization page (members, roles, delegations, limits); others keep this page. */}
+              <OwnerRedirect to="/owner/organizations">
+                <DashboardLayout>
+                  <OrganizationAdminPage />
+                </DashboardLayout>
+              </OwnerRedirect>
             </ProtectedRoute>
           }
         />

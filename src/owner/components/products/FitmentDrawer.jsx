@@ -4,15 +4,20 @@ import { Plus, X, Loader2, Trash2, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 
 import {
-    fetchFitmentMakes,
-    fetchFitmentModels,
-    fetchFitmentYears,
-    fetchFitments,
-    saveFitments,
-} from "../../../services/fitmentservices";
+    getVehicleMakes,
+    getModelsByMake,
+    getYearsByModel,
+    getVariants,
+} from "../../../services/productFitmentService";
+import { fetchFitments, saveFitmentChanges } from "../../../services/fitmentservices";
 
 import "./FitmentDrawer.css";
 
+/*
+ * Vehicle fitment for one part, opened from the Items list.
+ * Fitment is stored per vehicle variant: pick Make → Model → Year → Variant.
+ * Saving sends only the changes: variants added and existing fitments removed.
+ */
 function FitmentDrawer({ part, onClose, onSaved }) {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -20,22 +25,28 @@ function FitmentDrawer({ part, onClose, onSaved }) {
     const [makes, setMakes] = useState([]);
     const [models, setModels] = useState([]);
     const [years, setYears] = useState([]);
+    const [variants, setVariants] = useState([]);
 
     const [selectedMake, setSelectedMake] = useState("");
     const [selectedModel, setSelectedModel] = useState("");
     const [selectedYear, setSelectedYear] = useState("");
+    const [selectedVariant, setSelectedVariant] = useState("");
 
     const [loadingModels, setLoadingModels] = useState(false);
     const [loadingYears, setLoadingYears] = useState(false);
+    const [loadingVariants, setLoadingVariants] = useState(false);
 
+    // Saved fitments still on the part, plus drafts added in this session.
     const [fits, setFits] = useState([]);
+    const [removedFitmentIds, setRemovedFitmentIds] = useState([]);
 
+    const productId = part?.id;
     const partNumber = part?.partNumber || "";
 
     /* ---------------- load initial data ---------------- */
     useEffect(() => {
         let cancelled = false;
-        if (!partNumber) {
+        if (!productId) {
             setLoading(false);
             return;
         }
@@ -43,17 +54,20 @@ function FitmentDrawer({ part, onClose, onSaved }) {
         (async () => {
             try {
                 const [makesRes, fitsRes] = await Promise.all([
-                    fetchFitmentMakes(),
-                    fetchFitments(partNumber),
+                    getVehicleMakes(),
+                    fetchFitments(productId),
                 ]);
-
                 if (cancelled) return;
-
                 setMakes(Array.isArray(makesRes) ? makesRes : []);
-                setFits(Array.isArray(fitsRes) ? fitsRes : []);
+                setFits(fitsRes.map((f) => ({
+                    key: `saved-${f.fitmentId}`,
+                    fitmentId: f.fitmentId,
+                    variantId: f.variantId,
+                    label: [f.make, f.model, f.year, f.variantFullName].filter(Boolean).join(" · "),
+                })));
             } catch (error) {
                 console.error("Unable to load fitment data:", error);
-                toast.error("Unable to load fitment data.");
+                toast.error(error?.message || "Unable to load fitment data.");
                 setMakes([]);
                 setFits([]);
             } finally {
@@ -64,124 +78,90 @@ function FitmentDrawer({ part, onClose, onSaved }) {
         return () => {
             cancelled = true;
         };
-    }, [partNumber]);
+    }, [productId]);
 
-    /* ---------------- load models when make changes ---------------- */
+    /* ---------------- dependent selects ---------------- */
     useEffect(() => {
         let cancelled = false;
-        if (!selectedMake) {
-            setModels([]);
-            setSelectedModel("");
-            setYears([]);
-            setSelectedYear("");
-            return;
-        }
+        setModels([]);
+        setSelectedModel("");
+        if (!selectedMake) return;
         setLoadingModels(true);
-        (async () => {
-            try {
-                const res = await fetchFitmentModels(selectedMake);
-                if (!cancelled) setModels(Array.isArray(res) ? res : []);
-            } catch (error) {
-                console.error(error);
-                if (!cancelled) setModels([]);
-            } finally {
-                if (!cancelled) setLoadingModels(false);
-            }
-        })();
-        return () => {
-            cancelled = true;
-        };
+        getModelsByMake(selectedMake)
+            .then((res) => !cancelled && setModels(Array.isArray(res) ? res : []))
+            .catch((error) => { console.error(error); if (!cancelled) setModels([]); })
+            .finally(() => !cancelled && setLoadingModels(false));
+        return () => { cancelled = true; };
     }, [selectedMake]);
 
-    /* ---------------- load years when model changes ---------------- */
     useEffect(() => {
         let cancelled = false;
-        if (!selectedMake || !selectedModel) {
-            setYears([]);
-            setSelectedYear("");
-            return;
-        }
+        setYears([]);
+        setSelectedYear("");
+        if (!selectedModel) return;
         setLoadingYears(true);
-        (async () => {
-            try {
-                const res = await fetchFitmentYears(selectedMake, selectedModel);
-                if (!cancelled) setYears(Array.isArray(res) ? res : []);
-            } catch (error) {
-                console.error(error);
-                if (!cancelled) setYears([]);
-            } finally {
-                if (!cancelled) setLoadingYears(false);
-            }
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, [selectedMake, selectedModel]);
+        getYearsByModel(selectedModel)
+            .then((res) => !cancelled && setYears(Array.isArray(res) ? res : []))
+            .catch((error) => { console.error(error); if (!cancelled) setYears([]); })
+            .finally(() => !cancelled && setLoadingYears(false));
+        return () => { cancelled = true; };
+    }, [selectedModel]);
+
+    useEffect(() => {
+        let cancelled = false;
+        setVariants([]);
+        setSelectedVariant("");
+        if (!selectedModel || !selectedYear) return;
+        setLoadingVariants(true);
+        getVariants(selectedModel, selectedYear)
+            .then((res) => !cancelled && setVariants(Array.isArray(res) ? res : []))
+            .catch((error) => { console.error(error); if (!cancelled) setVariants([]); })
+            .finally(() => !cancelled && setLoadingVariants(false));
+        return () => { cancelled = true; };
+    }, [selectedModel, selectedYear]);
 
     /* ---------------- derived ---------------- */
-    const existingKeys = useMemo(
-        () =>
-            new Set(
-                fits.map(
-                    (f) =>
-                        `${f.make}::${f.model}::${f.year}`.toUpperCase()
-                )
-            ),
+    const fittedVariantIds = useMemo(
+        () => new Set(fits.map((f) => String(f.variantId))),
         [fits]
     );
-
-    const currentKey =
-        selectedMake && selectedModel && selectedYear
-            ? `${selectedMake}::${selectedModel}::${selectedYear}`.toUpperCase()
-            : "";
-
-    const isDuplicate = currentKey && existingKeys.has(currentKey);
-    const canAdd = selectedMake && selectedModel && selectedYear && !isDuplicate;
+    const isDuplicate = selectedVariant && fittedVariantIds.has(String(selectedVariant));
+    const canAdd = selectedVariant && !isDuplicate;
+    const hasChanges = removedFitmentIds.length > 0 || fits.some((f) => !f.fitmentId);
 
     /* ---------------- handlers ---------------- */
     const handleAdd = () => {
         if (!canAdd) return;
+        const makeName = makes.find((m) => String(m.id) === String(selectedMake))?.makeName || "";
+        const modelName = models.find((m) => String(m.id) === String(selectedModel))?.modelName || "";
+        const variant = variants.find((v) => String(v.id) === String(selectedVariant));
+        const variantName = variant?.variantFullName || variant?.vehicleFullName || "";
 
-        const makeName =
-            makes.find((m) => String(m.id) === String(selectedMake))?.name ||
-            selectedMake;
-        const modelName =
-            models.find((m) => String(m.id) === String(selectedModel))?.name ||
-            selectedModel;
-
-        const newFit = {
-            id: `draft-${Date.now()}`,
-            makeId: selectedMake,
-            modelId: selectedModel,
-            year: selectedYear,
-            make: makeName,
-            model: modelName,
-        };
-
-        setFits((current) => [...current, newFit]);
-        setSelectedMake("");
-        setSelectedModel("");
-        setSelectedYear("");
-        setModels([]);
-        setYears([]);
+        setFits((current) => [...current, {
+            key: `draft-${selectedVariant}`,
+            fitmentId: null,
+            variantId: Number(selectedVariant),
+            label: [makeName, modelName, selectedYear, variantName].filter(Boolean).join(" · "),
+        }]);
+        setSelectedVariant("");
     };
 
-    const handleRemove = (id) => {
-        setFits((current) => current.filter((f) => f.id !== id));
+    const handleRemove = (fit) => {
+        if (fit.fitmentId) setRemovedFitmentIds((current) => [...current, fit.fitmentId]);
+        setFits((current) => current.filter((f) => f.key !== fit.key));
     };
 
     const handleSave = async () => {
         setSaving(true);
         try {
-            await saveFitments(partNumber, fits);
+            const addVariantIds = fits.filter((f) => !f.fitmentId).map((f) => f.variantId);
+            await saveFitmentChanges(productId, addVariantIds, removedFitmentIds);
             toast.success("Fitments saved.");
-            onSaved?.(fits);
+            onSaved?.();
             onClose?.();
         } catch (error) {
             console.error(error);
-            toast.error(
-                error?.response?.data?.message || "Unable to save fitments."
-            );
+            toast.error(error?.response?.data?.message || "Unable to save fitments.");
         } finally {
             setSaving(false);
         }
@@ -245,21 +225,12 @@ function FitmentDrawer({ part, onClose, onSaved }) {
                                         <span>Make</span>
                                         <select
                                             value={selectedMake}
-                                            onChange={(e) =>
-                                                setSelectedMake(
-                                                    e.target.value
-                                                )
-                                            }
+                                            onChange={(e) => setSelectedMake(e.target.value)}
                                         >
-                                            <option value="">
-                                                Select make
-                                            </option>
+                                            <option value="">Select make</option>
                                             {makes.map((m) => (
-                                                <option
-                                                    key={m.id}
-                                                    value={m.id}
-                                                >
-                                                    {m.name}
+                                                <option key={m.id} value={m.id}>
+                                                    {m.makeName}
                                                 </option>
                                             ))}
                                         </select>
@@ -269,27 +240,15 @@ function FitmentDrawer({ part, onClose, onSaved }) {
                                         <span>Model</span>
                                         <select
                                             value={selectedModel}
-                                            onChange={(e) =>
-                                                setSelectedModel(
-                                                    e.target.value
-                                                )
-                                            }
-                                            disabled={
-                                                !selectedMake ||
-                                                loadingModels
-                                            }
+                                            onChange={(e) => setSelectedModel(e.target.value)}
+                                            disabled={!selectedMake || loadingModels}
                                         >
                                             <option value="">
-                                                {loadingModels
-                                                    ? "Loading..."
-                                                    : "Select model"}
+                                                {loadingModels ? "Loading..." : "Select model"}
                                             </option>
                                             {models.map((m) => (
-                                                <option
-                                                    key={m.id}
-                                                    value={m.id}
-                                                >
-                                                    {m.name}
+                                                <option key={m.id} value={m.id}>
+                                                    {m.modelName}
                                                 </option>
                                             ))}
                                         </select>
@@ -299,27 +258,33 @@ function FitmentDrawer({ part, onClose, onSaved }) {
                                         <span>Year</span>
                                         <select
                                             value={selectedYear}
-                                            onChange={(e) =>
-                                                setSelectedYear(
-                                                    e.target.value
-                                                )
-                                            }
-                                            disabled={
-                                                !selectedModel ||
-                                                loadingYears
-                                            }
+                                            onChange={(e) => setSelectedYear(e.target.value)}
+                                            disabled={!selectedModel || loadingYears}
                                         >
                                             <option value="">
-                                                {loadingYears
-                                                    ? "Loading..."
-                                                    : "Select year"}
+                                                {loadingYears ? "Loading..." : "Select year"}
                                             </option>
                                             {years.map((y) => (
-                                                <option
-                                                    key={y.id ?? y.value}
-                                                    value={y.value ?? y.id}
-                                                >
-                                                    {y.label ?? y.value}
+                                                <option key={y} value={y}>
+                                                    {y}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+
+                                    <label className="fitment-field">
+                                        <span>Variant</span>
+                                        <select
+                                            value={selectedVariant}
+                                            onChange={(e) => setSelectedVariant(e.target.value)}
+                                            disabled={!selectedYear || loadingVariants}
+                                        >
+                                            <option value="">
+                                                {loadingVariants ? "Loading..." : "Select variant"}
+                                            </option>
+                                            {variants.map((v) => (
+                                                <option key={v.id} value={v.id}>
+                                                    {v.variantFullName || v.vehicleFullName}
                                                 </option>
                                             ))}
                                         </select>
@@ -356,28 +321,22 @@ function FitmentDrawer({ part, onClose, onSaved }) {
                                 {fits.length === 0 ? (
                                     <div className="fitment-empty">
                                         No vehicles added yet. Pick make,
-                                        model and year above.
+                                        model, year and variant above.
                                     </div>
                                 ) : (
                                     <ul className="fitment-fits-list">
                                         {fits.map((fit) => (
-                                            <li
-                                                key={fit.id}
-                                                className="fitment-chip"
-                                            >
+                                            <li key={fit.key} className="fitment-chip">
                                                 <span className="fitment-chip-icon">
                                                     <CheckCircle2 size={13} />
                                                 </span>
                                                 <span className="fitment-chip-text">
-                                                    {fit.make} · {fit.model} ·{" "}
-                                                    {fit.year}
+                                                    {fit.label}
                                                 </span>
                                                 <button
                                                     type="button"
                                                     className="fitment-chip-remove"
-                                                    onClick={() =>
-                                                        handleRemove(fit.id)
-                                                    }
+                                                    onClick={() => handleRemove(fit)}
                                                     aria-label="Remove"
                                                 >
                                                     <Trash2 size={12} />
@@ -405,7 +364,7 @@ function FitmentDrawer({ part, onClose, onSaved }) {
                         type="button"
                         className="fitment-btn-primary"
                         onClick={handleSave}
-                        disabled={saving || loading}
+                        disabled={saving || loading || !hasChanges}
                     >
                         {saving ? "Saving..." : "Save Fitment"}
                     </button>

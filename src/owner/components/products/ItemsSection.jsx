@@ -26,6 +26,9 @@ const EMPTY_FORM = {
     brandName: "",
     categoryName: "",
     categoryId: "",
+    // Optional level between Category and Part Type
+    subcategoryId: "",
+    subcategoryName: "",
     masterName: "",
     masterId: "",
 };
@@ -125,20 +128,28 @@ if (query !== prevQuery) {
         loadData();
     }, []);
 
-    const selectedCategory = categories.find((category) =>
+    // Top-level categories only; subcategories are picked separately.
+    const topCategories = useMemo(() => categories.filter((category) => !category.parentCategoryId), [categories]);
+    const selectedCategory = topCategories.find((category) =>
         (formData.categoryId && String(category.id) === String(formData.categoryId)) ||
         (formData.categoryName && category.categoryName === formData.categoryName)
     );
+    const subcategoryOptions = useMemo(
+        () => categories.filter((category) => selectedCategory && category.parentCategoryId === selectedCategory.id && category.active !== false),
+        [categories, selectedCategory]
+    );
+    // Spec fields come from the Subcategory when one is chosen (it inherits its Category's fields).
+    const specNodeId = formData.subcategoryId || selectedCategory?.id;
 
     useEffect(() => {
         let active = true;
-        if (!selectedCategory?.id) {
+        if (!specNodeId) {
             setSpecificationAttributes([]);
             setSpecificationsLoading(false);
             return () => { active = false; };
         }
         setSpecificationsLoading(true);
-        apiclient.get(`/product-attributes/category/${selectedCategory.id}`)
+        apiclient.get(`/product-attributes/category/${specNodeId}/effective`)
             .then(({ data }) => active && setSpecificationAttributes(data || []))
             .catch((error) => {
                 console.error("Failed to load category specifications", error);
@@ -146,7 +157,7 @@ if (query !== prevQuery) {
             })
             .finally(() => active && setSpecificationsLoading(false));
         return () => { active = false; };
-    }, [selectedCategory?.id]);
+    }, [specNodeId]);
 
     /* ---------- Modal triggers from parent ---------- */
     useEffect(() => {
@@ -191,9 +202,10 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
     );
     const masterOptions = useMemo(
         () => masters
-            .filter((m) => m.active !== false && (!formData.categoryName || m.categoryName === formData.categoryName))
+            .filter((m) => m.active !== false && (!selectedCategory || m.categoryId === selectedCategory.id))
+            .filter((m) => !formData.subcategoryId || String(m.subcategoryId) === String(formData.subcategoryId))
             .filter((m) => m.masterName),
-        [formData.categoryName, masters]
+        [selectedCategory, formData.subcategoryId, masters]
     );
 
     const handleInputChange = (e) => {
@@ -201,28 +213,50 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
         if (name === "masterId") {
             const selectedMaster = masters.find((m) => String(m.id) === value);
             const nextCategory = selectedMaster?.categoryName || formData.categoryName;
-            const nextCategoryId = selectedMaster?.categoryId || categories.find((category) => category.categoryName === nextCategory)?.id || "";
-            if (nextCategory !== formData.categoryName) setSpecificationValues({});
+            const nextCategoryId = selectedMaster?.categoryId || topCategories.find((category) => category.categoryName === nextCategory)?.id || "";
+            // The Part Type decides the Subcategory (none when it sits directly under the Category).
+            const nextSubcategoryId = selectedMaster ? String(selectedMaster.subcategoryId || "") : formData.subcategoryId;
+            const nextSubcategoryName = selectedMaster ? (selectedMaster.subcategoryName || "") : formData.subcategoryName;
+            if (nextCategory !== formData.categoryName || nextSubcategoryId !== formData.subcategoryId) setSpecificationValues({});
             setFormData((current) => ({
                 ...current,
                 masterId: value,
                 masterName: selectedMaster?.masterName || "",
                 categoryName: nextCategory,
-                categoryId: String(nextCategoryId)
+                categoryId: String(nextCategoryId),
+                subcategoryId: nextSubcategoryId,
+                subcategoryName: nextSubcategoryName
             }));
             return;
         }
         if (name === "categoryId") {
-            const category = categories.find((item) => String(item.id) === value);
+            const category = topCategories.find((item) => String(item.id) === value);
             const nextCategoryName = category?.categoryName || "";
             const currentMaster = masters.find((m) => String(m.id) === formData.masterId);
+            const keep = currentMaster && category && currentMaster.categoryId === category.id;
             if (nextCategoryName !== formData.categoryName) setSpecificationValues({});
             setFormData((current) => ({
                 ...current,
                 categoryId: value,
                 categoryName: nextCategoryName,
-                masterName: currentMaster?.categoryName === nextCategoryName ? current.masterName : "",
-                masterId: currentMaster?.categoryName === nextCategoryName ? current.masterId : ""
+                subcategoryId: keep ? current.subcategoryId : "",
+                subcategoryName: keep ? current.subcategoryName : "",
+                masterName: keep ? current.masterName : "",
+                masterId: keep ? current.masterId : ""
+            }));
+            return;
+        }
+        if (name === "subcategoryId") {
+            const subcategory = categories.find((item) => String(item.id) === value);
+            const currentMaster = masters.find((m) => String(m.id) === formData.masterId);
+            const keep = currentMaster && String(currentMaster.subcategoryId || "") === value;
+            if (value !== formData.subcategoryId) setSpecificationValues({});
+            setFormData((current) => ({
+                ...current,
+                subcategoryId: value,
+                subcategoryName: subcategory?.categoryName || "",
+                masterName: keep ? current.masterName : "",
+                masterId: keep ? current.masterId : ""
             }));
             return;
         }
@@ -246,6 +280,8 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                 ...EMPTY_FORM,
                 ...data,
                 categoryId: String(data.categoryId || ""),
+                subcategoryId: String(data.subcategoryId || ""),
+                subcategoryName: data.subcategoryName || "",
                 masterId: String(data.masterId || ""),
                 itemName: data.itemName || "",
                 description: data.description || "",
@@ -279,7 +315,7 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
             !formData.categoryName.trim() ||
             !formData.masterName.trim()
         ) {
-            setToast({ type: "error", msg: "Item name, part number, brand, category and subcategory are required." });
+            setToast({ type: "error", msg: "Item name, part number, brand, category and part type are required." });
             return;
         }
 
@@ -316,6 +352,7 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                 brandName: formData.brandName.trim(),
                 categoryName: formData.categoryName.trim(),
                 categoryId: formData.categoryId ? Number(formData.categoryId) : (selectedCategory?.id ? Number(selectedCategory.id) : null),
+                subcategoryName: formData.subcategoryName?.trim() || null,
                 masterName: formData.masterName.trim(),
                 masterId: formData.masterId ? Number(formData.masterId) : null,
                 specifications,
@@ -415,7 +452,7 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
     return (
         <div className="w-full text-ink">
             {/* TABLE */}
-            <div className="overflow-x-auto overflow-y-hidden rounded-[10px] bg-surface shadow-[0_1px_3px_rgba(15,23,42,0.10),0_1px_2px_rgba(15,23,42,0.06)]">
+            <div className="overflow-x-auto overflow-y-hidden rounded-[10px] bg-surface shadow-[0_1px_3px_color-mix(in_srgb,_var(--c-text)_10%,_transparent),0_1px_2px_color-mix(in_srgb,_var(--c-text)_6%,_transparent)]">
                 {loading ? (
                     <div className="flex items-center justify-center gap-2 py-10 text-sm text-ink-faint">
                         <Loader2 size={18} className="animate-spin" /> Loading items…
@@ -431,7 +468,7 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                                 <col className="w-[9%]" />    {/* Unit */}
                                 <col className="w-[13%]" />   {/* Brand */}
                                 <col className="w-[14%]" />   {/* Category */}
-                                <col className="w-[13%]" />   {/* Subcategory */}
+                                <col className="w-[13%]" />   {/* Part Type */}
                                 <col className="w-[11%]" />   {/* Fitment */}
                                 <col className="w-[8%]" />    {/* Edit */}
                             </colgroup>
@@ -442,7 +479,7 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                                     <th className={TH}>Unit</th>
                                     <th className={TH}>Brand</th>
                                     <th className={TH}>Category</th>
-                                    <th className={TH}>Subcategory</th>
+                                    <th className={TH}>Part Type</th>
                                     <th className={TH}>Fitment</th>
                                     <th className={TH}>Edit</th>
                                 </tr>
@@ -456,7 +493,10 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                                         </td>
                                         <td className={`${TD} text-[13px] text-ink-muted`}>{UNIT_LABELS[item.stockUnit] || UNIT_LABELS.PCS}</td>
                                         <td className={TD}>{item.brandName || "—"}</td>
-                                        <td className={TD}>{item.categoryName || "—"}</td>
+                                        <td className={TD}>
+                                            {item.categoryName || "—"}
+                                            {item.subcategoryName ? <span className="text-ink-muted"> › {item.subcategoryName}</span> : null}
+                                        </td>
                                         <td className={TD}>{item.masterName || "—"}</td>
                                         <td className={`${TD} whitespace-nowrap`}>
                                             <button
@@ -537,8 +577,8 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
 
             {/* ADD ITEM MODAL */}
             {showAddModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(17,24,39,0.4)] p-4" onClick={resetAddModal}>
-                    <div className="box-border max-h-[82vh] w-[520px] max-w-full overflow-y-auto rounded-xl bg-surface p-5 shadow-[0_10px_30px_rgba(0,0,0,0.15)]" onClick={(e) => e.stopPropagation()}>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color-mix(in_srgb,_var(--c-text)_40%,_transparent)] p-4" onClick={resetAddModal}>
+                    <div className="box-border max-h-[82vh] w-[520px] max-w-full overflow-y-auto rounded-xl bg-surface p-5 shadow-[0_10px_30px_color-mix(in_srgb,_var(--c-text)_15%,_transparent)]" onClick={(e) => e.stopPropagation()}>
                         <div className="mb-4 flex items-center justify-between">
                             <span className="text-[15px] font-semibold text-ink">{editingItemId ? "Edit Item" : "Add Item"}</span>
                             <button className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-ink-faint transition-colors hover:bg-line-soft hover:text-ink" onClick={resetAddModal}>
@@ -585,17 +625,25 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                                 <label className={LABEL}>Category *</label>
                                 <select className={INPUT} name="categoryId" value={formData.categoryId} onChange={handleInputChange}>
                                     <option value="">Select category</option>
-                                    {categories.filter((category) => category.active !== false).map((category) =>
+                                    {topCategories.filter((category) => category.active !== false).map((category) =>
                                         <option key={category.id} value={category.id}>{category.categoryName}</option>)}
                                 </select>
                             </div>
                         </div>
 
-                        <label className={`${LABEL} mt-3`}>Subcategory *</label>
+                        <label className={`${LABEL} mt-3`}>Subcategory (optional)</label>
+                        <select className={INPUT} name="subcategoryId" value={formData.subcategoryId} onChange={handleInputChange}
+                            disabled={!selectedCategory || subcategoryOptions.length === 0}>
+                            <option value="">{selectedCategory && subcategoryOptions.length === 0 ? "No subcategories in this category" : "None"}</option>
+                            {subcategoryOptions.map((subcategory) =>
+                                <option key={subcategory.id} value={subcategory.id}>{subcategory.categoryName}</option>)}
+                        </select>
+
+                        <label className={`${LABEL} mt-3`}>Part Type *</label>
                         <select className={INPUT} name="masterId" value={formData.masterId} onChange={handleInputChange}>
-                            <option value="">Select subcategory</option>
+                            <option value="">Select part type</option>
                             {masterOptions.map((master) => <option key={master.id} value={master.id}>
-                                {master.masterName}{masterOptions.filter((candidate) => candidate.masterName === master.masterName).length > 1 ? ` · ${master.categoryName} · #${master.id}` : ""}
+                                {master.masterName}{!formData.subcategoryId && master.subcategoryName ? ` · ${master.subcategoryName}` : ""}
                             </option>)}
                         </select>
 
@@ -663,8 +711,8 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
 
             {/* BULK UPLOAD MODAL */}
             {showBulkModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(17,24,39,0.4)] p-4" onClick={() => setShowBulkModal(false)}>
-                    <div className="box-border max-h-[82vh] w-[520px] max-w-full overflow-y-auto rounded-xl bg-surface p-5 shadow-[0_10px_30px_rgba(0,0,0,0.15)]" onClick={(e) => e.stopPropagation()}>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color-mix(in_srgb,_var(--c-text)_40%,_transparent)] p-4" onClick={() => setShowBulkModal(false)}>
+                    <div className="box-border max-h-[82vh] w-[520px] max-w-full overflow-y-auto rounded-xl bg-surface p-5 shadow-[0_10px_30px_color-mix(in_srgb,_var(--c-text)_15%,_transparent)]" onClick={(e) => e.stopPropagation()}>
                         <div className="mb-4 flex items-center justify-between">
                             <span className="text-[15px] font-semibold text-ink">Bulk Upload Items</span>
                             <button className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-ink-faint transition-colors hover:bg-line-soft hover:text-ink" onClick={() => setShowBulkModal(false)}>
@@ -673,10 +721,11 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                         </div>
 
                         <p className="mb-4 text-[12.5px] leading-normal text-ink-muted">
-                            Accepts .csv or .xlsx/.xls files with 9 columns: Brand, Category, Subcategory, Product
-                            Name, Description, Part Number, OEM Number, EAN, HSN Code. Only Brand, Category,
-                            Master, Product Name and Part Number are required — Brand/Category/Master are
-                            created automatically if they don't exist yet. Pricing isn't supported in bulk
+                            Accepts .csv or .xlsx/.xls files with these columns in order: Brand, Category, Part
+                            Type, Product Name, Description, Part Number, OEM Number, EAN, HSN Code, and an
+                            optional 10th column, Subcategory. Brand, Category, Part Type, Product Name and Part
+                            Number are required. The Category (and Subcategory, if given) must already exist; a
+                            new Brand or Part Type is created automatically. Pricing isn't supported in bulk
                             upload.
                         </p>
 
@@ -721,7 +770,7 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
             {/* TOAST */}
             {toast && (
                 <div
-                    className={`fixed right-6 bottom-6 z-[60] animate-[itemsToastIn_0.2s_ease_both] rounded-lg border px-5 py-3 text-[13.5px] font-medium shadow-[0_6px_16px_rgba(0,0,0,0.15)] ${
+                    className={`fixed right-6 bottom-6 z-[60] animate-[itemsToastIn_0.2s_ease_both] rounded-lg border px-5 py-3 text-[13.5px] font-medium shadow-[0_6px_16px_color-mix(in_srgb,_var(--c-text)_15%,_transparent)] ${
                         toast.type === "error"
                             ? "border-red-200 bg-red-50 text-red-700"
                             : "border-emerald-200 bg-emerald-50 text-emerald-600"

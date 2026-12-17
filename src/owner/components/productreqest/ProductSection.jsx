@@ -8,6 +8,7 @@ import ProductSpecificationsForm from "../products/ProductSpecificationsForm";
 
 import "./styles/vehicle-management.css";
 import "./styles/product-approval.css";
+import { Receipt } from "lucide-react";
 
 const emptyForm = {
     itemName: "",
@@ -288,7 +289,7 @@ function ProductSection({ reviewData, selectedApproval, onApproved,onToast}) {
         return (
             <div className="vm-panel">
                 <div className="vm-empty">
-                    <div className="vm-empty-icon">🧾</div>
+                    <div className="vm-empty-icon"><Receipt size={24} aria-hidden="true" /></div>
                     <div className="vm-empty-title">
                         Create Global Product
                     </div>

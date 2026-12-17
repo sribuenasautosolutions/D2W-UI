@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import Button from "../../../components/ui/Button";
 import DataTable from "../../../components/ui/DataTable";
@@ -21,6 +20,7 @@ import StatusBadge from "../platformAdmins/StatusBadge";
 import MemberAccessDialog from "./MemberAccessDialog";
 import { addOrganizationAdmin } from "../../../services/peopleSetupService";
 import AddPersonDialog from "./AddPersonDialog";
+import AddPersonWizard from "./AddPersonWizard";
 import useLoad from "./useLoad";
 
 const STATUS_ACTIONS = {
@@ -85,10 +85,11 @@ function AddMemberDialog({ organizationId, memberUserIds, onClose, onAdded }) {
     );
 }
 
-function MemberList({ organization, access, onChanged, canViewAccess }) {
+function MemberList({ organization, access, onChanged, canViewAccess, canAddPeople, isPlatformOwner }) {
     const [confirm, confirmDialog] = useConfirm();
     const [adding, setAdding] = useState(false);
     const [addingAdmin, setAddingAdmin] = useState(false);
+    const [wizard, setWizard] = useState(false);
     const [viewing, setViewing] = useState(null);
     const [busyId, setBusyId] = useState(null);
 
@@ -183,6 +184,9 @@ function MemberList({ organization, access, onChanged, canViewAccess }) {
         },
     ];
 
+    const orgActive = organization.isActive !== false;
+    const needsAdmin = access.canAppointPrimaryAdmin && !loading && !primary && orgActive;
+
     return (
         <>
             <div className="org-bar">
@@ -190,11 +194,12 @@ function MemberList({ organization, access, onChanged, canViewAccess }) {
                     {primary ? `Primary Admin: ${primary.userName}` : loading ? "" : "No Primary Admin yet."}
                 </p>
                 <span className="org-actions">
-                    <Link to="/owner/organization-admin">Roles and delegations</Link>
-                    {access.canAppointPrimaryAdmin && !loading && !primary && organization.isActive !== false && (
-                        <Button onClick={() => setAddingAdmin(true)}>Add admin</Button>
+                    {/* One main button: "Add admin" while the organization has no Primary Admin, else "Add person". */}
+                    {access.canAddMember && orgActive && (
+                        <Button variant="secondary" onClick={() => setAdding(true)}>Add existing user</Button>
                     )}
-                    {access.canAddMember && organization.isActive !== false && <Button variant="secondary" onClick={() => setAdding(true)}>Add member</Button>}
+                    {needsAdmin && <Button onClick={() => setAddingAdmin(true)}>Add admin</Button>}
+                    {!needsAdmin && canAddPeople && orgActive && <Button onClick={() => setWizard(true)}>Add person</Button>}
                 </span>
             </div>
             <DataTable
@@ -234,20 +239,47 @@ function MemberList({ organization, access, onChanged, canViewAccess }) {
                     }}
                 />
             )}
-            {viewing && <MemberAccessDialog organization={organization} member={viewing} onClose={() => setViewing(null)} />}
+            {wizard && (
+                <AddPersonWizard
+                    organization={organization}
+                    isPlatformOwner={isPlatformOwner}
+                    onClose={() => setWizard(false)}
+                    onDone={() => {
+                        setWizard(false);
+                        changed();
+                    }}
+                />
+            )}
+            {viewing && (
+                <MemberAccessDialog
+                    organization={organization}
+                    member={viewing}
+                    canManage={canAddPeople}
+                    isPlatformOwner={isPlatformOwner}
+                    onChanged={onChanged}
+                    onClose={() => setViewing(null)}
+                />
+            )}
             {confirmDialog}
         </>
     );
 }
 
-export default function MembersTab({ organization, access, onChanged, hasPermission }) {
+export default function MembersTab({ organization, access, onChanged, hasPermission, isPlatformOwner = false }) {
     // The backend still authorizes each read; this only decides whether to offer the button.
     const canViewAccess = access.canAddMember || hasPermission("EMPLOYEES.VIEW");
     return (
         <div className="org-stack">
             {/* Search-and-appoint for a delegated Platform Admin, limited to this one organization. */}
             {access.canAppointAsPlatformAdmin && <PrimaryAdminAppointmentView embedded organizations={[organization]} />}
-            {access.canReadMembers && <MemberList organization={organization} access={access} onChanged={onChanged} canViewAccess={canViewAccess} />}
+            {access.canReadMembers && <MemberList
+                    organization={organization}
+                    access={access}
+                    onChanged={onChanged}
+                    canViewAccess={canViewAccess}
+                    isPlatformOwner={isPlatformOwner}
+                    canAddPeople={isPlatformOwner || access.isPrimaryAdmin || hasPermission("EMPLOYEES.CREATE")}
+                />}
             {!access.canReadMembers && !access.canAppointAsPlatformAdmin && (
                 <p className="org-muted">You do not have access to this organization's members.</p>
             )}

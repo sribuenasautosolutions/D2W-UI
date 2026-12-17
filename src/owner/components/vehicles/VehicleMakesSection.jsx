@@ -1,15 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import {
-  CarFront,
-  Download,
-  Filter,
-  Plus,
-  Search,
-  Pencil,
-  Trash2,
-  ArrowUp,
-  ArrowDown,
-} from "lucide-react";
+import { CarFront, Download, Filter, Plus, Search, Pencil, Trash2, ArrowUp, ArrowDown, Car } from "lucide-react";
 
 import api from "../../../services/api";
 import VehicleDrawer from "./VehicleDrawer";
@@ -417,7 +407,7 @@ function VehicleMakesSection() {
           setEditingId(null);
           setMakeName("");
         }}
-        icon="🚗"
+        icon={<Car size={20} aria-hidden="true" />}
         title={editingId ? "Edit Make" : "Add New Make"}
         description="The top of the vehicle hierarchy — a manufacturer like Maruti Suzuki or Hyundai."
         footer={

@@ -384,8 +384,9 @@ function UnifiedUsersPage() {
                     canManageStoreAccess={canManageStoreAccess}
                     canAssignRoles={canAssignRoles}
                     classicPagePath={
+                        // The old Platform Users page now redirects to Platform team, so the owner has no classic page.
                         isPlatformOwner
-                            ? "/owner/platform-users"
+                            ? null
                             : !flags.isSystemWorkspace && hasPermission?.("EMPLOYEES.VIEW")
                               ? "/store/users"
                               : null

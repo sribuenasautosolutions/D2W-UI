@@ -1,0 +1,36 @@
+/* Shell of every dashboard page: sidebar, top bar, scrolling main area. Tokens only. */
+
+html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+
+.dashboard-layout-root {
+  position: relative;
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--c-bg-soft);
+  color: var(--c-text);
+}
+.dashboard-content-wrap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+.dashboard-main {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: var(--sp-6) var(--sp-7);
+  overflow: auto;
+}
+
+@media (max-width: 1023px) {
+  .dashboard-main { padding: var(--sp-5) var(--sp-4); }
+}
+@media (max-width: 640px) {
+  .dashboard-main { padding: var(--sp-4) var(--sp-3); }
+}

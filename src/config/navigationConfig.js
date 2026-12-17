@@ -17,6 +17,9 @@ import {
     Truck,
     UserRound,
     UsersRound,
+    LifeBuoy,
+    Settings,
+    UserCog,
 } from "lucide-react";
 
 /**
@@ -319,3 +322,26 @@ export const NAVIGATION_SECTIONS = [
         ],
     },
 ];
+
+/**
+ * Platform Owner menu while no store is open ("Platform mode"). Store operations are not here: they
+ * appear only after the owner opens a store ("Store mode", see STORE_MODE_ITEM_IDS).
+ * Every target route is guarded by PlatformOwnerRoute, so platformOwnerOnly matches the guards.
+ */
+export const OWNER_PLATFORM_SECTIONS = [
+    {
+        id: "owner-platform",
+        label: null,
+        items: [
+            { id: "owner-home", type: "link", label: "Home", icon: House, to: "/owner/platform-dashboard", visibility: { platformOwnerOnly: true } },
+            { id: "owner-organizations", type: "link", label: "Organizations", icon: Building2, to: "/owner/organizations", visibility: { platformOwnerOnly: true, organizationWorkspaceOnly: true } },
+            { id: "owner-catalogue", type: "link", label: "Catalogue", icon: Boxes, to: "/owner/catalogue", visibility: { platformOwnerOnly: true } },
+            { id: "owner-platform-team", type: "link", label: "Platform team", icon: UserCog, to: "/owner/platform-team", visibility: { platformOwnerOnly: true } },
+            { id: "owner-activity", type: "link", label: "Activity & support", icon: LifeBuoy, to: "/owner/activity", visibility: { platformOwnerOnly: true } },
+            { id: "owner-settings", type: "link", label: "Settings", icon: Settings, to: "/owner/settings", visibility: { platformOwnerOnly: true } },
+        ],
+    },
+];
+
+/** Items of NAVIGATION_SECTIONS the Platform Owner sees inside an open store (same visibility rules). */
+export const STORE_MODE_ITEM_IDS = ["operational-dashboard", "inventory", "purchases", "sales", "customers", "reports"];

@@ -40,7 +40,7 @@ import { formatRoleName } from "../components/platformAdmins/formatRoleName";
  * detail from the backend; nothing is changed optimistically. The backend enforces every rule.
  */
 
-const card = "bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_3px_rgba(0,0,0,0.04)]";
+const card = "bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_3px_color-mix(in_srgb,_var(--c-text)_4%,_transparent)]";
 const buttonBase = "inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap";
 const selectBase = "w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs text-slate-800 px-3 py-2.5 focus:outline-none focus:border-indigo-500 disabled:bg-slate-50 disabled:text-slate-400";
 
@@ -383,7 +383,7 @@ function PlatformAdminDetailPage() {
                     {error.kind !== "notFound" && error.kind !== "forbidden" && (
                         <button type="button" className="underline" onClick={load}>Retry</button>
                     )}
-                    <Link to="/owner/platform-admins" className="text-indigo-600 underline">Back to Platform Admins</Link>
+                    <Link to="/owner/platform-team" className="text-indigo-600 underline">Back to Platform team</Link>
                 </div>
             </div>
         );
@@ -407,8 +407,8 @@ function PlatformAdminDetailPage() {
     return (
         <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 py-6 font-sans text-slate-800 antialiased space-y-5 min-w-0">
             <div className="flex items-center justify-between gap-2">
-                <Link to="/owner/platform-admins" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors">
-                    <ArrowLeft size={14} /> Back to Platform Admins
+                <Link to="/owner/platform-team" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors">
+                    <ArrowLeft size={14} /> Back to Platform team
                 </Link>
             </div>
 

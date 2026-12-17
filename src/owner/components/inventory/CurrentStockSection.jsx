@@ -36,6 +36,9 @@ import {
 } from "../../../services/storeInventoryPanelService";
 
 import OpeningStockManualEntry from "./OpeningStockManualEntry";
+import FetchCompatibilityPanel from "./FetchCompatibilityPanel";
+import BoodmoReviewSection from "./BoodmoReviewSection";
+import { getStoreReviewItems } from "../../../services/boodmoReviewService";
 const BulkUploadSection = lazy(() => import("./BulkUploadSection"));
 
 import SelectStoreNotice from "../../../components/SelectStoreNotice";
@@ -155,6 +158,7 @@ export default function CurrentStockSection() {
 
   const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
   const canManage = hasPermission("INVENTORY.ADJUST");
+  const canReviewVehicles = hasPermission("VEHICLES.MANAGE");
 
   const [stores, setStores] = useState([]);
   const [brands, setBrands] = useState([]);
@@ -188,6 +192,16 @@ export default function CurrentStockSection() {
   const [locations, setLocations] = useState({ content: [], totalElements: 0 });
   const [saleHistory, setSaleHistory] = useState([]);
   const [vehicleFitment, setVehicleFitment] = useState([]);
+  const [fitmentReload, setFitmentReload] = useState(0);
+  // Vehicle Fitment tab: "fitments" or "review" (Boodmo rows that need a person), and the pending count from the backend.
+  const [fitmentView, setFitmentView] = useState("fitments");
+  const [reviewCount, setReviewCount] = useState(null);
+  // Store-wide Boodmo review: rows of every product in the store that wait for a decision.
+  const [storeReviewCount, setStoreReviewCount] = useState(null);
+  useEffect(() => {
+    setFitmentView("fitments");
+    setReviewCount(null);
+  }, [selectedId]);
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -359,7 +373,7 @@ export default function CurrentStockSection() {
         .then(({ data }) => setVehicleFitment(Array.isArray(data) ? data : data?.content || []))
         .catch((e) => setError(errorMessage(e, "Unable to load vehicle fitment.")));
     }
-  }, [selectedId, tab, view]);
+  }, [selectedId, tab, view, fitmentReload]);
 
   const toggleSort = (field) => {
     setSortBy((current) => {
@@ -445,6 +459,19 @@ export default function CurrentStockSection() {
     }
   };
 
+  // The store's pending Boodmo review count for the toolbar; loaded again after every fitment change or decision.
+  useEffect(() => {
+    if (!storeId || !canReviewVehicles) {
+      setStoreReviewCount(null);
+      return undefined;
+    }
+    let active = true;
+    getStoreReviewItems(storeId, { size: 1 })
+      .then((data) => active && setStoreReviewCount(data?.pendingCount ?? 0))
+      .catch(() => active && setStoreReviewCount(null));
+    return () => { active = false; };
+  }, [storeId, canReviewVehicles, fitmentReload]);
+
   const selectedRow = result.content.find((row) => row.inventoryId === selectedId);
   const current = details?.inventoryId === selectedId ? details : selectedRow;
   const currentStatus = statusOf(current);
@@ -469,7 +496,7 @@ export default function CurrentStockSection() {
       (view === "bulk-upload" ? " is-bulk-view" : "")
     }>
       {/* Toolbar */}
-      {view !== "bulk-upload" && (
+      {view !== "bulk-upload" && view !== "boodmo-review" && (
       <div className="stock-toolbar">
         <div className="stock-search-wrapper">
           <Search size={16} className="stock-search-icon" />
@@ -564,6 +591,18 @@ export default function CurrentStockSection() {
             </select>
           )}
 
+          {view === "table" && storeId && canReviewVehicles && (
+            <button
+              type="button"
+              onClick={() => setView("boodmo-review")}
+              className={TOOLBAR_BUTTON}
+              title="Boodmo rows of this store's products that wait for a decision"
+            >
+              <Car size={15} />
+              Boodmo review ({storeReviewCount ?? "…"})
+            </button>
+          )}
+
           {view === "table" && (
             <button
               type="button"
@@ -633,6 +672,26 @@ export default function CurrentStockSection() {
           <Suspense fallback={<TableSkeleton />}>
             <BulkUploadSection onClose={() => setView("table")} />
           </Suspense>
+        </div>
+      )}
+
+      {/* Store-wide Boodmo review — replaces the table; the backend limits it to this store's active products */}
+      {view === "boodmo-review" && storeId && (
+        <div className="stock-table-card flex flex-col gap-3 p-4" style={{ overflowY: "auto" }}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="m-0 text-base font-semibold text-slate-900">
+              Boodmo review · {storeReviewCount ?? "…"} pending in this store
+            </h3>
+            <button type="button" className={TOOLBAR_BUTTON} onClick={() => setView("table")}>
+              <ChevronLeft size={15} />
+              Back to stock
+            </button>
+          </div>
+          <BoodmoReviewSection
+            storeId={storeId}
+            onCountChange={setStoreReviewCount}
+            onFitmentsChanged={() => setFitmentReload((n) => n + 1)}
+          />
         </div>
       )}
 
@@ -845,7 +904,55 @@ export default function CurrentStockSection() {
                   {tab === "sale-history" && <div className="stock-tab-content"><SaleHistoryTable sales={saleHistory} /></div>}
                   {tab === "batches" && <div className="stock-tab-content"><BatchTable batches={batches} /></div>}
                   {tab === "locations" && <div className="stock-tab-content"><LocationTable locations={locations?.content || []} /></div>}
-                  {tab === "fitment" && <div className="stock-tab-content"><VehicleFitmentTable fitments={vehicleFitment} /></div>}
+                  {tab === "fitment" && (
+                    <div className="stock-tab-content flex flex-col gap-3" style={{ overflowY: "auto" }}>
+                      {/* Boodmo fetch: only for global products, which the backend can match; it checks the permission too. */}
+                      {current?.productId && hasPermission("VEHICLES.MANAGE") && (
+                        <FetchCompatibilityPanel
+                          storeId={storeId || current?.storeId}
+                          productItemId={current.productId}
+                          hasFitments={vehicleFitment.length > 0}
+                          onFinished={() => setFitmentReload((n) => n + 1)}
+                        />
+                      )}
+                      {/* Boodmo review: same condition as the fetch. The backend decides who may approve or reject. */}
+                      {current?.productId && hasPermission("VEHICLES.MANAGE") && (
+                        <>
+                          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Vehicle fitment views">
+                            {[
+                              ["fitments", `Fitments (${vehicleFitment.length})`],
+                              ["review", `Needs review (${reviewCount ?? "…"})`],
+                            ].map(([id, label]) => (
+                              <button
+                                key={id}
+                                type="button"
+                                role="tab"
+                                aria-selected={fitmentView === id}
+                                className={`${TOOLBAR_BUTTON} ${fitmentView === id ? TOOLBAR_BUTTON_ACTIVE : ""}`}
+                                onClick={() => setFitmentView(id)}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                          <BoodmoReviewSection
+                            key={current.productId}
+                            storeId={storeId || current?.storeId}
+                            productItemId={current.productId}
+                            reloadKey={fitmentReload}
+                            hidden={fitmentView !== "review"}
+                            onCountChange={setReviewCount}
+                            onFitmentsChanged={() => setFitmentReload((n) => n + 1)}
+                          />
+                        </>
+                      )}
+                      {(fitmentView === "fitments" || !(current?.productId && hasPermission("VEHICLES.MANAGE"))) && (
+                        <div className="min-h-0 flex-1">
+                          <VehicleFitmentTable fitments={vehicleFitment} />
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </>
             )}

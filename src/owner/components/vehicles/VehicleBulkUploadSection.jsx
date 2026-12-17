@@ -2,6 +2,7 @@ import { useState } from "react";
 import api from "../../../services/api";
 import { showToast } from "./VehicleToast";
 import "./styles/vehicle-management.css";
+import { Upload, FileText, ClipboardList, History } from "lucide-react";
 
 function VehicleBulkUploadSection({ onGoToTab }) {
 
@@ -168,7 +169,7 @@ function VehicleBulkUploadSection({ onGoToTab }) {
                         onDragLeave={() => setIsDragOver(false)}
                         onDrop={handleDrop}
                     >
-                        <div className="vm-dropzone-icon">📤</div>
+                        <div className="vm-dropzone-icon"><Upload size={24} aria-hidden="true" /></div>
                         <div className="vm-dropzone-title">
                             Drag an .xlsx file here, or browse
                         </div>
@@ -187,7 +188,7 @@ function VehicleBulkUploadSection({ onGoToTab }) {
                             Choose file
                         </label>
 
-                        {file && <div className="vm-dropzone-file">📄 {file.name}</div>}
+                        {file && <div className="vm-dropzone-file"><FileText size={14} aria-hidden="true" /> {file.name}</div>}
                     </div>
 
                     <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 18 }}>
@@ -265,7 +266,7 @@ function VehicleBulkUploadSection({ onGoToTab }) {
 
                 <div>
                     <div className="vm-info-card" style={{ marginBottom: 16 }}>
-                        <h4>📋 Before you upload</h4>
+                        <h4><ClipboardList size={16} aria-hidden="true" /> Before you upload</h4>
                         <ul>
                             <li>Download the template below — row 2 is a filled-in sample row showing the exact format, row 1 is the header</li>
                             <li>File must be a single .xlsx spreadsheet</li>
@@ -322,7 +323,7 @@ function VehicleBulkUploadSection({ onGoToTab }) {
                     </div>
 
                     <div className="vm-info-card">
-                        <h4>🕘 Recent uploads (this session)</h4>
+                        <h4><History size={16} aria-hidden="true" /> Recent uploads (this session)</h4>
                         {history.length === 0 ? (
                             <div style={{ fontSize: 12.5, color: "var(--vm-text-faint)" }}>
                                 Nothing uploaded yet this session.
@@ -330,7 +331,7 @@ function VehicleBulkUploadSection({ onGoToTab }) {
                         ) : (
                             history.map((h, idx) => (
                                 <div className="vm-history-row" key={idx}>
-                                    <span style={{ fontWeight: 700 }}>📄 {h.name}</span>
+                                    <span style={{ fontWeight: 700 }}><FileText size={14} aria-hidden="true" /> {h.name}</span>
                                     <span style={{ color: "var(--vm-text-faint)" }}>{h.when}</span>
                                     <span className="vm-badge vm-badge-green">{h.success} ok</span>
                                     {h.skipped > 0 && <span className="vm-badge vm-badge-amber">{h.skipped} skipped</span>}

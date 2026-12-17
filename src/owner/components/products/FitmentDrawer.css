@@ -6,7 +6,7 @@
     position: fixed;
     inset: 0;
     z-index: 1200;
-    background: rgba(15, 23, 42, 0.4);
+    background: color-mix(in srgb, var(--c-text) 40%, transparent);
     backdrop-filter: blur(2px);
     -webkit-backdrop-filter: blur(2px);
     animation: fitmentFade 0.18s ease both;
@@ -18,16 +18,16 @@
 }
 
 .fitment-drawer {
-    --blue: #0063cc;
-    --blue-hover: #0069d9;
-    --blue-active: #0062cc;
-    --ink: #111827;
-    --text: #1f2937;
-    --muted: #6b7280;
-    --soft: #9ca3af;
-    --border: #e5e7eb;
-    --border-strong: #d1d5db;
-    --surface-soft: #f9fafb;
+    --blue: var(--c-primary);
+    --blue-hover: var(--c-primary);
+    --blue-active: var(--c-primary);
+    --ink: var(--c-text);
+    --text: var(--c-text);
+    --muted: var(--c-text-muted);
+    --soft: var(--c-text-faint);
+    --border: var(--c-border);
+    --border-strong: var(--c-border-strong);
+    --surface-soft: var(--c-bg-soft);
 
     position: fixed;
     top: 0;
@@ -37,9 +37,9 @@
     width: min(460px, 100vw);
     max-width: 100vw;
 
-    background: #ffffff;
+    background: var(--c-surface);
     border-left: 1px solid var(--border);
-    box-shadow: -20px 0 50px rgba(15, 23, 42, 0.2);
+    box-shadow: -20px 0 50px color-mix(in srgb, var(--c-text) 20%, transparent);
 
     display: flex;
     flex-direction: column;
@@ -63,7 +63,7 @@
     gap: var(--sp-3);
     padding: var(--sp-4) var(--sp-5) var(--sp-3);
     border-bottom: 1px solid var(--border);
-    background: #ffffff;
+    background: var(--c-surface);
 }
 
 .fitment-drawer-eyebrow {
@@ -80,7 +80,7 @@
     font-size: 18px;
     font-weight: 800;
     letter-spacing: -0.02em;
-    color: #000000;
+    color: var(--c-text);
 }
 
 .fitment-drawer-close {
@@ -91,7 +91,7 @@
     width: 30px;
     height: 30px;
 
-    background: #ffffff;
+    background: var(--c-surface);
     border: 1px solid var(--border-strong);
     border-radius: 6px;
     color: var(--text);
@@ -101,16 +101,16 @@
 }
 
 .fitment-drawer-close:hover {
-    background: #fef2f2;
-    border-color: #dc2626;
-    color: #dc2626;
+    background: var(--c-danger-bg);
+    border-color: var(--c-danger);
+    color: var(--c-danger);
 }
 
 /* ---------- STICKY PART NUMBER ---------- */
 .fitment-part-sticky {
     flex: 0 0 auto;
     padding: var(--sp-3) var(--sp-5);
-    background: #f9fafb;
+    background: var(--c-bg-soft);
     border-bottom: 1px solid var(--border);
     position: sticky;
     top: 0;
@@ -123,7 +123,7 @@
     gap: var(--sp-1);
     font-size: 11px;
     font-weight: 700;
-    color: #000000;
+    color: var(--c-text);
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
@@ -132,13 +132,13 @@
     width: 100%;
     height: 38px;
     padding: 0 var(--sp-3);
-    background: #ffffff;
+    background: var(--c-surface);
     border: 1px solid var(--border-strong);
     border-radius: 6px;
     font-family: inherit;
     font-size: 14px;
     font-weight: 700;
-    color: #000000;
+    color: var(--c-text);
     outline: none;
     font-variant-numeric: tabular-nums;
 }
@@ -153,7 +153,7 @@
     flex-direction: column;
     gap: var(--sp-5);
     scrollbar-width: thin;
-    scrollbar-color: rgba(60, 60, 67, 0.2) transparent;
+    scrollbar-color: color-mix(in srgb, var(--c-text) 20%, transparent) transparent;
 }
 
 .fitment-drawer-body::-webkit-scrollbar {
@@ -161,7 +161,7 @@
 }
 
 .fitment-drawer-body::-webkit-scrollbar-thumb {
-    background: rgba(60, 60, 67, 0.2);
+    background: color-mix(in srgb, var(--c-text) 20%, transparent);
     border-radius: 3px;
 }
 
@@ -195,7 +195,7 @@
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #000000;
+    color: var(--c-text);
 }
 
 .fitment-fits-count {
@@ -207,7 +207,7 @@
     padding: 0 var(--sp-2);
     background: var(--blue);
     border-radius: 999px;
-    color: #ffffff;
+    color: var(--c-surface);
     font-size: 11px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -236,7 +236,7 @@
 .fitment-field > span {
     font-size: 11px;
     font-weight: 700;
-    color: #000000;
+    color: var(--c-text);
     letter-spacing: -0.005em;
 }
 
@@ -244,7 +244,7 @@
     width: 100%;
     height: 38px;
     padding: 0 var(--sp-3);
-    background: #ffffff;
+    background: var(--c-surface);
     border: 1px solid var(--border-strong);
     border-radius: 6px;
     font-family: inherit;
@@ -261,11 +261,11 @@
 
 .fitment-field select:focus {
     border-color: var(--blue);
-    box-shadow: 0 0 0 3px rgba(0, 99, 204, 0.12);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-primary) 12%, transparent);
 }
 
 .fitment-field select:disabled {
-    background: #f3f4f6;
+    background: var(--c-border-soft);
     color: var(--soft);
     cursor: not-allowed;
 }
@@ -288,7 +288,7 @@
     padding: 0 var(--sp-4);
 
     background: var(--blue);
-    color: #ffffff;
+    color: var(--c-surface);
     border: 1px solid var(--blue);
     border-radius: 6px;
 
@@ -312,8 +312,8 @@
 }
 
 .fitment-add-btn:disabled {
-    background: #cbd5e1;
-    border-color: #cbd5e1;
+    background: var(--c-border-strong);
+    border-color: var(--c-border-strong);
     cursor: not-allowed;
     opacity: 0.7;
 }
@@ -321,7 +321,7 @@
 .fitment-hint-error {
     font-size: 12px;
     font-weight: 600;
-    color: #dc2626;
+    color: var(--c-danger);
 }
 
 /* ---------- FITS LIST ---------- */
@@ -357,7 +357,7 @@
 
     padding: var(--sp-3) var(--sp-3);
 
-    background: #ffffff;
+    background: var(--c-surface);
     border: 1px solid var(--border);
     border-left: 3px solid var(--blue);
     border-radius: 6px;
@@ -366,8 +366,8 @@
 }
 
 .fitment-chip:hover {
-    background: #f8fbff;
-    border-color: #bfdbfe;
+    background: var(--c-bg-soft);
+    border-color: var(--c-border-strong);
     border-left-color: var(--blue);
 }
 
@@ -376,14 +376,14 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    color: #16a34a;
+    color: var(--c-success);
 }
 
 .fitment-chip-text {
     flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
-    color: #000000;
+    color: var(--c-text);
     font-size: 13px;
     font-weight: 700;
     text-overflow: ellipsis;
@@ -399,17 +399,17 @@
     height: 26px;
     flex-shrink: 0;
 
-    background: #fef2f2;
-    border: 1px solid #fecaca;
+    background: var(--c-danger-bg);
+    border: 1px solid var(--c-danger-bg);
     border-radius: 5px;
-    color: #dc2626;
+    color: var(--c-danger);
     cursor: pointer;
     transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .fitment-chip-remove:hover {
-    background: #fee2e2;
-    border-color: #dc2626;
+    background: var(--c-danger-bg);
+    border-color: var(--c-danger);
 }
 
 /* ---------- FOOTER ---------- */
@@ -421,7 +421,7 @@
 
     padding: var(--sp-3) var(--sp-5) var(--sp-4);
     border-top: 1px solid var(--border);
-    background: #fafafa;
+    background: var(--c-bg-soft);
 }
 
 .fitment-btn-secondary,
@@ -443,7 +443,7 @@
 }
 
 .fitment-btn-secondary {
-    background: #ffffff;
+    background: var(--c-surface);
     color: var(--ink);
     border: 1px solid var(--border-strong);
 }
@@ -455,7 +455,7 @@
 
 .fitment-btn-primary {
     background: var(--blue);
-    color: #ffffff;
+    color: var(--c-surface);
     border: 1px solid var(--blue);
 }
 

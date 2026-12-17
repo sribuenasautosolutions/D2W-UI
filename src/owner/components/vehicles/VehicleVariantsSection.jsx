@@ -4,6 +4,8 @@ import api from "../../../services/api";
 import VehicleDrawer from "./VehicleDrawer";
 import VehicleStatCard from "./VehicleStatCard";
 import { showToast } from "./VehicleToast";
+import VariantReviewDialog from "./VariantReviewDialog";
+import { EMISSION_STANDARDS, getVariantReviewCandidates } from "../../../services/vehicleService";
 import "./styles/vehicle-management.css";
 import { useAuth } from "../../../auth/AuthContext";
 
@@ -22,7 +24,6 @@ const getEngineCapacity = (variant) =>
 const FUEL_TYPES = ["Petrol", "Diesel", "CNG", "Electric", "Hybrid", "LPG"];
 const TRANSMISSIONS = ["Manual", "Automatic", "AMT", "CVT", "DCT", "iMT"];
 const DOOR_OPTIONS = [2, 3, 4, 5];
-const EMISSION_STANDARDS = ["BS3", "BS4", "BS6 Phase 1", "BS6 Phase 2", "Euro 5", "Euro 6"];
 const REGIONS = ["India", "Global", "Europe", "Middle East", "USA"];
 
 const MIN_YEAR = 1900;
@@ -56,6 +57,7 @@ function VehicleVariantsSection() {
     const [region, setRegion] = useState("");
 
     const [variants, setVariants] = useState([]);
+    const [review, setReview] = useState(null); // { payload, candidates } while similar variants need a decision
 
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
@@ -122,6 +124,28 @@ function VehicleVariantsSection() {
         }
     };
 
+    const finishSave = (response) => {
+        setReview(null);
+        showToast(response.data?.message || "Variant added", "success");
+
+        setVariantName("");
+        setVariantStartYear("");
+        setVariantEndYear("");
+        setDoors("");
+        setEngineType("");
+        setEngineCode("");
+        setEngineCapacity("");
+        setEmissionStandard("");
+        setFuelType("");
+        setTransmission("");
+        setChassisCode("");
+        setVinPrefix("");
+        setRegion("");
+
+        loadVariantsByGeneration(selectedGenerationId);
+        setIsDrawerOpen(false);
+    };
+
     const saveVariant = async () => {
 
         if (!selectedGenerationId) {
@@ -160,8 +184,7 @@ function VehicleVariantsSection() {
             showToast("Please select region", "error");
             return;
         }
-try {
-    const response = await api.post("/vehicle-variants", {
+const payload = {
         variantName: variantName,
         variantStartYear: variantStartYear,
         variantEndYear: variantEndYear,
@@ -169,35 +192,22 @@ try {
         engineType: engineType,
         engineCode: engineCode || null,
         engineCapacity: engineCapacity,
-        emissionStandard: emissionStandard,
+        emissionStandard: emissionStandard || null,
         fuelType: fuelType,
         transmission: transmission,
         chassisCode: chassisCode,
         vinPrefix: vinPrefix,
         region: region,
         vehicleGeneration: { id: selectedGenerationId }
-    });
-
-    showToast(response.data?.message || "Variant added", "success");
-
-    setVariantName("");
-    setVariantStartYear("");
-    setVariantEndYear("");
-    setDoors("");
-    setEngineType("");
-    setEngineCode("");
-    setEngineCapacity("");
-    setEmissionStandard("");
-    setFuelType("");
-    setTransmission("");
-    setChassisCode("");
-    setVinPrefix("");
-    setRegion("");
-
-    loadVariantsByGeneration(selectedGenerationId);
-    setIsDrawerOpen(false);        // ← the missing line
-
+};
+try {
+    finishSave(await api.post("/vehicle-variants", payload));
 } catch (error) {
+    const candidates = getVariantReviewCandidates(error);
+    if (candidates) {
+        setReview({ payload, candidates });
+        return;
+    }
     console.log(error);
     const backendMessage =
         error.response?.data?.errors?.join(", ") ||
@@ -685,8 +695,8 @@ try {
                             <label className="vm-label">Emission standard</label>
                             <select className="vm-select" value={emissionStandard} onChange={(e) => setEmissionStandard(e.target.value)}>
                                 <option value="">Select</option>
-                                {EMISSION_STANDARDS.map((e) => (
-                                    <option key={e} value={e}>{e}</option>
+                                {EMISSION_STANDARDS.map(({ value, label }) => (
+                                    <option key={value} value={value}>{label}</option>
                                 ))}
                             </select>
                         </div>
@@ -730,6 +740,15 @@ try {
 
                 </div>
             </VehicleDrawer>
+
+            {review && (
+                <VariantReviewDialog
+                    payload={review.payload}
+                    candidates={review.candidates}
+                    onClose={() => setReview(null)}
+                    onSaved={finishSave}
+                />
+            )}
 
         </div>
     );

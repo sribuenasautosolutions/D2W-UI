@@ -1,15 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import {
-  CarFront,
-  Download,
-  Filter,
-  Plus,
-  Search,
-  Pencil,
-  Trash2,
-  ArrowUp,
-  ArrowDown,
-} from "lucide-react";
+import { CarFront, Download, Filter, Plus, Search, Pencil, Trash2, ArrowUp, ArrowDown, Car } from "lucide-react";
 
 import api from "../../../services/api";
 import VehicleDrawer from "./VehicleDrawer";
@@ -464,7 +454,7 @@ function VehicleModelsSection() {
           setEditingId(null);
           setModelName("");
         }}
-        icon="🚙"
+        icon={<Car size={20} aria-hidden="true" />}
         title={editingId ? "Edit Model" : "Add New Model"}
         description="A model belongs to one make — e.g. Swift under Maruti Suzuki."
         footer={
