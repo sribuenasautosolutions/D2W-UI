@@ -34,7 +34,7 @@
     right: 0;
     bottom: 0;
 
-    width: min(460px, 100vw);
+    width: min(760px, 100vw);
     max-width: 100vw;
 
     background: var(--c-surface);
@@ -83,6 +83,22 @@
     color: var(--c-text);
 }
 
+.fitment-drawer-heading {
+    min-width: 0;
+}
+
+.fitment-drawer-heading h2 {
+    overflow-wrap: anywhere;
+}
+
+.fitment-drawer-partno {
+    margin-top: var(--sp-1);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
 .fitment-drawer-close {
     display: inline-flex;
     align-items: center;
@@ -104,43 +120,6 @@
     background: var(--c-danger-bg);
     border-color: var(--c-danger);
     color: var(--c-danger);
-}
-
-/* ---------- STICKY PART NUMBER ---------- */
-.fitment-part-sticky {
-    flex: 0 0 auto;
-    padding: var(--sp-3) var(--sp-5);
-    background: var(--c-bg-soft);
-    border-bottom: 1px solid var(--border);
-    position: sticky;
-    top: 0;
-    z-index: 5;
-}
-
-.fitment-part-sticky label {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-1);
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--c-text);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.fitment-part-sticky input {
-    width: 100%;
-    height: 38px;
-    padding: 0 var(--sp-3);
-    background: var(--c-surface);
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    font-family: inherit;
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--c-text);
-    outline: none;
-    font-variant-numeric: tabular-nums;
 }
 
 /* ---------- BODY ---------- */
@@ -213,69 +192,155 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* ---------- SELECTOR ---------- */
-.fitment-selector {
+/* ---------- FETCH COMPATIBILITY ---------- */
+.fitment-fetch {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-1);
-}
-
-.fitment-selector-grid {
-    display: grid;
-    grid-template-columns: 1fr;
     gap: var(--sp-3);
-    margin-bottom: var(--sp-3);
 }
 
-.fitment-field {
+.fitment-fetch .fitment-section-title {
+    margin-bottom: 0;
+}
+
+.fitment-fetch-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.fitment-fetch-note--success {
+    color: var(--c-success-text);
+}
+
+.fitment-fetch-note--warning {
+    color: var(--c-warning-text);
+}
+
+.fitment-fetch-note--error {
+    color: var(--c-danger);
+}
+
+/* ---------- SECTIONS: details, fitments, review ---------- */
+.fitment-block {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-1);
-}
-
-.fitment-field > span {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--c-text);
-    letter-spacing: -0.005em;
-}
-
-.fitment-field select {
-    width: 100%;
-    height: 38px;
-    padding: 0 var(--sp-3);
+    gap: var(--sp-3);
+    padding: var(--sp-4);
+    border: 1px solid var(--border);
+    border-radius: 10px;
     background: var(--c-surface);
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    font-family: inherit;
-    font-size: 13.5px;
-    color: var(--text);
-    outline: none;
-    cursor: pointer;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.fitment-field select:hover:not(:disabled) {
-    border-color: var(--soft);
-}
-
-.fitment-field select:focus {
-    border-color: var(--blue);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-primary) 12%, transparent);
-}
-
-.fitment-field select:disabled {
-    background: var(--c-border-soft);
-    color: var(--soft);
-    cursor: not-allowed;
-}
-
-/* ---------- ADD ROW ---------- */
-.fitment-add-row {
+.fitment-block-title {
     display: flex;
     align-items: center;
+    gap: var(--sp-2);
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--c-text);
+}
+
+/* A hidden tab panel: display:flex above would otherwise show it. */
+.fitment-block[hidden] {
+    display: none;
+}
+
+.fitment-block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: var(--sp-3);
-    flex-wrap: wrap;
+}
+
+.fitment-edit-btn {
+    gap: var(--sp-2);
+}
+
+/* ---------- TABS ---------- */
+.fitment-tabs {
+    display: flex;
+    gap: var(--sp-1);
+    margin-bottom: calc(-1 * var(--sp-2));
+    border-bottom: 1px solid var(--border);
+}
+
+.fitment-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin-bottom: -1px;
+    padding: var(--sp-2) var(--sp-4);
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.fitment-tab:hover {
+    color: var(--c-text);
+}
+
+.fitment-tab.is-active {
+    color: var(--blue);
+    border-bottom-color: var(--blue);
+}
+
+.fitment-tab:focus-visible {
+    outline: 2px solid var(--c-focus);
+    outline-offset: -2px;
+}
+
+.fitment-block-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-5);
+}
+
+.fitment-review-count {
+    background: var(--c-warning);
+}
+
+/* ---------- PRODUCT DETAILS ---------- */
+.fitment-details {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--sp-3) var(--sp-4);
+    margin: 0;
+}
+
+.fitment-detail dt {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.fitment-detail dd {
+    margin: 2px 0 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--c-text);
+    overflow-wrap: anywhere;
+}
+
+.fitment-description {
+    margin: 0;
+    padding-top: var(--sp-3);
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: pre-line;
 }
 
 .fitment-add-btn {
@@ -318,13 +383,18 @@
     opacity: 0.7;
 }
 
-.fitment-hint-error {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--c-danger);
+/* ---------- FITS LIST ---------- */
+.fitment-fits-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
 }
 
-/* ---------- FITS LIST ---------- */
+.fitment-fits-toolbar .fitment-section-title {
+    margin: 0;
+}
+
 .fitment-fits {
     display: flex;
     flex-direction: column;
@@ -478,6 +548,10 @@
 
     .fitment-drawer-footer {
         flex-direction: column-reverse;
+    }
+
+    .fitment-details {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .fitment-btn-primary,
