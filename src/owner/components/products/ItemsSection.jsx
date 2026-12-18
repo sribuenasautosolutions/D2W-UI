@@ -6,7 +6,6 @@ import {
   Loader2,
   X,
   Wrench,
-  Pencil,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -40,7 +39,6 @@ const BTN_GHOST = `${BTN_BASE} border-line bg-transparent text-ink-muted hover:e
 const ROW_ACTION =
     "group/act inline-flex h-[30px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-semibold whitespace-nowrap [font-family:inherit] transition-colors duration-150 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 const ROW_ACTION_FITMENT = `${ROW_ACTION} border-brand/25 bg-primary-soft text-brand hover:border-brand hover:bg-brand hover:text-white`;
-const ROW_ACTION_EDIT = `${ROW_ACTION} border-line bg-surface text-ink-soft hover:border-brand hover:bg-primary-soft hover:text-brand`;
 const LABEL = "mb-1 block text-xs font-medium text-ink-muted";
 const LABEL_SM = "mb-1 block text-[11.5px] font-medium text-ink-faint";
 const FIELD =
@@ -464,13 +462,12 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                         <table className="w-full min-w-[1100px] table-fixed border-collapse">
                             <colgroup>
                                 <col className="w-[12%]" />   {/* Part Number */}
-                                <col className="w-[20%]" />   {/* Part Name */}
+                                <col className="w-[26%]" />   {/* Part Name */}
                                 <col className="w-[9%]" />    {/* Unit */}
                                 <col className="w-[13%]" />   {/* Brand */}
                                 <col className="w-[14%]" />   {/* Category */}
                                 <col className="w-[13%]" />   {/* Part Type */}
-                                <col className="w-[11%]" />   {/* Fitment */}
-                                <col className="w-[8%]" />    {/* Edit */}
+                                <col className="w-[13%]" />   {/* Fitment */}
                             </colgroup>
                             <thead>
                                 <tr>
@@ -481,7 +478,6 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                                     <th className={TH}>Category</th>
                                     <th className={TH}>Part Type</th>
                                     <th className={TH}>Fitment</th>
-                                    <th className={TH}>Edit</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -511,17 +507,6 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                                                         {item.fitmentCount}
                                                     </span>
                                                 )}
-                                            </button>
-                                        </td>
-                                        <td className={`${TD} whitespace-nowrap`}>
-                                            <button
-                                                type="button"
-                                                className={ROW_ACTION_EDIT}
-                                                onClick={() => editItem(item)}
-                                                aria-label={`Edit ${item.itemName}`}
-                                                disabled={!canUpdate}
-                                            >
-                                                <Pencil size={13} className="shrink-0" /> Edit
                                             </button>
                                         </td>
                                     </tr>
@@ -784,6 +769,13 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
             {fitmentPart && (
                 <FitmentDrawer
                     part={fitmentPart}
+                    unitLabel={UNIT_LABELS[fitmentPart.stockUnit] || UNIT_LABELS.PCS}
+                    canEdit={canUpdate}
+                    onEdit={() => {
+                        const part = fitmentPart;
+                        setFitmentPart(null);
+                        editItem(part);
+                    }}
                     onClose={() => setFitmentPart(null)}
                     onSaved={() => loadData()}
                 />

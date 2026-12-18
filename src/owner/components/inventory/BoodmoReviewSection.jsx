@@ -49,7 +49,7 @@ const when = (value) => (value ? new Date(value).toLocaleString() : "");
  * Without productItemId it shows the whole store instead: the latest completed fetch of every product in the store's
  * active inventory, with product and status filters, and reports the store's pending count.
  */
-export default function BoodmoReviewSection({ storeId, productItemId, reloadKey, hidden, onCountChange, onFitmentsChanged }) {
+export default function BoodmoReviewSection({ storeId, productItemId, reloadKey, hidden, pendingOnly = false, onCountChange, onFitmentsChanged }) {
   const storeWide = !productItemId;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -77,7 +77,7 @@ export default function BoodmoReviewSection({ storeId, productItemId, reloadKey,
           page,
           size: STORE_PAGE_SIZE,
         })
-        : await getReviewItems(storeId, productItemId, "ALL");
+        : await getReviewItems(storeId, productItemId, pendingOnly ? "PENDING_REVIEW" : "ALL");
       if (token !== request.current) return;
       setData(result);
       onCountRef.current?.(result?.pendingCount ?? 0);
@@ -88,7 +88,7 @@ export default function BoodmoReviewSection({ storeId, productItemId, reloadKey,
     } finally {
       if (token === request.current) setLoading(false);
     }
-  }, [storeId, productItemId, storeWide, statusFilter, productFilter, page]);
+  }, [storeId, productItemId, storeWide, pendingOnly, statusFilter, productFilter, page]);
 
   // The parent mounts a new section for another product, so a reload keeps what is shown, including the last notice.
   useEffect(() => {
@@ -167,7 +167,8 @@ export default function BoodmoReviewSection({ storeId, productItemId, reloadKey,
           title="Nothing to review"
           message={storeWide
             ? statusFilter === "PENDING_REVIEW" ? "No row of the store's latest fetches is waiting for a decision." : "No row matches these filters."
-            : data.runId ? "Every row of the latest fetch was matched automatically." : "This product has no completed compatibility fetch yet."}
+            : !data.runId ? "This product has no completed compatibility fetch yet."
+              : pendingOnly ? "No row of the latest fetch is waiting for a decision." : "Every row of the latest fetch was matched automatically."}
         />
       )}
 

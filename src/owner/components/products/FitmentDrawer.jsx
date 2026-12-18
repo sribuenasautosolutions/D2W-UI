@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus, X, Loader2, Trash2, CheckCircle2 } from "lucide-react";
+import { Plus, X, Loader2, RefreshCw, Trash2, CheckCircle2, Pencil } from "lucide-react";
 import toast from "react-hot-toast";
 
 import {
@@ -10,15 +10,37 @@ import {
     getVariants,
 } from "../../../services/productFitmentService";
 import { fetchFitments, saveFitmentChanges } from "../../../services/fitmentservices";
+import { CATALOGUE } from "../../../services/boodmoCompatibilityService";
+import { useAuth } from "../../../auth/AuthContext";
+import Button from "../../../components/ui/Button";
+import Dialog from "../../../components/ui/Dialog";
+import FormField from "../../../components/ui/FormField";
+import BoodmoReviewSection from "../inventory/BoodmoReviewSection";
+import { useCompatibilityFetch } from "../inventory/useCompatibilityFetch";
 
 import "./FitmentDrawer.css";
 
+const SAVED_STATUSES = ["COMPLETED", "COMPLETED_WITH_ISSUES", "EXISTING"];
+
+const toSavedFit = (f) => ({
+    key: `saved-${f.fitmentId}`,
+    fitmentId: f.fitmentId,
+    variantId: f.variantId,
+    label: [f.make, f.model, f.year, f.variantFullName].filter(Boolean).join(" · "),
+});
+
+const money = (value) => (value == null || value === "" ? "" : `₹${Number(value).toLocaleString("en-IN")}`);
+
 /*
- * Vehicle fitment for one part, opened from the Items list.
+ * One part, opened from the Fitment button of the Items list: its details, its vehicle fitments and the Boodmo rows
+ * that wait for review. The details come from the list row; nothing is loaded for them.
  * Fitment is stored per vehicle variant: pick Make → Model → Year → Variant.
  * Saving sends only the changes: variants added and existing fitments removed.
+ * Fetch Compatibility is different: the backend saves what it finds on Boodmo itself, for every store.
  */
-function FitmentDrawer({ part, onClose, onSaved }) {
+function FitmentDrawer({ part, unitLabel, canEdit = false, onEdit, onClose, onSaved }) {
+    const [tab, setTab] = useState("fitments"); // "fitments" or "review"
+    const [addOpen, setAddOpen] = useState(false); // the Add Vehicle popup
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
@@ -36,8 +58,9 @@ function FitmentDrawer({ part, onClose, onSaved }) {
     const [loadingYears, setLoadingYears] = useState(false);
     const [loadingVariants, setLoadingVariants] = useState(false);
 
-    // Saved fitments still on the part, plus drafts added in this session.
-    const [fits, setFits] = useState([]);
+    // Fitments saved in the database, and drafts added in this session.
+    const [savedFits, setSavedFits] = useState([]);
+    const [drafts, setDrafts] = useState([]);
     const [removedFitmentIds, setRemovedFitmentIds] = useState([]);
 
     const productId = part?.id;
@@ -59,17 +82,12 @@ function FitmentDrawer({ part, onClose, onSaved }) {
                 ]);
                 if (cancelled) return;
                 setMakes(Array.isArray(makesRes) ? makesRes : []);
-                setFits(fitsRes.map((f) => ({
-                    key: `saved-${f.fitmentId}`,
-                    fitmentId: f.fitmentId,
-                    variantId: f.variantId,
-                    label: [f.make, f.model, f.year, f.variantFullName].filter(Boolean).join(" · "),
-                })));
+                setSavedFits(fitsRes.map(toSavedFit));
             } catch (error) {
                 console.error("Unable to load fitment data:", error);
                 toast.error(error?.message || "Unable to load fitment data.");
                 setMakes([]);
-                setFits([]);
+                setSavedFits([]);
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -121,6 +139,12 @@ function FitmentDrawer({ part, onClose, onSaved }) {
     }, [selectedModel, selectedYear]);
 
     /* ---------------- derived ---------------- */
+    // What the part will have after saving. A draft that a fetch saved meanwhile is shown once.
+    const fits = useMemo(() => {
+        const kept = savedFits.filter((f) => !removedFitmentIds.includes(f.fitmentId));
+        const keptVariantIds = new Set(kept.map((f) => String(f.variantId)));
+        return [...kept, ...drafts.filter((f) => !keptVariantIds.has(String(f.variantId)))];
+    }, [savedFits, drafts, removedFitmentIds]);
     const fittedVariantIds = useMemo(
         () => new Set(fits.map((f) => String(f.variantId))),
         [fits]
@@ -128,6 +152,37 @@ function FitmentDrawer({ part, onClose, onSaved }) {
     const isDuplicate = selectedVariant && fittedVariantIds.has(String(selectedVariant));
     const canAdd = selectedVariant && !isDuplicate;
     const hasChanges = removedFitmentIds.length > 0 || fits.some((f) => !f.fitmentId);
+
+    /* ---------------- fetch compatibility (Boodmo) ---------------- */
+    const { hasPermission } = useAuth();
+    const canFetch = Boolean(productId) && hasPermission("VEHICLES.MANAGE");
+    const [reviewCount, setReviewCount] = useState(0);
+    const [reviewReload, setReviewReload] = useState(0);
+
+    // Loads the saved fitments again. Unsaved additions and removals stay as they are.
+    const reloadFits = useCallback(async () => {
+        try {
+            setSavedFits((await fetchFitments(productId)).map(toSavedFit));
+        } catch (error) {
+            console.error("Unable to reload fitments:", error);
+        }
+        setReviewReload((n) => n + 1);
+        onSaved?.();
+    }, [productId, onSaved]);
+
+    const showResult = (message, run) => {
+        if (SAVED_STATUSES.includes(run?.status)) toast.success(message.text);
+        else if (message.tone === "error") toast.error(message.text);
+        else toast(message.text);
+    };
+
+    const { busy: fetching, message: fetchMessage, start: startFetch } = useCompatibilityFetch({
+        storeId: canFetch ? CATALOGUE : null,
+        productItemId: productId,
+        hasFitments: savedFits.length > 0,
+        onFinished: reloadFits,
+        onEnded: showResult,
+    });
 
     /* ---------------- handlers ---------------- */
     const handleAdd = () => {
@@ -137,18 +192,31 @@ function FitmentDrawer({ part, onClose, onSaved }) {
         const variant = variants.find((v) => String(v.id) === String(selectedVariant));
         const variantName = variant?.variantFullName || variant?.vehicleFullName || "";
 
-        setFits((current) => [...current, {
+        setDrafts((current) => [...current, {
             key: `draft-${selectedVariant}`,
             fitmentId: null,
             variantId: Number(selectedVariant),
             label: [makeName, modelName, selectedYear, variantName].filter(Boolean).join(" · "),
         }]);
         setSelectedVariant("");
+        setAddOpen(false);
+    };
+
+    // Make, model and year stay chosen, so the next variant of the same vehicle is quick to add.
+    const closeAdd = () => {
+        setSelectedVariant("");
+        setAddOpen(false);
     };
 
     const handleRemove = (fit) => {
         if (fit.fitmentId) setRemovedFitmentIds((current) => [...current, fit.fitmentId]);
-        setFits((current) => current.filter((f) => f.key !== fit.key));
+        else setDrafts((current) => current.filter((f) => f.key !== fit.key));
+    };
+
+    // Editing opens the product form instead of this drawer.
+    const handleEdit = () => {
+        if (hasChanges && !window.confirm("Your fitment changes are not saved. Discard them and edit the product?")) return;
+        onEdit();
     };
 
     const handleSave = async () => {
@@ -168,19 +236,43 @@ function FitmentDrawer({ part, onClose, onSaved }) {
     };
 
     /* ---------------- render ---------------- */
+    const category = [part?.categoryName, part?.subcategoryName].filter(Boolean).join(" › ");
+    // Always shown, with "—" when empty.
+    const mainDetails = [
+        ["Part number", partNumber],
+        ["Part name", part?.itemName],
+        ["Unit", unitLabel],
+        ["Brand", part?.brandName],
+        ["Category", category],
+        ["Part type", part?.masterName],
+    ];
+    // Shown only when the product has them.
+    const extraDetails = [
+        ["OEM number", part?.oemNumber],
+        ["EAN", part?.ean],
+        ["HSN code", part?.hsnCode],
+        ["Fitting position", part?.fittingPosition],
+        ["MRP", money(part?.mrpPrice)],
+        ["GST", part?.gstPercentage != null ? `${part.gstPercentage}%` : ""],
+    ].filter(([, value]) => value);
+
     return createPortal(
         <div className="fitment-drawer-backdrop" onClick={onClose}>
             <aside
                 className="fitment-drawer"
                 onClick={(e) => e.stopPropagation()}
+                aria-label={`Fitment for ${part?.itemName || partNumber}`}
             >
-                {/* HEADER */}
+                {/* HEADER: which product this is */}
                 <header className="fitment-drawer-header">
-                    <div>
+                    <div className="fitment-drawer-heading">
                         <div className="fitment-drawer-eyebrow">
-                            FITMENT
+                            Product Fitment
                         </div>
-                        <h2>Vehicle Fitment</h2>
+                        <h2>{part?.itemName || "Unnamed product"}</h2>
+                        <div className="fitment-drawer-partno">
+                            {partNumber || "No part number"}
+                        </div>
                     </div>
                     <button
                         type="button"
@@ -192,163 +284,257 @@ function FitmentDrawer({ part, onClose, onSaved }) {
                     </button>
                 </header>
 
-                {/* STICKY PART NUMBER */}
-                <div className="fitment-part-sticky">
-                    <label>
-                        Part Number
-                        <input
-                            type="text"
-                            value={partNumber}
-                            readOnly
-                            placeholder="—"
-                        />
-                    </label>
-                </div>
-
                 {/* BODY */}
                 <div className="fitment-drawer-body">
-                    {loading ? (
-                        <div className="fitment-loading">
-                            <Loader2 size={16} className="spin" />
-                            Loading fitment data...
+                    {/* PRODUCT DETAILS */}
+                    <section className="fitment-block">
+                        <div className="fitment-block-head">
+                            <h3 className="fitment-block-title">
+                                Product Details
+                            </h3>
+                            {onEdit && (
+                                <button
+                                    type="button"
+                                    className="fitment-btn-secondary fitment-edit-btn"
+                                    onClick={handleEdit}
+                                    disabled={!canEdit || saving}
+                                    title={canEdit ? undefined : "You do not have permission to update products."}
+                                >
+                                    <Pencil size={13} />
+                                    Edit
+                                </button>
+                            )}
                         </div>
-                    ) : (
-                        <>
-                            {/* SELECTOR */}
-                            <section className="fitment-selector">
-                                <h3 className="fitment-section-title">
-                                    Add Vehicle Variant
-                                </h3>
-
-                                <div className="fitment-selector-grid">
-                                    <label className="fitment-field">
-                                        <span>Make</span>
-                                        <select
-                                            value={selectedMake}
-                                            onChange={(e) => setSelectedMake(e.target.value)}
-                                        >
-                                            <option value="">Select make</option>
-                                            {makes.map((m) => (
-                                                <option key={m.id} value={m.id}>
-                                                    {m.makeName}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-
-                                    <label className="fitment-field">
-                                        <span>Model</span>
-                                        <select
-                                            value={selectedModel}
-                                            onChange={(e) => setSelectedModel(e.target.value)}
-                                            disabled={!selectedMake || loadingModels}
-                                        >
-                                            <option value="">
-                                                {loadingModels ? "Loading..." : "Select model"}
-                                            </option>
-                                            {models.map((m) => (
-                                                <option key={m.id} value={m.id}>
-                                                    {m.modelName}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-
-                                    <label className="fitment-field">
-                                        <span>Year</span>
-                                        <select
-                                            value={selectedYear}
-                                            onChange={(e) => setSelectedYear(e.target.value)}
-                                            disabled={!selectedModel || loadingYears}
-                                        >
-                                            <option value="">
-                                                {loadingYears ? "Loading..." : "Select year"}
-                                            </option>
-                                            {years.map((y) => (
-                                                <option key={y} value={y}>
-                                                    {y}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-
-                                    <label className="fitment-field">
-                                        <span>Variant</span>
-                                        <select
-                                            value={selectedVariant}
-                                            onChange={(e) => setSelectedVariant(e.target.value)}
-                                            disabled={!selectedYear || loadingVariants}
-                                        >
-                                            <option value="">
-                                                {loadingVariants ? "Loading..." : "Select variant"}
-                                            </option>
-                                            {variants.map((v) => (
-                                                <option key={v.id} value={v.id}>
-                                                    {v.variantFullName || v.vehicleFullName}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
+                        <dl className="fitment-details">
+                            {[...mainDetails, ...extraDetails].map(([label, value]) => (
+                                <div key={label} className="fitment-detail">
+                                    <dt>{label}</dt>
+                                    <dd>{value || "—"}</dd>
                                 </div>
+                            ))}
+                        </dl>
+                        {part?.description && (
+                            <p className="fitment-description">{part.description}</p>
+                        )}
+                    </section>
 
-                                <div className="fitment-add-row">
-                                    <button
-                                        type="button"
-                                        className="fitment-add-btn"
-                                        onClick={handleAdd}
-                                        disabled={!canAdd}
-                                    >
-                                        <Plus size={14} />
-                                        Add
-                                    </button>
-                                    {isDuplicate && (
-                                        <span className="fitment-hint-error">
-                                            This variant is already added.
-                                        </span>
+                    {/* TABS: fitments and review */}
+                    <div className="fitment-tabs" role="tablist">
+                        <button
+                            type="button"
+                            role="tab"
+                            id="fitment-tab-fitments"
+                            aria-selected={tab === "fitments"}
+                            aria-controls="fitment-panel-fitments"
+                            className={`fitment-tab${tab === "fitments" ? " is-active" : ""}`}
+                            onClick={() => setTab("fitments")}
+                        >
+                            Fitments
+                            {!loading && (
+                                <span className="fitment-fits-count">
+                                    {fits.length}
+                                </span>
+                            )}
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="fitment-tab-review"
+                            aria-selected={tab === "review"}
+                            aria-controls="fitment-panel-review"
+                            className={`fitment-tab${tab === "review" ? " is-active" : ""}`}
+                            onClick={() => setTab("review")}
+                        >
+                            Review Products
+                            {canFetch && reviewCount > 0 && (
+                                <span className="fitment-fits-count fitment-review-count">
+                                    {reviewCount}
+                                </span>
+                            )}
+                        </button>
+                    </div>
+
+                    {/* FITMENTS */}
+                    <section
+                        className="fitment-block"
+                        role="tabpanel"
+                        id="fitment-panel-fitments"
+                        aria-labelledby="fitment-tab-fitments"
+                        hidden={tab !== "fitments"}
+                    >
+
+                        {loading ? (
+                            <div className="fitment-loading">
+                                <Loader2 size={16} className="spin" />
+                                Loading fitment data...
+                            </div>
+                        ) : (
+                            <div className="fitment-block-body">
+                                {/* VEHICLE FITS */}
+                                <div className="fitment-fits">
+                                    <div className="fitment-fits-toolbar">
+                                        <h4 className="fitment-section-title">
+                                            Compatible Vehicles
+                                        </h4>
+                                        <button
+                                            type="button"
+                                            className="fitment-btn-secondary fitment-edit-btn"
+                                            onClick={() => setAddOpen(true)}
+                                            disabled={saving}
+                                        >
+                                            <Plus size={14} />
+                                            Add Vehicle
+                                        </button>
+                                    </div>
+                                    {fits.length === 0 ? (
+                                        <div className="fitment-empty">
+                                            No compatible vehicles yet. Fetch them from Boodmo, or use
+                                            Add Vehicle.
+                                        </div>
+                                    ) : (
+                                        <ul className="fitment-fits-list">
+                                            {fits.map((fit) => (
+                                                <li key={fit.key} className="fitment-chip">
+                                                    <span className="fitment-chip-icon">
+                                                        <CheckCircle2 size={13} />
+                                                    </span>
+                                                    <span className="fitment-chip-text">
+                                                        {fit.label}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        className="fitment-chip-remove"
+                                                        onClick={() => handleRemove(fit)}
+                                                        aria-label="Remove"
+                                                    >
+                                                        <Trash2 size={12} />
+                                                    </button>
+                                                </li>
+                                            ))}
+                                        </ul>
                                     )}
                                 </div>
-                            </section>
 
-                            {/* VEHICLE FITS */}
-                            <section className="fitment-fits">
-                                <h3 className="fitment-section-title">
-                                    Vehicle Fits
-                                    <span className="fitment-fits-count">
-                                        {fits.length}
-                                    </span>
-                                </h3>
-
-                                {fits.length === 0 ? (
-                                    <div className="fitment-empty">
-                                        No vehicles added yet. Pick make,
-                                        model, year and variant above.
+                                {/* FETCH COMPATIBILITY */}
+                                {canFetch && (
+                                    <div className="fitment-fetch">
+                                        <h4 className="fitment-section-title">
+                                            Find Vehicles Automatically
+                                        </h4>
+                                        <button
+                                            type="button"
+                                            className="fitment-add-btn"
+                                            onClick={startFetch}
+                                            disabled={fetching || saving}
+                                            aria-busy={fetching}
+                                        >
+                                            {fetching
+                                                ? <Loader2 size={14} className="spin" />
+                                                : <RefreshCw size={14} />}
+                                            {fetching ? "Fetching..." : "Fetch Compatibility"}
+                                        </button>
+                                        <p
+                                            className={`fitment-fetch-note${fetchMessage && !fetching ? ` fitment-fetch-note--${fetchMessage.tone}` : ""}`}
+                                            role="status"
+                                        >
+                                            {fetchMessage
+                                                ? fetchMessage.text
+                                                : "Finds the vehicles on Boodmo and saves them to this part, for every store."}
+                                        </p>
                                     </div>
-                                ) : (
-                                    <ul className="fitment-fits-list">
-                                        {fits.map((fit) => (
-                                            <li key={fit.key} className="fitment-chip">
-                                                <span className="fitment-chip-icon">
-                                                    <CheckCircle2 size={13} />
-                                                </span>
-                                                <span className="fitment-chip-text">
-                                                    {fit.label}
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    className="fitment-chip-remove"
-                                                    onClick={() => handleRemove(fit)}
-                                                    aria-label="Remove"
-                                                >
-                                                    <Trash2 size={12} />
-                                                </button>
-                                            </li>
-                                        ))}
-                                    </ul>
                                 )}
-                            </section>
-                        </>
-                    )}
+                            </div>
+                        )}
+                    </section>
+
+                    {/* REVIEW PRODUCTS: stays loaded while hidden, so the tab shows the pending count */}
+                    <section
+                        className="fitment-block"
+                        role="tabpanel"
+                        id="fitment-panel-review"
+                        aria-labelledby="fitment-tab-review"
+                        hidden={tab !== "review"}
+                    >
+                        {canFetch ? (
+                            <BoodmoReviewSection
+                                storeId={CATALOGUE}
+                                productItemId={productId}
+                                reloadKey={reviewReload}
+                                pendingOnly
+                                onCountChange={(count) => setReviewCount(count ?? 0)}
+                                onFitmentsChanged={reloadFits}
+                            />
+                        ) : (
+                            <div className="fitment-empty">
+                                Reviewing Boodmo rows needs the permission to manage vehicles.
+                            </div>
+                        )}
+                    </section>
                 </div>
+
+                {/* ADD VEHICLE POPUP: the vehicle is added to the list, and saved with Save Fitment */}
+                <Dialog
+                    open={addOpen}
+                    title="Add Vehicle"
+                    onClose={closeAdd}
+                    footer={
+                        <>
+                            <Button variant="secondary" onClick={closeAdd}>Cancel</Button>
+                            <Button onClick={handleAdd} disabled={!canAdd}>
+                                Add
+                            </Button>
+                        </>
+                    }
+                >
+                    <FormField
+                        label="Make"
+                        as="select"
+                        value={selectedMake}
+                        onChange={(e) => setSelectedMake(e.target.value)}
+                    >
+                        <option value="">Select make</option>
+                        {makes.map((m) => (
+                            <option key={m.id} value={m.id}>{m.makeName}</option>
+                        ))}
+                    </FormField>
+                    <FormField
+                        label="Model"
+                        as="select"
+                        value={selectedModel}
+                        onChange={(e) => setSelectedModel(e.target.value)}
+                        disabled={!selectedMake || loadingModels}
+                    >
+                        <option value="">{loadingModels ? "Loading..." : "Select model"}</option>
+                        {models.map((m) => (
+                            <option key={m.id} value={m.id}>{m.modelName}</option>
+                        ))}
+                    </FormField>
+                    <FormField
+                        label="Year"
+                        as="select"
+                        value={selectedYear}
+                        onChange={(e) => setSelectedYear(e.target.value)}
+                        disabled={!selectedModel || loadingYears}
+                    >
+                        <option value="">{loadingYears ? "Loading..." : "Select year"}</option>
+                        {years.map((y) => (
+                            <option key={y} value={y}>{y}</option>
+                        ))}
+                    </FormField>
+                    <FormField
+                        label="Variant"
+                        as="select"
+                        value={selectedVariant}
+                        onChange={(e) => setSelectedVariant(e.target.value)}
+                        disabled={!selectedYear || loadingVariants}
+                        error={isDuplicate ? "This variant is already added." : undefined}
+                    >
+                        <option value="">{loadingVariants ? "Loading..." : "Select variant"}</option>
+                        {variants.map((v) => (
+                            <option key={v.id} value={v.id}>{v.variantFullName || v.vehicleFullName}</option>
+                        ))}
+                    </FormField>
+                </Dialog>
 
                 {/* FOOTER */}
                 <footer className="fitment-drawer-footer">

@@ -1,13 +1,13 @@
 import api from "./api";
+import { boodmoBase as base } from "./boodmoCompatibilityService";
 
 /* ==========================================================================
    Boodmo review — BoodmoReviewController
    The Boodmo rows that could not be matched automatically. A person approves a
    row by linking it to an existing vehicle variant, or rejects it with a reason.
+   storeId can be CATALOGUE, except for the store-wide list.
    The backend checks the permission, the item's version and the removal history.
    ========================================================================== */
-
-const base = (storeId) => `/store-inventory/store/${storeId}`;
 
 // The items of the product's latest completed fetch: { runId, runFinishedAt, pendingCount, items }.
 // status: PENDING_REVIEW, APPROVED, REJECTED or ALL.
