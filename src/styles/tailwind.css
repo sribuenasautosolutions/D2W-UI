@@ -4,51 +4,76 @@
 @source "../";
 @source not "../zip";
 @source not "../backup";
-@source not "../deals2wheels-smartstore-frontend";
 
-/* Product Management design tokens (spec): fixed values so this page
-   does not depend on tokens.css, which other pages still use. */
+/* Names used by the product pages (bg-surface, text-ink, ...), on the shared tokens. */
 @theme inline {
   --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
 
-  --color-page: #ffffff;
-  --color-surface: #ffffff;
-  --color-surface-soft: #f8fafc;
-  --color-ink: #172033;
-  --color-ink-soft: #334155;
-  --color-ink-muted: #64748b;
-  --color-ink-faint: #94a3b8;
-  --color-line: #e2e8f0;
-  --color-line-soft: #eef2f6;
+  --color-page: var(--c-surface);
+  --color-surface: var(--c-surface);
+  --color-surface-soft: var(--c-bg-soft);
+  --color-ink: var(--c-text);
+  --color-ink-soft: var(--c-text-soft);
+  --color-ink-muted: var(--c-text-muted);
+  --color-ink-faint: var(--c-text-faint);
+  --color-line: var(--c-border);
+  --color-line-soft: var(--c-border);
 
-  --color-primary: #002d74;
-  --color-primary-soft: #ebf1fa;
-  --color-brand: #002d74;
-  --color-brand-hover: #0a3b8f;
+  --color-primary: var(--c-primary-dark);
+  --color-primary-soft: var(--c-primary-soft);
+  --color-brand: var(--c-primary-dark);
+  --color-brand-hover: var(--c-primary-dark);
 
-  --color-success: #15803d;
-  --color-success-soft: #f0fdf4;
-  --color-warning: #b45309;
-  --color-warning-soft: #fffbeb;
-  --color-danger: #b91c1c;
-  --color-danger-soft: #fef2f2;
+  --color-success: var(--c-success-text);
+  --color-success-soft: var(--c-success-bg);
+  --color-warning: var(--c-warning-text);
+  --color-warning-soft: var(--c-warning-bg);
+  --color-danger: var(--c-danger-dark);
+  --color-danger-soft: var(--c-danger-bg);
+}
+
+/* Tailwind's own palette, pointed at the design tokens for the whole app: utilities read
+   --color-<name>-<shade>, so every remaining bg-slate-50 / text-indigo-600 follows tokens.css. */
+:root {
+  --color-blue-50: var(--c-primary-soft); --color-blue-100: var(--c-primary-soft); --color-blue-200: var(--c-border-strong); --color-blue-300: var(--c-border-strong); --color-blue-400: var(--c-primary); --color-blue-500: var(--c-primary); --color-blue-600: var(--c-primary); --color-blue-700: var(--c-primary-dark); --color-blue-800: var(--c-primary-dark); --color-blue-900: var(--c-primary-dark); --color-blue-950: var(--c-primary-dark);
+  --color-indigo-50: var(--c-primary-soft); --color-indigo-100: var(--c-primary-soft); --color-indigo-200: var(--c-border-strong); --color-indigo-300: var(--c-border-strong); --color-indigo-400: var(--c-primary); --color-indigo-500: var(--c-primary); --color-indigo-600: var(--c-primary); --color-indigo-700: var(--c-primary-dark); --color-indigo-800: var(--c-primary-dark); --color-indigo-900: var(--c-primary-dark); --color-indigo-950: var(--c-primary-dark);
+  --color-violet-50: var(--c-primary-soft); --color-violet-100: var(--c-primary-soft); --color-violet-200: var(--c-border-strong); --color-violet-300: var(--c-border-strong); --color-violet-400: var(--c-primary); --color-violet-500: var(--c-primary); --color-violet-600: var(--c-primary); --color-violet-700: var(--c-primary-dark); --color-violet-800: var(--c-primary-dark); --color-violet-900: var(--c-primary-dark); --color-violet-950: var(--c-primary-dark);
+  --color-purple-50: var(--c-primary-soft); --color-purple-100: var(--c-primary-soft); --color-purple-200: var(--c-border-strong); --color-purple-300: var(--c-border-strong); --color-purple-400: var(--c-primary); --color-purple-500: var(--c-primary); --color-purple-600: var(--c-primary); --color-purple-700: var(--c-primary-dark); --color-purple-800: var(--c-primary-dark); --color-purple-900: var(--c-primary-dark); --color-purple-950: var(--c-primary-dark);
+  --color-sky-50: var(--c-primary-soft); --color-sky-100: var(--c-primary-soft); --color-sky-200: var(--c-border-strong); --color-sky-300: var(--c-border-strong); --color-sky-400: var(--c-primary); --color-sky-500: var(--c-primary); --color-sky-600: var(--c-primary); --color-sky-700: var(--c-primary-dark); --color-sky-800: var(--c-primary-dark); --color-sky-900: var(--c-primary-dark); --color-sky-950: var(--c-primary-dark);
+  --color-cyan-50: var(--c-primary-soft); --color-cyan-100: var(--c-primary-soft); --color-cyan-200: var(--c-border-strong); --color-cyan-300: var(--c-border-strong); --color-cyan-400: var(--c-primary); --color-cyan-500: var(--c-primary); --color-cyan-600: var(--c-primary); --color-cyan-700: var(--c-primary-dark); --color-cyan-800: var(--c-primary-dark); --color-cyan-900: var(--c-primary-dark); --color-cyan-950: var(--c-primary-dark);
+  --color-fuchsia-50: var(--c-primary-soft); --color-fuchsia-100: var(--c-primary-soft); --color-fuchsia-200: var(--c-border-strong); --color-fuchsia-300: var(--c-border-strong); --color-fuchsia-400: var(--c-primary); --color-fuchsia-500: var(--c-primary); --color-fuchsia-600: var(--c-primary); --color-fuchsia-700: var(--c-primary-dark); --color-fuchsia-800: var(--c-primary-dark); --color-fuchsia-900: var(--c-primary-dark); --color-fuchsia-950: var(--c-primary-dark);
+  --color-green-50: var(--c-success-bg); --color-green-100: var(--c-success-bg); --color-green-200: var(--c-success-bg); --color-green-300: var(--c-success); --color-green-400: var(--c-success); --color-green-500: var(--c-success); --color-green-600: var(--c-success-text); --color-green-700: var(--c-success-text); --color-green-800: var(--c-success-text); --color-green-900: var(--c-success-text); --color-green-950: var(--c-success-text);
+  --color-emerald-50: var(--c-success-bg); --color-emerald-100: var(--c-success-bg); --color-emerald-200: var(--c-success-bg); --color-emerald-300: var(--c-success); --color-emerald-400: var(--c-success); --color-emerald-500: var(--c-success); --color-emerald-600: var(--c-success-text); --color-emerald-700: var(--c-success-text); --color-emerald-800: var(--c-success-text); --color-emerald-900: var(--c-success-text); --color-emerald-950: var(--c-success-text);
+  --color-teal-50: var(--c-success-bg); --color-teal-100: var(--c-success-bg); --color-teal-200: var(--c-success-bg); --color-teal-300: var(--c-success); --color-teal-400: var(--c-success); --color-teal-500: var(--c-success); --color-teal-600: var(--c-success-text); --color-teal-700: var(--c-success-text); --color-teal-800: var(--c-success-text); --color-teal-900: var(--c-success-text); --color-teal-950: var(--c-success-text);
+  --color-lime-50: var(--c-success-bg); --color-lime-100: var(--c-success-bg); --color-lime-200: var(--c-success-bg); --color-lime-300: var(--c-success); --color-lime-400: var(--c-success); --color-lime-500: var(--c-success); --color-lime-600: var(--c-success-text); --color-lime-700: var(--c-success-text); --color-lime-800: var(--c-success-text); --color-lime-900: var(--c-success-text); --color-lime-950: var(--c-success-text);
+  --color-amber-50: var(--c-accent-soft); --color-amber-100: var(--c-accent-soft); --color-amber-200: var(--c-accent-soft); --color-amber-300: var(--c-accent); --color-amber-400: var(--c-accent); --color-amber-500: var(--c-accent); --color-amber-600: var(--c-accent-text); --color-amber-700: var(--c-accent-text); --color-amber-800: var(--c-accent-text); --color-amber-900: var(--c-accent-text); --color-amber-950: var(--c-accent-text);
+  --color-orange-50: var(--c-accent-soft); --color-orange-100: var(--c-accent-soft); --color-orange-200: var(--c-accent-soft); --color-orange-300: var(--c-accent); --color-orange-400: var(--c-accent); --color-orange-500: var(--c-accent); --color-orange-600: var(--c-accent-text); --color-orange-700: var(--c-accent-text); --color-orange-800: var(--c-accent-text); --color-orange-900: var(--c-accent-text); --color-orange-950: var(--c-accent-text);
+  --color-yellow-50: var(--c-accent-soft); --color-yellow-100: var(--c-accent-soft); --color-yellow-200: var(--c-accent-soft); --color-yellow-300: var(--c-accent); --color-yellow-400: var(--c-accent); --color-yellow-500: var(--c-accent); --color-yellow-600: var(--c-accent-text); --color-yellow-700: var(--c-accent-text); --color-yellow-800: var(--c-accent-text); --color-yellow-900: var(--c-accent-text); --color-yellow-950: var(--c-accent-text);
+  --color-red-50: var(--c-danger-bg); --color-red-100: var(--c-danger-bg); --color-red-200: var(--c-danger-bg); --color-red-300: var(--c-danger); --color-red-400: var(--c-danger); --color-red-500: var(--c-danger); --color-red-600: var(--c-danger-strong); --color-red-700: var(--c-danger-dark); --color-red-800: var(--c-danger-dark); --color-red-900: var(--c-danger-dark); --color-red-950: var(--c-danger-dark);
+  --color-rose-50: var(--c-danger-bg); --color-rose-100: var(--c-danger-bg); --color-rose-200: var(--c-danger-bg); --color-rose-300: var(--c-danger); --color-rose-400: var(--c-danger); --color-rose-500: var(--c-danger); --color-rose-600: var(--c-danger-strong); --color-rose-700: var(--c-danger-dark); --color-rose-800: var(--c-danger-dark); --color-rose-900: var(--c-danger-dark); --color-rose-950: var(--c-danger-dark);
+  --color-pink-50: var(--c-danger-bg); --color-pink-100: var(--c-danger-bg); --color-pink-200: var(--c-danger-bg); --color-pink-300: var(--c-danger); --color-pink-400: var(--c-danger); --color-pink-500: var(--c-danger); --color-pink-600: var(--c-danger-strong); --color-pink-700: var(--c-danger-dark); --color-pink-800: var(--c-danger-dark); --color-pink-900: var(--c-danger-dark); --color-pink-950: var(--c-danger-dark);
+  --color-slate-50: var(--c-bg-soft); --color-slate-100: var(--c-border-soft); --color-slate-200: var(--c-border); --color-slate-300: var(--c-border-strong); --color-slate-400: var(--c-text-faint); --color-slate-500: var(--c-text-muted); --color-slate-600: var(--c-text-soft); --color-slate-700: var(--c-text-soft); --color-slate-800: var(--c-text); --color-slate-900: var(--c-text); --color-slate-950: var(--c-text);
+  --color-gray-50: var(--c-bg-soft); --color-gray-100: var(--c-border-soft); --color-gray-200: var(--c-border); --color-gray-300: var(--c-border-strong); --color-gray-400: var(--c-text-faint); --color-gray-500: var(--c-text-muted); --color-gray-600: var(--c-text-soft); --color-gray-700: var(--c-text-soft); --color-gray-800: var(--c-text); --color-gray-900: var(--c-text); --color-gray-950: var(--c-text);
+  --color-zinc-50: var(--c-bg-soft); --color-zinc-100: var(--c-border-soft); --color-zinc-200: var(--c-border); --color-zinc-300: var(--c-border-strong); --color-zinc-400: var(--c-text-faint); --color-zinc-500: var(--c-text-muted); --color-zinc-600: var(--c-text-soft); --color-zinc-700: var(--c-text-soft); --color-zinc-800: var(--c-text); --color-zinc-900: var(--c-text); --color-zinc-950: var(--c-text);
+  --color-neutral-50: var(--c-bg-soft); --color-neutral-100: var(--c-border-soft); --color-neutral-200: var(--c-border); --color-neutral-300: var(--c-border-strong); --color-neutral-400: var(--c-text-faint); --color-neutral-500: var(--c-text-muted); --color-neutral-600: var(--c-text-soft); --color-neutral-700: var(--c-text-soft); --color-neutral-800: var(--c-text); --color-neutral-900: var(--c-text); --color-neutral-950: var(--c-text);
+  --color-stone-50: var(--c-bg-soft); --color-stone-100: var(--c-border-soft); --color-stone-200: var(--c-border); --color-stone-300: var(--c-border-strong); --color-stone-400: var(--c-text-faint); --color-stone-500: var(--c-text-muted); --color-stone-600: var(--c-text-soft); --color-stone-700: var(--c-text-soft); --color-stone-800: var(--c-text); --color-stone-900: var(--c-text); --color-stone-950: var(--c-text);
 }
 
 /* Refined thin scrollbar for the data table. */
 .pm-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--c-border-strong) transparent;
 }
 .pm-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
 .pm-scroll::-webkit-scrollbar-track,
 .pm-scroll::-webkit-scrollbar-corner { background: transparent; }
 .pm-scroll::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--c-border-strong);
   border: 3px solid transparent;
   border-radius: 999px;
   background-clip: content-box;
 }
-.pm-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; background-clip: content-box; }
+.pm-scroll::-webkit-scrollbar-thumb:hover { background: var(--c-text-faint); background-clip: content-box; }
 
 /* ============================================================
    ANIMATED DOWNLOAD BUTTON (Deals2Wheels Brand Theme)
@@ -71,8 +96,8 @@
 
 .d2w-download-btn,
 .download-btn-label {
-  background-color: #ffffff;
-  border: 2px solid var(--color-primary, #002d74);
+  background-color: var(--c-surface);
+  border: 2px solid var(--color-primary, var(--c-primary-dark));
   display: inline-flex;
   align-items: center;
   border-radius: 50px;
@@ -89,7 +114,7 @@
 }
 
 .d2w-download-btn:hover:not(:has(.d2w-download-input:checked)) {
-  background-color: var(--color-primary-soft, #ebf1fa);
+  background-color: var(--color-primary-soft, var(--c-primary-soft));
   box-shadow: 0 4px 12px rgba(0, 45, 116, 0.15);
 }
 
@@ -101,7 +126,7 @@
   bottom: 0;
   left: 0;
   right: 0;
-  background-color: var(--color-primary, #002d74);
+  background-color: var(--color-primary, var(--c-primary-dark));
   width: 8px;
   height: 8px;
   transition: all 0.4s ease;
@@ -121,7 +146,7 @@
 .download-btn-label .download-btn-title {
   font-size: 15px;
   font-weight: 600;
-  color: var(--color-primary, #002d74);
+  color: var(--color-primary, var(--c-primary-dark));
   transition: all 0.4s ease;
   position: absolute;
   right: 18px;
@@ -133,7 +158,7 @@
 .download-btn-label .download-btn-title:last-child {
   opacity: 0;
   visibility: hidden;
-  color: var(--color-success, #15803d);
+  color: var(--color-success, var(--c-success-text));
 }
 
 .d2w-download-btn .d2w-download-circle,
@@ -142,7 +167,7 @@
   width: 42px;
   min-width: 42px;
   border-radius: 50%;
-  background-color: var(--color-primary, #002d74);
+  background-color: var(--color-primary, var(--c-primary-dark));
   display: flex;
   justify-content: center;
   align-items: center;
@@ -154,7 +179,7 @@
 
 .d2w-download-btn .d2w-download-circle .d2w-download-icon,
 .download-btn-label .download-btn-circle .download-btn-icon {
-  color: #ffffff;
+  color: var(--c-on-primary);
   width: 20px;
   height: 20px;
   position: absolute;
@@ -170,7 +195,7 @@
   aspect-ratio: 1;
   width: 14px;
   border-radius: 2px;
-  background-color: #ffffff;
+  background-color: var(--c-surface);
   opacity: 0;
   visibility: hidden;
   position: absolute;
@@ -187,7 +212,7 @@
   position: absolute;
   left: 0;
   bottom: 0;
-  background-color: #001a44;
+  background-color: var(--c-primary-dark);
   width: 100%;
   height: 0;
   transition: all 0.4s ease;
@@ -317,16 +342,16 @@
 @keyframes d2w-download-installed {
   100% {
     width: 165px;
-    border-color: var(--color-success, #15803d);
-    background-color: var(--color-success-soft, #f0fdf4);
+    border-color: var(--color-success, var(--c-success));
+    background-color: var(--color-success-soft, var(--c-success-bg));
   }
 }
 
 @keyframes d2w-download-installed--sm {
   100% {
     width: 140px;
-    border-color: var(--color-success, #15803d);
-    background-color: var(--color-success-soft, #f0fdf4);
+    border-color: var(--color-success, var(--c-success));
+    background-color: var(--color-success-soft, var(--c-success-bg));
   }
 }
 
@@ -343,6 +368,6 @@
     visibility: visible;
     position: static;
     margin: 0 auto;
-    color: var(--color-success, #15803d);
+    color: var(--color-success, var(--c-success-text));
   }
 }

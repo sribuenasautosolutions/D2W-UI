@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus, X, Loader2, RefreshCw, Trash2, CheckCircle2, Pencil } from "lucide-react";
+import { Plus, X, Loader2, RefreshCw, Trash2, Pencil } from "lucide-react";
 import toast from "react-hot-toast";
 
 import {
@@ -22,10 +22,57 @@ import "./FitmentDrawer.css";
 
 const SAVED_STATUSES = ["COMPLETED", "COMPLETED_WITH_ISSUES", "EXISTING"];
 
+const padMonth = (m) => (m == null || m === "" ? null : String(m).padStart(2, "0"));
+
+const formatPeriod = (f) => {
+    const startYear = f.year;
+    const endYear = f.endYear;
+    const startMonth = padMonth(f.startMonth);
+    const endMonth = padMonth(f.endMonth);
+    const start = startYear ? (startMonth ? `${startMonth}.${startYear}` : `${startYear}`) : "";
+    const end = endYear ? (endMonth ? `${endMonth}.${endYear}` : `${endYear}`) : "";
+    if (start && end) return `${start} - ${end}`;
+    return start || end || "—";
+};
+
+const formatPower = (hp) => {
+    if (hp == null || hp === "") return "—";
+    const num = Number(hp);
+    return Number.isFinite(num) ? `${Number(num.toFixed(2))} h.p.` : String(hp);
+};
+
+const FUEL_LABELS = {
+    PETROL: "Petrol",
+    DIESEL: "Diesel",
+    CNG: "CNG",
+    LPG: "LPG",
+    HYBRID: "Hybrid",
+    ELECTRIC: "Electric",
+    EV: "EV",
+};
+
+const formatFuel = (fuel) => {
+    if (!fuel) return "—";
+    const key = String(fuel).toUpperCase();
+    return FUEL_LABELS[key] || (key.charAt(0) + key.slice(1).toLowerCase());
+};
+
 const toSavedFit = (f) => ({
     key: `saved-${f.fitmentId}`,
     fitmentId: f.fitmentId,
     variantId: f.variantId,
+    make: f.make || "Other",
+    model: f.model || "",
+    variantFullName: f.variantFullName || f.vehicleFullName || f.model || "—",
+    year: f.year,
+    startMonth: f.startMonth,
+    endYear: f.endYear,
+    endMonth: f.endMonth,
+    engineCapacity: f.engineCapacity || "",
+    enginePowerHp: f.enginePowerHp,
+    fuelType: f.fuelType || "",
+    engine: f.engine || "",
+    transmission: f.transmission || "",
     label: [f.make, f.model, f.year, f.variantFullName].filter(Boolean).join(" · "),
 });
 
@@ -40,6 +87,7 @@ const money = (value) => (value == null || value === "" ? "" : `₹${Number(valu
  */
 function FitmentDrawer({ part, unitLabel, canEdit = false, onEdit, onClose, onSaved }) {
     const [tab, setTab] = useState("fitments"); // "fitments" or "review"
+    const [selectedMakeTab, setSelectedMakeTab] = useState("");
     const [addOpen, setAddOpen] = useState(false); // the Add Vehicle popup
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -153,6 +201,19 @@ function FitmentDrawer({ part, unitLabel, canEdit = false, onEdit, onClose, onSa
     const canAdd = selectedVariant && !isDuplicate;
     const hasChanges = removedFitmentIds.length > 0 || fits.some((f) => !f.fitmentId);
 
+    // Group compatible vehicles by make (case-insensitive) like Boodmo tabs.
+    const fitsByMake = useMemo(() => {
+        const groups = new Map();
+        for (const fit of fits) {
+            const label = String(fit.make || "Other").trim().toUpperCase();
+            if (!groups.has(label)) groups.set(label, []);
+            groups.get(label).push(fit);
+        }
+        return Array.from(groups.entries()).map(([makeLabel, items]) => ({ makeLabel, items }));
+    }, [fits]);
+
+    const activeMakeGroup = fitsByMake.find((g) => g.makeLabel === selectedMakeTab) || fitsByMake[0] || null;
+
     /* ---------------- fetch compatibility (Boodmo) ---------------- */
     const { hasPermission } = useAuth();
     const canFetch = Boolean(productId) && hasPermission("VEHICLES.MANAGE");
@@ -196,6 +257,18 @@ function FitmentDrawer({ part, unitLabel, canEdit = false, onEdit, onClose, onSa
             key: `draft-${selectedVariant}`,
             fitmentId: null,
             variantId: Number(selectedVariant),
+            make: makeName || "Other",
+            model: modelName,
+            variantFullName: variantName || modelName || "—",
+            year: variant?.variantStartYear || selectedYear,
+            startMonth: variant?.variantStartMonth ?? null,
+            endYear: variant?.variantEndYear ?? variant?.varaintEndYear ?? null,
+            endMonth: variant?.variantEndMonth ?? null,
+            engineCapacity: variant?.engineCapacity || variant?.enginecapacity || "",
+            enginePowerHp: variant?.enginePowerHp ?? null,
+            fuelType: variant?.fuelType || "",
+            engine: variant?.engineCode || "",
+            transmission: variant?.transmission || "",
             label: [makeName, modelName, selectedYear, variantName].filter(Boolean).join(" · "),
         }]);
         setSelectedVariant("");
@@ -392,26 +465,75 @@ function FitmentDrawer({ part, unitLabel, canEdit = false, onEdit, onClose, onSa
                                             Add Vehicle.
                                         </div>
                                     ) : (
-                                        <ul className="fitment-fits-list">
-                                            {fits.map((fit) => (
-                                                <li key={fit.key} className="fitment-chip">
-                                                    <span className="fitment-chip-icon">
-                                                        <CheckCircle2 size={13} />
-                                                    </span>
-                                                    <span className="fitment-chip-text">
-                                                        {fit.label}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        className="fitment-chip-remove"
-                                                        onClick={() => handleRemove(fit)}
-                                                        aria-label="Remove"
-                                                    >
-                                                        <Trash2 size={12} />
-                                                    </button>
-                                                </li>
-                                            ))}
-                                        </ul>
+                                        <div className="fitment-compat">
+                                            <div className="fitment-make-tabs" role="tablist" aria-label="Vehicle makes">
+                                                {fitsByMake.map((group) => {
+                                                    const isActive = activeMakeGroup?.makeLabel === group.makeLabel;
+                                                    return (
+                                                        <button
+                                                            key={group.makeLabel}
+                                                            type="button"
+                                                            role="tab"
+                                                            aria-selected={isActive}
+                                                            className={`fitment-make-tab${isActive ? " is-active" : ""}`}
+                                                            onClick={() => setSelectedMakeTab(group.makeLabel)}
+                                                        >
+                                                            {group.makeLabel} ({group.items.length})
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+
+                                            <div className="fitment-table-wrap">
+                                                <table className="fitment-table">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Model</th>
+                                                            <th>Year</th>
+                                                            <th>Engine</th>
+                                                            <th>Power (hp)</th>
+                                                            <th>Fuel type</th>
+                                                            <th>Engine type</th>
+                                                            <th aria-label="Actions" />
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {(activeMakeGroup?.items || []).map((fit) => (
+                                                            <tr key={fit.key}>
+                                                                <td className="fitment-col-model">
+                                                                    {fit.variantFullName}
+                                                                </td>
+                                                                <td className="fitment-col-nowrap">
+                                                                    {formatPeriod(fit)}
+                                                                </td>
+                                                                <td className="fitment-col-nowrap">
+                                                                    {fit.engineCapacity || "—"}
+                                                                </td>
+                                                                <td className="fitment-col-nowrap">
+                                                                    {formatPower(fit.enginePowerHp)}
+                                                                </td>
+                                                                <td className="fitment-col-nowrap">
+                                                                    {formatFuel(fit.fuelType)}
+                                                                </td>
+                                                                <td className="fitment-col-nowrap">
+                                                                    {fit.engine || "—"}
+                                                                </td>
+                                                                <td className="fitment-col-action">
+                                                                    <button
+                                                                        type="button"
+                                                                        className="fitment-chip-remove"
+                                                                        onClick={() => handleRemove(fit)}
+                                                                        aria-label={`Remove ${fit.variantFullName}`}
+                                                                    >
+                                                                        <Trash2 size={12} />
+                                                                    </button>
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
                                     )}
                                 </div>
 

@@ -169,7 +169,7 @@
     right: 8px;
     width: 7px;
     height: 7px;
-    background: var(--c-danger);
+    background: var(--c-danger-strong);
     border: 1.5px solid var(--c-surface);
     border-radius: 50%;
 }
@@ -270,7 +270,7 @@
 }
 
 .pm-navbar-dropdown button.is-danger {
-    color: var(--c-danger);
+    color: var(--c-danger-text);
 }
 
 .pm-navbar-dropdown button.is-danger:hover {

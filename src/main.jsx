@@ -43,25 +43,25 @@ ReactDOM.createRoot(
                                 "Inter, ui-sans-serif, system-ui, sans-serif",
                             fontWeight: 700,
                             fontSize: "13px",
-                            color: "#000",
+                            color: "var(--c-text)",
                             borderRadius: "10px",
                             padding: "10px 14px",
                             boxShadow:
-                                "0 8px 24px rgba(15, 23, 42, 0.12)",
+                                "var(--shadow-dialog)",
                             maxWidth: "380px",
                         },
                         success: {
-                            iconTheme: { primary: "#16a34a", secondary: "#fff" },
+                            iconTheme: { primary: "var(--c-success-text)", secondary: "var(--c-surface)" },
                             style: {
-                                background: "#f0fdf4",
-                                border: "1px solid #bbf7d0",
+                                background: "var(--c-success-bg)",
+                                border: "1px solid var(--c-success-border)",
                             },
                         },
                         error: {
-                            iconTheme: { primary: "#dc2626", secondary: "#fff" },
+                            iconTheme: { primary: "var(--c-danger-strong)", secondary: "var(--c-surface)" },
                             style: {
-                                background: "#fef2f2",
-                                border: "1px solid #fecaca",
+                                background: "var(--c-danger-bg)",
+                                border: "1px solid var(--c-danger-border)",
                             },
                         },
                     }}

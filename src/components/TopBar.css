@@ -30,7 +30,7 @@
 .topbar__store { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar__organization { font-size: var(--fs-12); color: var(--c-text-muted); }
 .topbar__store { font-size: var(--fs-14); font-weight: 600; }
-.topbar__hint { font-size: var(--fs-14); color: var(--c-warning); }
+.topbar__hint { font-size: var(--fs-14); color: var(--c-warning-text); }
 
 .topbar__panel {
   position: absolute;
@@ -89,11 +89,11 @@
   padding: 0 var(--sp-2);
   border-radius: var(--r-full);
   background: var(--c-success-bg);
-  color: var(--c-success);
+  color: var(--c-success-text);
   font-size: var(--fs-12);
   font-weight: 600;
 }
-.topbar__status--off { background: var(--c-danger-bg); color: var(--c-danger); }
+.topbar__status--off { background: var(--c-danger-bg); color: var(--c-danger-text); }
 .topbar__nocheck { width: 16px; }
 
 @media (max-width: 768px) {
@@ -130,6 +130,8 @@
 }
 .topbar__crumbs { display: flex; align-items: center; gap: var(--sp-2); color: var(--c-text-muted); font-size: var(--fs-14); }
 .topbar__crumbs strong { color: var(--c-text); font-weight: var(--fw-600); }
+.topbar__crumbs a { color: inherit; text-decoration: none; }
+.topbar__crumbs a:hover { text-decoration: underline; }
 @media (max-width: 1023px) {
   .topbar__menu { display: inline-flex; }
 }

@@ -1,24 +1,44 @@
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
+import FormField from "../../components/ui/FormField";
 import PageHeader from "../../components/ui/PageHeader";
+import { ErrorState } from "../../components/ui/StateViews";
+import { listAllOrganizations } from "../../services/organizationService";
+import OrganizationActivity from "../components/organizations/OrganizationActivity";
+import useLoad from "../components/organizations/useLoad";
 import "../components/organizations/organizations.css";
 
-/**
- * Activity & support. BLOCKED: the server has no activity / audit log endpoint, so nothing is
- * listed here and nothing is made up.
- */
+/** Activity & support. The history is kept per organization; there is no platform-wide list. */
 export default function ActivitySupportPage() {
+    const load = useCallback(() => listAllOrganizations(), []);
+    const { data: organizations = [], loading, error, reload } = useLoad(load, "Unable to load organizations");
+    const [chosen, setChosen] = useState("");
+    const organization = organizations.find((o) => String(o.id) === chosen) || organizations[0] || null;
+
     return (
         <div className="ui-page">
-            <PageHeader title="Activity & support" subtitle="What changed on the platform, and where to get help" />
+            <PageHeader title="Activity & support" subtitle="Who changed roles, access, members and limits" />
+            {error ? (
+                <ErrorState message={error} onRetry={reload} />
+            ) : (
+                <>
+                    <div className="ui-inline-form">
+                        <FormField
+                            label="Organization"
+                            as="select"
+                            value={organization ? String(organization.id) : ""}
+                            disabled={loading || !organizations.length}
+                            onChange={(e) => setChosen(e.target.value)}
+                        >
+                            {!organization && <option value="">{loading ? "Loading…" : "No organizations yet"}</option>}
+                            {organizations.map((o) => <option key={o.id} value={String(o.id)}>{o.name}</option>)}
+                        </FormField>
+                    </div>
+                    {organization && <OrganizationActivity key={organization.id} organizationId={organization.id} organizationName={organization.name} />}
+                </>
+            )}
             <section className="ui-panel">
-                <h2 className="ui-panel__title">Activity log is not available yet</h2>
-                <p className="ui-panel__hint">
-                    The server does not record platform activity that this page can show. When an activity or audit API exists, recent
-                    changes to organizations, limits and platform admins will be listed here.
-                </p>
-            </section>
-            <section className="ui-panel">
-                <h2 className="ui-panel__title">Where to look today</h2>
+                <h2 className="ui-panel__title">Looking for something else?</h2>
                 <ul className="ui-rows">
                     <li>
                         <Link to="/owner/platform-team">Platform team</Link>

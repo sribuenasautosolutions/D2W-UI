@@ -5,7 +5,7 @@ import { lazy, Suspense } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import ProtectedRoute from "../../auth/ProtectedRoute";
 import PlatformOwnerRoute from "../../auth/PlatformOwnerRoute";
-import { OwnerRedirect, PlatformAdminDetailRedirect } from "./LegacyRedirects";
+import { OrganizationAdminRedirect, OwnerRedirect, PlatformAdminDetailRedirect, RolesRedirect } from "./LegacyRedirects";
 
 const LeadOfferPage = lazy(() => import("../../sales/pages/LeadOfferPage"));
 const DashboardHome = lazy(() => import("../pages/DashboardHome"));
@@ -18,7 +18,7 @@ const VehicleManagement = lazy(
 const InventoryPage = lazy(() => import("../pages/InventoryPage"));
 const PurchasesPage = lazy(() => import("../pages/PurchasesPage"));
 const ReportsPage = lazy(() => import("../pages/ReportsPage"));
-const StoresPage = lazy(() => import("../pages/StoresPage"));
+const AssignedStoresPage = lazy(() => import("../pages/AssignedStoresPage"));
 const UnifiedUsersPage = lazy(() => import("../pages/UnifiedUsersPage"));
 const UnifiedOrganizationsPage = lazy(() => import("../pages/UnifiedOrganizationsPage"));
 
@@ -64,8 +64,8 @@ const LeadDetails = lazy(
   () => import("../components/leads/LeadDetails")
 );
 
-const RoleManagementPage = lazy(
-  () => import("../pages/RoleManagementPage")
+const PlatformRolesPage = lazy(
+  () => import("../pages/PlatformRolesPage")
 );
 
 const PlatformAdminsPage = lazy(
@@ -74,10 +74,6 @@ const PlatformAdminsPage = lazy(
 
 const PlatformAdminDetailPage = lazy(
   () => import("../pages/PlatformAdminDetailPage")
-);
-
-const OrganizationAdminPage = lazy(
-  () => import("../pages/OrganizationAdminPage")
 );
 
 const StoreWiseReportPage = lazy(() => import("../../store/pages/StoreWiseReportPage"));
@@ -89,7 +85,6 @@ const CustomerDetailsPage = lazy(() => import("../../store/pages/CustomerDetails
 
 const CustomersPage = lazy(() => import("../../store/pages/CustomersPage"));
 
-// Platform Owner redesign (UI_PLAN.md Phase 2). The previous PlatformDashboardPage file is kept, unrouted.
 const PlatformHomePage = lazy(() => import("../pages/PlatformHomePage"));
 const OrganizationWorkspacePage = lazy(() => import("../pages/OrganizationWorkspacePage"));
 const CataloguePage = lazy(() => import("../pages/CataloguePage"));
@@ -430,9 +425,12 @@ function OwnerRoutes() {
           path="/stores"
           element={
             <ProtectedRoute requiredPermissions={["STORES.VIEW"]}>
-              <DashboardLayout>
-                <StoresPage />
-              </DashboardLayout>
+              {/* The owner manages stores on each organization's page. */}
+              <OwnerRedirect to="/owner/organizations">
+                <DashboardLayout>
+                  <AssignedStoresPage />
+                </DashboardLayout>
+              </OwnerRedirect>
             </ProtectedRoute>
           }
         />
@@ -442,7 +440,7 @@ function OwnerRoutes() {
           element={
             // Mirrors who GET /users/directory accepts; the backend scopes the rows it returns.
             <ProtectedRoute
-              requiredPermissions={["EMPLOYEES.VIEW"]}
+              requiredPermissions={["EMPLOYEES.VIEW", "ORG_MEMBERS.VIEW", "ORG_MEMBERS.MANAGE"]}
               allowPlatformOwner
               allowPrimaryAdmin
               allowPlatformUserDirectory
@@ -454,7 +452,7 @@ function OwnerRoutes() {
           }
         />
 
-        {/* Previous users page, kept as a fallback until the unified page is confirmed. */}
+        {/* Old address of the users page. */}
         <Route
           path="/users-legacy"
           element={
@@ -469,10 +467,9 @@ function OwnerRoutes() {
         <Route
           path="/roles"
           element={
-            <ProtectedRoute requiredPermissions={["ROLES.VIEW", "PERMISSIONS.VIEW"]}>
-              <DashboardLayout>
-                <RoleManagementPage />
-              </DashboardLayout>
+            // Old address: platform, organization and store roles now live in their own places.
+            <ProtectedRoute requiredPermissions={["ROLES.VIEW", "PERMISSIONS.VIEW", "ORG_ROLES.VIEW"]}>
+              <RolesRedirect />
             </ProtectedRoute>
           }
         />
@@ -491,7 +488,21 @@ function OwnerRoutes() {
 
         {/* P1 §11: Platform Admin authorizations, now "Platform team". Platform Owner only. */}
         <Route path="/platform-team" element={ownerPage(<PlatformAdminsPage />)} />
-        <Route path="/platform-team/:id" element={ownerPage(<div className="ui-retint"><PlatformAdminDetailPage /></div>)} />
+        {["roles", "permissions"].map((view) => (
+          <Route
+            key={view}
+            path={view === "roles" ? "/platform-team/roles" : "/platform-team/roles/permissions"}
+            element={
+              // The owner, and a Platform Admin allowed to read roles; only the owner gets edit buttons.
+              <ProtectedRoute requireFlag="canManageSystemRoles">
+                <DashboardLayout>
+                  <PlatformRolesPage view={view} />
+                </DashboardLayout>
+              </ProtectedRoute>
+            }
+          />
+        ))}
+        <Route path="/platform-team/:id" element={ownerPage(<PlatformAdminDetailPage />)} />
         <Route
           path="/platform-admins"
           element={
@@ -556,12 +567,8 @@ function OwnerRoutes() {
               allowOrgAdminAppointment
               allowPrimaryAdmin
             >
-              {/* The owner uses the organization page (members, roles, delegations, limits); others keep this page. */}
-              <OwnerRedirect to="/owner/organizations">
-                <DashboardLayout>
-                  <OrganizationAdminPage />
-                </DashboardLayout>
-              </OwnerRedirect>
+              {/* Old address: organizations have their own pages now. */}
+              <OrganizationAdminRedirect />
             </ProtectedRoute>
           }
         />

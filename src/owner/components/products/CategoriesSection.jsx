@@ -174,7 +174,7 @@ function CategoriesSection() {
       {/* Stat cards */}
       <div style={S.statsGrid}>
         <StatCard label="Total Categories" value={categories.length} icon={<FolderTree size={16} />} tint="var(--c-bg-soft)" iconColor="var(--c-primary)" />
-        <StatCard label="Active" value={activeCount} icon={<CheckCircle2 size={16} />} tint="var(--c-success-bg)" iconColor="var(--c-success)" />
+        <StatCard label="Active" value={activeCount} icon={<CheckCircle2 size={16} />} tint="var(--c-success-bg)" iconColor="var(--c-success-text)" />
         <StatCard label="Latest Added" value={latestCategory} icon={<FolderTree size={16} />} tint="var(--c-primary-soft)" iconColor="var(--c-primary)" small />
       </div>
 
@@ -332,7 +332,7 @@ function CategoriesSection() {
                 <p style={S.label}>Skipped rows</p>
                 <ul style={{ margin: 0, paddingLeft: 18 }}>
                   {bulkResult.failedRows.map((f, idx) => (
-                    <li key={idx} style={{ fontSize: 13, color: "var(--c-danger)" }}>
+                    <li key={idx} style={{ fontSize: 13, color: "var(--c-danger-text)" }}>
                       Row {f.rowNumber}: {f.reason}
                     </li>
                   ))}
@@ -491,7 +491,7 @@ const S = {
     padding: "3px 10px",
     borderRadius: 999,
   },
-  badgeActive: { background: "var(--c-success-bg)", color: "var(--c-success)" },
+  badgeActive: { background: "var(--c-success-bg)", color: "var(--c-success-text)" },
   badgeInactive: { background: "var(--c-border-soft)", color: "var(--c-text-muted)" },
   tableFooter: {
     padding: "10px 18px",
@@ -642,8 +642,8 @@ const S = {
     boxShadow: "0 6px 16px color-mix(in srgb, var(--c-text) 15%, transparent)",
     zIndex: 60,
   },
-  toastSuccess: { background: "var(--c-success-bg)", color: "var(--c-success)", border: "1px solid var(--c-success)" },
-  toastError: { background: "var(--c-danger-bg)", color: "var(--c-danger)", border: "1px solid var(--c-danger-bg)" },
+  toastSuccess: { background: "var(--c-success-bg)", color: "var(--c-success-text)", border: "1px solid var(--c-success)" },
+  toastError: { background: "var(--c-danger-bg)", color: "var(--c-danger-text)", border: "1px solid var(--c-danger-bg)" },
 };
 
 export default CategoriesSection;

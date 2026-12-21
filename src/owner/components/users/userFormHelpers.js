@@ -3,6 +3,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^[0-9]{10}$/;
 const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,72}$/;
 
+export const passwordProblem = (password) =>
+    PASSWORD_PATTERN.test(password) ? "" : "Password must be 8–72 chars with uppercase, lowercase, number, and symbol";
+
 /**
  * Validates user profile fields against com.DTO.UserRequestDTO / UserUpdateRequestDTO.
  */
@@ -35,8 +38,8 @@ export function validateUserProfileForm(values, { requirePassword = false } = {}
 
     if (requirePassword && !password) {
         errors.password = "Password is required";
-    } else if (password && !PASSWORD_PATTERN.test(password)) {
-        errors.password = "Password must be 8–72 chars with uppercase, lowercase, number, and symbol";
+    } else if (password && passwordProblem(password)) {
+        errors.password = passwordProblem(password);
     }
 
     return errors;

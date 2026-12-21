@@ -96,7 +96,7 @@
 }
 .brands-kpi-card--green .brands-kpi-icon {
     background: var(--c-success-bg);
-    color: var(--c-success);
+    color: var(--c-success-text);
 }
 
 .brands-kpi-card--violet {
@@ -176,7 +176,7 @@
 
 .brands-badge.is-active {
     background: var(--c-success-bg);
-    color: var(--c-success);
+    color: var(--c-success-text);
 }
 
 .brands-badge.is-inactive {
@@ -363,7 +363,7 @@
 }
 .brands-failed-box li {
     font-size: 13px;
-    color: var(--c-danger);
+    color: var(--c-danger-text);
 }
 
 /* ---------- Toast ---------- */
@@ -388,12 +388,12 @@
 
 .brands-toast--success {
     background: var(--c-success-bg);
-    color: var(--c-success);
+    color: var(--c-success-text);
     border: 1px solid var(--c-success);
 }
 .brands-toast--error {
     background: var(--c-danger-bg);
-    color: var(--c-danger);
+    color: var(--c-danger-text);
     border: 1px solid var(--c-danger-bg);
 }
 

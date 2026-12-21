@@ -127,7 +127,7 @@
     right: 9px;
     width: 7px;
     height: 7px;
-    background: var(--c-danger);
+    background: var(--c-danger-strong);
     border: 1.5px solid var(--c-surface);
     border-radius: 50%;
 }
@@ -206,7 +206,7 @@
     cursor: pointer;
 }
 .pa-navbar-dropdown button:hover { background: var(--c-border-soft); }
-.pa-navbar-dropdown button.is-danger { color: var(--c-danger); }
+.pa-navbar-dropdown button.is-danger { color: var(--c-danger-text); }
 .pa-navbar-dropdown button.is-danger:hover { background: var(--c-danger-bg); }
 
 /* ==========================================================================
@@ -353,9 +353,9 @@
     font-size: 12px;
     font-weight: 600;
 }
-.pa-badge--green { background: var(--c-success-bg); color: var(--c-success); }
-.pa-badge--amber { background: var(--c-accent-soft); color: var(--c-accent); }
-.pa-badge--red   { background: var(--c-danger-bg); color: var(--c-danger); }
+.pa-badge--green { background: var(--c-success-bg); color: var(--c-success-text); }
+.pa-badge--amber { background: var(--c-accent-soft); color: var(--c-accent-text); }
+.pa-badge--red   { background: var(--c-danger-bg); color: var(--c-danger-text); }
 .pa-badge--gray  { background: var(--c-border-soft); color: var(--c-text-muted); }
 
 .pa-approve-btn {
@@ -487,7 +487,7 @@
 .pa-drawer-close:hover {
     background: var(--c-danger-bg);
     border-color: var(--c-danger);
-    color: var(--c-danger);
+    color: var(--c-danger-text);
 }
 
 /* Stepper inside drawer */
@@ -535,7 +535,7 @@
 .pa-drawer-step.is-complete:not(.is-active) {
     background: var(--c-success-bg);
     border-color: var(--c-success);
-    color: var(--c-success);
+    color: var(--c-success-text);
 }
 
 .pa-drawer-step-num {
@@ -807,16 +807,16 @@
 .pa-toast--success {
     background: var(--c-success-bg);
     border: 1px solid var(--c-success);
-    color: var(--c-success);
+    color: var(--c-success-text);
 }
-.pa-toast--success svg { color: var(--c-success); }
+.pa-toast--success svg { color: var(--c-success-text); }
 
 .pa-toast--error {
     background: var(--c-danger-bg);
     border: 1px solid var(--c-danger-bg);
-    color: var(--c-danger);
+    color: var(--c-danger-text);
 }
-.pa-toast--error svg { color: var(--c-danger); }
+.pa-toast--error svg { color: var(--c-danger-text); }
 
 .pa-toast > span {
     flex: 1 1 auto;

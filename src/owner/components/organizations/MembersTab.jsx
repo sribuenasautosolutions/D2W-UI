@@ -254,7 +254,9 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
                 <MemberAccessDialog
                     organization={organization}
                     member={viewing}
-                    canManage={canAddPeople}
+                    canGiveStores={canAddPeople || access.canManageStoreAccess}
+                    canGiveRoles={canAddPeople || access.canAssignStoreRoles}
+                    canManageOrganizationRoles={access.canManageOrganizationRoles}
                     isPlatformOwner={isPlatformOwner}
                     onChanged={onChanged}
                     onClose={() => setViewing(null)}
@@ -267,7 +269,8 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
 
 export default function MembersTab({ organization, access, onChanged, hasPermission, isPlatformOwner = false }) {
     // The backend still authorizes each read; this only decides whether to offer the button.
-    const canViewAccess = access.canAddMember || hasPermission("EMPLOYEES.VIEW");
+    const canViewAccess =
+        access.canAddMember || access.canAssignStoreRoles || access.canManageStoreAccess || hasPermission("EMPLOYEES.VIEW");
     return (
         <div className="org-stack">
             {/* Search-and-appoint for a delegated Platform Admin, limited to this one organization. */}

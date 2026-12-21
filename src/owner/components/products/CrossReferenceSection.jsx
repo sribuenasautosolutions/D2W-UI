@@ -30,8 +30,8 @@ const CSS = `
 
 .cr-root{
   --ink:var(--c-text); --ink-soft:var(--c-text-soft); --paper:var(--c-border-soft); --surface:var(--c-surface);
-  --line:var(--c-border); --signal:var(--c-accent); --signal-dark:var(--c-accent); --signal-bg:var(--c-accent-soft);
-  --success:var(--c-success); --success-bg:var(--c-success-bg); --danger:var(--c-danger); --danger-bg:var(--c-danger-bg);
+  --line:var(--c-border); --signal:var(--c-accent-text); --signal-dark:var(--c-accent-text); --signal-bg:var(--c-accent-soft);
+  --success:var(--c-success-text); --success-bg:var(--c-success-bg); --danger:var(--c-danger-text); --danger-bg:var(--c-danger-bg);
   --focus:color-mix(in srgb, var(--c-accent) 28%, transparent);
   font-family:'Inter',sans-serif; color:var(--ink); background:var(--paper);
   min-height:100vh; padding:32px 24px 80px; box-sizing:border-box;
@@ -48,13 +48,13 @@ const CSS = `
 /* toast */
 .cr-toast{ position:fixed; top:22px; right:22px; z-index:50; display:flex; align-items:center; gap:10px; padding:13px 18px; border-radius:10px; box-shadow:0 10px 25px -8px color-mix(in srgb, var(--c-text) 25%, transparent); font-size:13.5px; font-weight:500; animation:cr-slide .25s ease-out; max-width:360px; }
 .cr-toast.success{ background:var(--ink); color:var(--c-surface); }
-.cr-toast.success svg{ color:var(--c-success); }
+.cr-toast.success svg{ color:var(--c-success-text); }
 .cr-toast.error{ background:var(--c-surface); color:var(--danger); border:1px solid var(--c-danger-bg); }
 .cr-toast svg{ width:18px; height:18px; flex-shrink:0; }
 @keyframes cr-slide{ from{ opacity:0; transform:translateY(-8px); } to{ opacity:1; transform:translateY(0); } }
 
 /* banner */
-.cr-banner{ display:flex; align-items:flex-start; gap:10px; padding:14px 16px; border-radius:10px; margin-bottom:20px; font-size:13.5px; background:var(--danger-bg); color:var(--c-danger); border:1px solid var(--c-danger-bg); }
+.cr-banner{ display:flex; align-items:flex-start; gap:10px; padding:14px 16px; border-radius:10px; margin-bottom:20px; font-size:13.5px; background:var(--danger-bg); color:var(--c-danger-text); border:1px solid var(--c-danger-bg); }
 .cr-banner button{ margin-left:auto; flex-shrink:0; border:1px solid currentColor; background:transparent; color:inherit; font-weight:600; font-size:12.5px; padding:5px 10px; border-radius:7px; cursor:pointer; display:flex; align-items:center; gap:5px; }
 
 /* card */
@@ -83,8 +83,8 @@ const CSS = `
 .cr-btn-primary:hover:not(:disabled){ background:var(--signal-dark); }
 .cr-btn-ghost{ background:var(--c-surface); color:var(--ink); border-color:var(--line); }
 .cr-btn-ghost:hover:not(:disabled){ border-color:var(--ink-soft); }
-.cr-btn-success{ background:var(--c-success); color:var(--c-surface); border-color:var(--c-success); }
-.cr-btn-success:hover:not(:disabled){ background:var(--c-success); }
+.cr-btn-success{ background:var(--c-success-text); color:var(--c-surface); border-color:var(--c-success); }
+.cr-btn-success:hover:not(:disabled){ background:var(--c-success-text); }
 .cr-spin{ animation:cr-rotate .8s linear infinite; }
 @keyframes cr-rotate{ to{ transform:rotate(360deg); } }
 

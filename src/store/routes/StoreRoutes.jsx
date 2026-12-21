@@ -25,9 +25,6 @@ const PurchasesPage = lazy(
   () => import("../../owner/pages/PurchasesPage")
 );
 
-const UsersPage = lazy(
-  () => import("../../owner/pages/UsersPage")
-);
 
 const RoleManagementPage = lazy(
   () => import("../../owner/pages/RoleManagementPage")
@@ -315,9 +312,8 @@ function StoreRoutes() {
           path="/users"
           element={
             <ProtectedRoute requiredPermissions={["EMPLOYEES.VIEW"]}>
-              <DashboardLayout>
-                <UsersPage />
-              </DashboardLayout>
+              {/* Old address of the users page. */}
+              <Navigate to="/owner/users" replace />
             </ProtectedRoute>
           }
         />
@@ -392,7 +388,7 @@ function StoreRoutes() {
         <Route
           path="/roles"
           element={
-            <ProtectedRoute requiredPermissions={["ROLES.VIEW", "PERMISSIONS.VIEW"]}>
+            <ProtectedRoute requiredPermissions={["ROLES.VIEW", "PERMISSIONS.VIEW", "ORG_ROLES.VIEW"]}>
               <DashboardLayout>
                 <RoleManagementPage />
               </DashboardLayout>

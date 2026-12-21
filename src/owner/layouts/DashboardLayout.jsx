@@ -1,5 +1,7 @@
 import GlobalSidebar from "../../components/GlobalSidebar";
 import AppErrorBoundary from "../../components/AppErrorBoundary";
+import OpenStoreDialog from "../../components/OpenStoreDialog";
+import OwnerStoreBar from "../../components/OwnerStoreBar";
 import TopBar from "../../components/TopBar";
 import { Suspense } from "react";
 import { PageSkeleton } from "../../components/ui/StateViews";
@@ -10,6 +12,7 @@ function DashboardLayout({ children }) {
         <div className="dashboard-layout-root">
             <GlobalSidebar />
             <div className="dashboard-content-wrap">
+                <OwnerStoreBar />
                 <TopBar />
                 <main className="dashboard-main">
                     {/* A page that throws shows a recoverable message here; the sidebar stays usable. */}
@@ -18,6 +21,7 @@ function DashboardLayout({ children }) {
                     </AppErrorBoundary>
                 </main>
             </div>
+            <OpenStoreDialog />
         </div>
     );
 }

@@ -20,7 +20,7 @@
 .ui-btn--primary:hover:not(:disabled) { background: var(--c-primary-dark); }
 .ui-btn--secondary { background: var(--c-bg); color: var(--c-text); border-color: var(--c-border); }
 .ui-btn--secondary:hover:not(:disabled) { background: var(--c-bg-soft); }
-.ui-btn--danger { background: var(--c-danger); color: var(--c-on-primary); }
+.ui-btn--danger { background: var(--c-danger-strong); color: var(--c-on-primary); }
 .ui-btn--danger:hover:not(:disabled) { background: var(--c-danger-dark); }
 .ui-btn--small { min-height: 30px; padding: var(--sp-1) var(--sp-3); font-size: var(--fs-12); }
 
@@ -29,7 +29,8 @@
   overflow-x: auto;
   border: 1px solid var(--c-border);
   border-radius: var(--r-lg);
-  background: var(--c-bg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
 }
 .ui-table { width: 100%; border-collapse: collapse; font-size: var(--fs-14); }
 .ui-table th,
@@ -60,7 +61,7 @@
   font-size: var(--fs-14);
 }
 .ui-input[aria-invalid="true"] { border-color: var(--c-danger); }
-.ui-field__error { font-size: var(--fs-12); color: var(--c-danger); }
+.ui-field__error { font-size: var(--fs-12); color: var(--c-danger-text); }
 
 .ui-dialog-backdrop {
   position: fixed;
@@ -100,7 +101,7 @@
   font-size: var(--fs-14);
 }
 .ui-state__title { color: var(--c-text); font-size: var(--fs-16); font-weight: var(--fw-600); }
-.ui-state--error { color: var(--c-danger); }
+.ui-state--error { color: var(--c-danger-text); }
 
 @media (max-width: 768px) {
   .ui-btn,
@@ -129,7 +130,7 @@
 .ui-table-wrap--busy { border-color: var(--c-primary); }
 .ui-table__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-3) var(--table-cell-pad-x); border-top: 1px solid var(--c-border); color: var(--c-text-muted); font-size: var(--fs-12); }
 
-.ui-skeleton { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--c-border); border-radius: var(--r-lg); }
+.ui-skeleton { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--c-border); border-radius: var(--r-lg); background: var(--c-surface); }
 .ui-skeleton__row { height: 20px; border-radius: var(--r-sm); background: var(--c-border-soft); }
 .ui-skeleton-page { display: flex; flex-direction: column; gap: var(--sp-4); }
 .ui-skeleton__title { width: 200px; height: 28px; border-radius: var(--r-sm); background: var(--c-border-soft); }
@@ -143,7 +144,7 @@
 .ui-drawer__header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--c-border); }
 .ui-drawer__title { font-size: var(--fs-16); font-weight: var(--fw-600); }
 .ui-drawer__body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-5); }
-.ui-drawer__footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--c-border); }
+.ui-drawer__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--c-border); }
 .ui-table__sub { color: var(--c-text-muted); font-size: var(--fs-12); }
 
 .ui-stack { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
@@ -152,12 +153,13 @@
 .ui-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .ui-avatar { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--r-full); background: var(--c-primary-soft); color: var(--c-primary-dark); font-size: var(--fs-12); font-weight: var(--fw-600); }
 .ui-table__sub { display: block; }
-.ui-block { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--c-border); border-radius: var(--r-lg); }
+.ui-block { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--c-border); border-radius: var(--r-lg); background: var(--c-surface); }
 .ui-block__title { color: var(--c-text); font-size: var(--fs-14); font-weight: var(--fw-600); }
 .ui-block__hint { color: var(--c-text-muted); font-size: var(--fs-14); }
 .ui-rows { list-style: none; margin: 0; padding: 0; }
 .ui-rows:empty { display: none; }
 .ui-rows li { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--c-border-soft); font-size: var(--fs-14); }
+.ui-block .ui-rows li:last-child { border-bottom: 0; padding-bottom: 0; }
 .ui-check { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-14); }
 .ui-inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-2); }
 .ui-inline-form > .ui-field { flex: 1 1 180px; }
@@ -168,7 +170,7 @@
 .ui-btn:focus-visible, .ui-input:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
 .ui-btn--ghost { background: transparent; color: var(--c-primary); border-color: transparent; }
 .ui-btn--ghost:hover:not(:disabled) { background: var(--c-primary-soft); }
-.ui-badge--danger { background: var(--c-danger-bg); border-color: transparent; color: var(--c-danger); }
+.ui-badge--danger { background: var(--c-danger-bg); border-color: transparent; color: var(--c-danger-text); }
 .ui-badge--brand { background: var(--c-primary-soft); border-color: transparent; color: var(--c-primary-dark); }
 .ui-badge--attention { background: var(--c-accent-soft); border-color: transparent; color: var(--c-accent-text); }
 
@@ -179,7 +181,7 @@
 .ui-page__crumbs a:hover { text-decoration: underline; }
 .ui-tabs--page { padding: 0; gap: var(--sp-6); }
 .ui-tabs button:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
-.ui-panel { padding: var(--sp-5); border: 1px solid var(--c-border); border-radius: var(--r-lg); background: var(--c-surface); }
+.ui-panel { padding: var(--sp-5); border: 1px solid var(--c-border); border-radius: var(--r-lg); background: var(--c-surface); box-shadow: var(--shadow-card); }
 .ui-panel__title { font-size: var(--fs-16); font-weight: var(--fw-600); color: var(--c-text); }
 .ui-panel__hint { margin-top: var(--sp-1); color: var(--c-text-muted); font-size: var(--fs-14); }
 .ui-note { padding: var(--sp-3) var(--sp-4); border: 1px solid var(--c-border); border-radius: var(--r-md); background: var(--c-bg-soft); color: var(--c-text-soft); font-size: var(--fs-14); }
@@ -214,33 +216,4 @@
 .ui-page a:not(.ui-btn):hover { text-decoration: underline; }
 .ui-page a:not(.ui-btn):focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; border-radius: 2px; }
 
-/* ------------------------------------------------------------------
-   Retint scope for pages still written with Tailwind palette classes
-   (catalogue pages, Platform Admin detail). Tailwind 4 utilities read
-   --color-<name>-<shade>, so pointing those at the design tokens here
-   gives the subtree token colours without rewriting every class.
-   ------------------------------------------------------------------ */
-.ui-retint {
-  --color-blue-50: var(--c-primary-soft); --color-blue-100: var(--c-primary-soft); --color-blue-200: var(--c-border-strong); --color-blue-300: var(--c-border-strong); --color-blue-400: var(--c-primary); --color-blue-500: var(--c-primary); --color-blue-600: var(--c-primary); --color-blue-700: var(--c-primary-dark); --color-blue-800: var(--c-primary-dark); --color-blue-900: var(--c-primary-dark); --color-blue-950: var(--c-primary-dark);
-  --color-indigo-50: var(--c-primary-soft); --color-indigo-100: var(--c-primary-soft); --color-indigo-200: var(--c-border-strong); --color-indigo-300: var(--c-border-strong); --color-indigo-400: var(--c-primary); --color-indigo-500: var(--c-primary); --color-indigo-600: var(--c-primary); --color-indigo-700: var(--c-primary-dark); --color-indigo-800: var(--c-primary-dark); --color-indigo-900: var(--c-primary-dark); --color-indigo-950: var(--c-primary-dark);
-  --color-violet-50: var(--c-primary-soft); --color-violet-100: var(--c-primary-soft); --color-violet-200: var(--c-border-strong); --color-violet-300: var(--c-border-strong); --color-violet-400: var(--c-primary); --color-violet-500: var(--c-primary); --color-violet-600: var(--c-primary); --color-violet-700: var(--c-primary-dark); --color-violet-800: var(--c-primary-dark); --color-violet-900: var(--c-primary-dark); --color-violet-950: var(--c-primary-dark);
-  --color-purple-50: var(--c-primary-soft); --color-purple-100: var(--c-primary-soft); --color-purple-200: var(--c-border-strong); --color-purple-300: var(--c-border-strong); --color-purple-400: var(--c-primary); --color-purple-500: var(--c-primary); --color-purple-600: var(--c-primary); --color-purple-700: var(--c-primary-dark); --color-purple-800: var(--c-primary-dark); --color-purple-900: var(--c-primary-dark); --color-purple-950: var(--c-primary-dark);
-  --color-sky-50: var(--c-primary-soft); --color-sky-100: var(--c-primary-soft); --color-sky-200: var(--c-border-strong); --color-sky-300: var(--c-border-strong); --color-sky-400: var(--c-primary); --color-sky-500: var(--c-primary); --color-sky-600: var(--c-primary); --color-sky-700: var(--c-primary-dark); --color-sky-800: var(--c-primary-dark); --color-sky-900: var(--c-primary-dark); --color-sky-950: var(--c-primary-dark);
-  --color-cyan-50: var(--c-primary-soft); --color-cyan-100: var(--c-primary-soft); --color-cyan-200: var(--c-border-strong); --color-cyan-300: var(--c-border-strong); --color-cyan-400: var(--c-primary); --color-cyan-500: var(--c-primary); --color-cyan-600: var(--c-primary); --color-cyan-700: var(--c-primary-dark); --color-cyan-800: var(--c-primary-dark); --color-cyan-900: var(--c-primary-dark); --color-cyan-950: var(--c-primary-dark);
-  --color-fuchsia-50: var(--c-primary-soft); --color-fuchsia-100: var(--c-primary-soft); --color-fuchsia-200: var(--c-border-strong); --color-fuchsia-300: var(--c-border-strong); --color-fuchsia-400: var(--c-primary); --color-fuchsia-500: var(--c-primary); --color-fuchsia-600: var(--c-primary); --color-fuchsia-700: var(--c-primary-dark); --color-fuchsia-800: var(--c-primary-dark); --color-fuchsia-900: var(--c-primary-dark); --color-fuchsia-950: var(--c-primary-dark);
-  --color-green-50: var(--c-success-bg); --color-green-100: var(--c-success-bg); --color-green-200: var(--c-success-bg); --color-green-300: var(--c-success); --color-green-400: var(--c-success); --color-green-500: var(--c-success); --color-green-600: var(--c-success); --color-green-700: var(--c-success); --color-green-800: var(--c-success); --color-green-900: var(--c-success); --color-green-950: var(--c-success);
-  --color-emerald-50: var(--c-success-bg); --color-emerald-100: var(--c-success-bg); --color-emerald-200: var(--c-success-bg); --color-emerald-300: var(--c-success); --color-emerald-400: var(--c-success); --color-emerald-500: var(--c-success); --color-emerald-600: var(--c-success); --color-emerald-700: var(--c-success); --color-emerald-800: var(--c-success); --color-emerald-900: var(--c-success); --color-emerald-950: var(--c-success);
-  --color-teal-50: var(--c-success-bg); --color-teal-100: var(--c-success-bg); --color-teal-200: var(--c-success-bg); --color-teal-300: var(--c-success); --color-teal-400: var(--c-success); --color-teal-500: var(--c-success); --color-teal-600: var(--c-success); --color-teal-700: var(--c-success); --color-teal-800: var(--c-success); --color-teal-900: var(--c-success); --color-teal-950: var(--c-success);
-  --color-lime-50: var(--c-success-bg); --color-lime-100: var(--c-success-bg); --color-lime-200: var(--c-success-bg); --color-lime-300: var(--c-success); --color-lime-400: var(--c-success); --color-lime-500: var(--c-success); --color-lime-600: var(--c-success); --color-lime-700: var(--c-success); --color-lime-800: var(--c-success); --color-lime-900: var(--c-success); --color-lime-950: var(--c-success);
-  --color-amber-50: var(--c-accent-soft); --color-amber-100: var(--c-accent-soft); --color-amber-200: var(--c-accent-soft); --color-amber-300: var(--c-accent); --color-amber-400: var(--c-accent); --color-amber-500: var(--c-accent); --color-amber-600: var(--c-accent); --color-amber-700: var(--c-accent-text); --color-amber-800: var(--c-accent-text); --color-amber-900: var(--c-accent-text); --color-amber-950: var(--c-accent-text);
-  --color-orange-50: var(--c-accent-soft); --color-orange-100: var(--c-accent-soft); --color-orange-200: var(--c-accent-soft); --color-orange-300: var(--c-accent); --color-orange-400: var(--c-accent); --color-orange-500: var(--c-accent); --color-orange-600: var(--c-accent); --color-orange-700: var(--c-accent-text); --color-orange-800: var(--c-accent-text); --color-orange-900: var(--c-accent-text); --color-orange-950: var(--c-accent-text);
-  --color-yellow-50: var(--c-accent-soft); --color-yellow-100: var(--c-accent-soft); --color-yellow-200: var(--c-accent-soft); --color-yellow-300: var(--c-accent); --color-yellow-400: var(--c-accent); --color-yellow-500: var(--c-accent); --color-yellow-600: var(--c-accent); --color-yellow-700: var(--c-accent-text); --color-yellow-800: var(--c-accent-text); --color-yellow-900: var(--c-accent-text); --color-yellow-950: var(--c-accent-text);
-  --color-red-50: var(--c-danger-bg); --color-red-100: var(--c-danger-bg); --color-red-200: var(--c-danger-bg); --color-red-300: var(--c-danger); --color-red-400: var(--c-danger); --color-red-500: var(--c-danger); --color-red-600: var(--c-danger); --color-red-700: var(--c-danger-dark); --color-red-800: var(--c-danger-dark); --color-red-900: var(--c-danger-dark); --color-red-950: var(--c-danger-dark);
-  --color-rose-50: var(--c-danger-bg); --color-rose-100: var(--c-danger-bg); --color-rose-200: var(--c-danger-bg); --color-rose-300: var(--c-danger); --color-rose-400: var(--c-danger); --color-rose-500: var(--c-danger); --color-rose-600: var(--c-danger); --color-rose-700: var(--c-danger-dark); --color-rose-800: var(--c-danger-dark); --color-rose-900: var(--c-danger-dark); --color-rose-950: var(--c-danger-dark);
-  --color-pink-50: var(--c-danger-bg); --color-pink-100: var(--c-danger-bg); --color-pink-200: var(--c-danger-bg); --color-pink-300: var(--c-danger); --color-pink-400: var(--c-danger); --color-pink-500: var(--c-danger); --color-pink-600: var(--c-danger); --color-pink-700: var(--c-danger-dark); --color-pink-800: var(--c-danger-dark); --color-pink-900: var(--c-danger-dark); --color-pink-950: var(--c-danger-dark);
-  --color-slate-50: var(--c-bg-soft); --color-slate-100: var(--c-border-soft); --color-slate-200: var(--c-border); --color-slate-300: var(--c-border-strong); --color-slate-400: var(--c-text-faint); --color-slate-500: var(--c-text-muted); --color-slate-600: var(--c-text-soft); --color-slate-700: var(--c-text-soft); --color-slate-800: var(--c-text); --color-slate-900: var(--c-text); --color-slate-950: var(--c-text);
-  --color-gray-50: var(--c-bg-soft); --color-gray-100: var(--c-border-soft); --color-gray-200: var(--c-border); --color-gray-300: var(--c-border-strong); --color-gray-400: var(--c-text-faint); --color-gray-500: var(--c-text-muted); --color-gray-600: var(--c-text-soft); --color-gray-700: var(--c-text-soft); --color-gray-800: var(--c-text); --color-gray-900: var(--c-text); --color-gray-950: var(--c-text);
-  --color-zinc-50: var(--c-bg-soft); --color-zinc-100: var(--c-border-soft); --color-zinc-200: var(--c-border); --color-zinc-300: var(--c-border-strong); --color-zinc-400: var(--c-text-faint); --color-zinc-500: var(--c-text-muted); --color-zinc-600: var(--c-text-soft); --color-zinc-700: var(--c-text-soft); --color-zinc-800: var(--c-text); --color-zinc-900: var(--c-text); --color-zinc-950: var(--c-text);
-  --color-neutral-50: var(--c-bg-soft); --color-neutral-100: var(--c-border-soft); --color-neutral-200: var(--c-border); --color-neutral-300: var(--c-border-strong); --color-neutral-400: var(--c-text-faint); --color-neutral-500: var(--c-text-muted); --color-neutral-600: var(--c-text-soft); --color-neutral-700: var(--c-text-soft); --color-neutral-800: var(--c-text); --color-neutral-900: var(--c-text); --color-neutral-950: var(--c-text);
-  --color-stone-50: var(--c-bg-soft); --color-stone-100: var(--c-border-soft); --color-stone-200: var(--c-border); --color-stone-300: var(--c-border-strong); --color-stone-400: var(--c-text-faint); --color-stone-500: var(--c-text-muted); --color-stone-600: var(--c-text-soft); --color-stone-700: var(--c-text-soft); --color-stone-800: var(--c-text); --color-stone-900: var(--c-text); --color-stone-950: var(--c-text);
-}
+
