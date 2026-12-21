@@ -21,6 +21,17 @@ export function apiError(error, fallback = "Request failed") {
 // Organizations
 export const listAllOrganizations = async () => list(await api.get(ORGS)); // Platform Owner only
 export const listMyMemberships = async () => list(await api.get(`${ORGS}/my-memberships`));
+/** ORG_* codes the caller holds in this organization. Someone without any gets 404, so that means none. */
+export const listMyOrganizationPermissions = async (id) => {
+    try {
+        return list(await api.get(`${ORGS}/${id}/my-permissions`));
+    } catch (error) {
+        if (error?.response?.status === 404) return [];
+        throw error;
+    }
+};
+export const getOrganizationActivity = async (id, { page = 0, size = 20 } = {}) =>
+    (await api.get(`${ORGS}/${id}/activity`, { params: { page, size } })).data;
 export const getOrganization = async (id) => (await api.get(`${ORGS}/${id}`)).data;
 export const createOrganization = async (body) => (await api.post(ORGS, body)).data;
 export const updateOrganization = async (id, body) => (await api.put(`${ORGS}/${id}`, body)).data;
@@ -50,6 +61,30 @@ export async function listOrganizationStores(organizationId) {
         throw error;
     }
 }
+
+/** Inactive stores of one organization. GET /stores has no organization filter, so its pages are filtered here. */
+export async function listInactiveStores(organizationId) {
+    const rows = [];
+    for (let page = 0, pages = 1; page < pages; page += 1) {
+        const { data } = await api.get("/stores", { params: { active: false, size: 100, page } });
+        rows.push(...(data.content || []));
+        pages = data.totalPages || 0;
+    }
+    return rows.filter((s) => s.organizationId != null && String(s.organizationId) === String(organizationId));
+}
+
+/** One page of the stores the caller may see, in any organization. status: ALL, ACTIVE or INACTIVE. */
+export const listStorePage = async ({ page = 0, size = 25, search = "", status = "ALL" }) =>
+    (
+        await api.get("/stores", {
+            params: { page, size, search: search || undefined, active: status === "ALL" ? undefined : status === "ACTIVE" },
+        })
+    ).data;
+
+/** Rows: { permissionCode, delegated, permissionActive }. */
+export const listStorePermissions = async (storeId) => list(await api.get(`/stores/${storeId}/permissions`));
+export const setStorePermission = (storeId, code, on) =>
+    api.put(`/stores/${storeId}/permissions/${encodeURIComponent(code)}/${on ? "grant" : "revoke"}`);
 
 const changingStores = async (request) => {
     const response = await request;

@@ -42,6 +42,7 @@ function UnifiedUsersPage() {
         accessibleStores,
         activeStoreId,
         hasPermission,
+        hasAnyPermission,
     } = useAuth();
 
     const flags = useMemo(
@@ -63,9 +64,9 @@ function UnifiedUsersPage() {
     const canCreateUser = isPlatformOwner || hasPermission?.("EMPLOYEES.CREATE") === true;
     const canUpdateUser = isPlatformOwner || isActivePrimaryAdmin || hasPermission?.("EMPLOYEES.UPDATE") === true;
     const canManageStoreAccess =
-        isPlatformOwner || isActivePrimaryAdmin || hasPermission?.("STORE_ACCESS.MANAGE") === true;
+        isPlatformOwner || isActivePrimaryAdmin || hasAnyPermission(["STORE_ACCESS.MANAGE", "ORG_STORE_ACCESS.MANAGE"]);
     const canAssignRoles =
-        isPlatformOwner || isActivePrimaryAdmin || hasPermission?.("ROLES.ASSIGN") === true;
+        isPlatformOwner || isActivePrimaryAdmin || hasAnyPermission(["ROLES.ASSIGN", "ORG_ROLES.ASSIGN"]);
 
     // Filters & server-side pagination state
     const [searchInput, setSearchInput] = useState("");
@@ -383,14 +384,6 @@ function UnifiedUsersPage() {
                     canUpdateUser={canUpdateUser}
                     canManageStoreAccess={canManageStoreAccess}
                     canAssignRoles={canAssignRoles}
-                    classicPagePath={
-                        // The old Platform Users page now redirects to Platform team, so the owner has no classic page.
-                        isPlatformOwner
-                            ? null
-                            : !flags.isSystemWorkspace && hasPermission?.("EMPLOYEES.VIEW")
-                              ? "/store/users"
-                              : null
-                    }
                     scopedStores={scopedStores}
                     scopedOrganizations={scopedOrganizations}
                     administeredOrganizations={administeredOrganizations}

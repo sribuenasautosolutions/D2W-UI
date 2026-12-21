@@ -4,7 +4,7 @@ import { apiError } from "../../../services/organizationService";
 import { extractFieldErrors } from "../../../services/userManagementService";
 import UserProfileForm from "../users/UserProfileForm";
 
-/** Name, email, phone and password, with anything else (such as a job) passed as children. */
+/** Name, email, phone and password, with anything else (such as a role) passed as children. */
 export default function AddPersonDialog({ title, submitLabel, onSubmit, onClose, children }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");

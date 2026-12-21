@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowLeft, ChevronDown, ChevronRight, LogOut, Menu, Store as StoreIcon, X } from "lucide-react";
+import { ChevronDown, ChevronRight, LogOut, Menu, X } from "lucide-react";
 
 // Dark-on-light logo for the light sidebar (the previous white logo was for the dark one).
 import logo from "../assets/logo.png";
 import { useAuth } from "../auth/AuthContext";
-import { NAVIGATION_SECTIONS, OWNER_PLATFORM_SECTIONS, STORE_MODE_ITEM_IDS } from "../config/navigationConfig";
+import { DAILY_WORK_ITEM_IDS, NAVIGATION_SECTIONS, OWNER_PLATFORM_SECTIONS, STORE_MODE_ITEM_IDS } from "../config/navigationConfig";
 import { resolveNavigation } from "../utils/navigationResolver";
-import { useOwnerOrganizations, useOwnerStoreSwitch } from "../utils/ownerWorkspace";
+import { isPlatformPath } from "../utils/ownerWorkspace";
 import useMediaQuery from "../utils/useMediaQuery";
 import "../owner/components/Sidebar.css";
 
@@ -22,18 +22,14 @@ function readSavedCollapsed() {
 /**
  * Left navigation for every dashboard workspace.
  * - Platform Owner, no store open: the small Platform menu (OWNER_PLATFORM_SECTIONS).
- * - Platform Owner inside a store: store header, "Back to Platform", then only the store's daily-work
- *   items, with the same visibility rules as before.
+ * - Platform Owner inside a store: only the store's daily-work items, with the same visibility rules as
+ *   before. The store's name and "Back to Platform" are in OwnerStoreBar above the page.
  * - Everyone else: the menu exactly as before (NAVIGATION_SECTIONS).
  * Under 1024px the sidebar is a drawer opened from the top bar's menu button.
  */
-const OWNER_PLATFORM_PATHS = OWNER_PLATFORM_SECTIONS.flatMap((section) => section.items.map((item) => item.to));
-
 function GlobalSidebar() {
     const { user, permissions, activeStoreId, platformScope, accessibleStores, logoutSession } = useAuth();
     const location = useLocation();
-    const ownerOrganizations = useOwnerOrganizations();
-    const { backToPlatform } = useOwnerStoreSwitch();
 
     const auth = useMemo(
         () => ({ user, permissions, activeStoreId, platformScope, accessibleStores }),
@@ -46,9 +42,7 @@ function GlobalSidebar() {
     );
     // A Platform page (Home, Organizations, Platform team, ...) always shows the Platform menu,
     // even while a store is still selected, so the menu matches the page being shown.
-    const onPlatformPage = OWNER_PLATFORM_PATHS.some(
-        (path) => location.pathname === path || location.pathname.startsWith(`${path}/`)
-    );
+    const onPlatformPage = isPlatformPath(location.pathname);
     const ownerPlatformMode = flags.isPlatformOwner && (!flags.canAccessOperationalStore || onPlatformPage);
     const ownerStoreMode = flags.isPlatformOwner && flags.canAccessOperationalStore && !onPlatformPage;
 
@@ -61,13 +55,6 @@ function GlobalSidebar() {
         }
         return regularSections;
     }, [ownerPlatformMode, ownerStoreMode, regularSections, auth, location]);
-
-    const openStore = ownerStoreMode
-        ? (accessibleStores || []).find((s) => Number(s.id) === Number(activeStoreId))
-        : null;
-    const openStoreOrganization = openStore
-        ? ownerOrganizations.find((o) => String(o.id) === String(openStore.organizationId))
-        : null;
 
     const [openGroups, setOpenGroups] = useState({});
     const isDrawer = useMediaQuery("(max-width: 1023px)");
@@ -177,7 +164,7 @@ function GlobalSidebar() {
     // Descriptive label only: never used for authorization or routing.
     const roleLabel = flags.isPlatformOwner ? "Platform Owner" : user?.role || "User";
 
-    const hasDailyWork = sections.some((section) => section.items.some((item) => STORE_MODE_ITEM_IDS.includes(item.id)));
+    const hasDailyWork = sections.some((section) => section.items.some((item) => DAILY_WORK_ITEM_IDS.includes(item.id)));
     let menuNotice = "";
     if (ownerStoreMode && !hasDailyWork) {
         menuNotice = "Your account has no daily-work permissions in this store.";
@@ -213,32 +200,6 @@ function GlobalSidebar() {
                         </button>
                     )}
                 </div>
-
-                {ownerStoreMode && (
-                    <div className="sidebar__store">
-                        <button
-                            type="button"
-                            className="sidebar__back"
-                            onClick={() => {
-                                closeAfterChoice();
-                                backToPlatform(openStore?.organizationId);
-                            }}
-                            title={rail ? "Back to Platform" : undefined}
-                        >
-                            <ArrowLeft size={16} aria-hidden="true" />
-                            {!rail && <span>Back to Platform</span>}
-                        </button>
-                        {!rail && (
-                            <div className="sidebar__store-name">
-                                <StoreIcon size={16} aria-hidden="true" />
-                                <span>
-                                    <small>{openStoreOrganization?.name || "Organization"}</small>
-                                    {openStore?.storeName || "Store"}
-                                </span>
-                            </div>
-                        )}
-                    </div>
-                )}
 
                 <nav className="sidebar__nav">
                     {sections.map((section, sectionIndex) => (

@@ -4,6 +4,7 @@ import Button from "../../../components/ui/Button";
 import Dialog from "../../../components/ui/Dialog";
 import FormField from "../../../components/ui/FormField";
 import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
+import useConfirm from "../../../components/ui/useConfirm";
 import { apiError, listOrganizationStores } from "../../../services/organizationService";
 import { listStoreRoles, setUpStore } from "../../../services/peopleSetupService";
 import {
@@ -11,10 +12,13 @@ import {
     deactivateAssignment,
     getUserAssignments,
     getUserStoreAccess,
+    giveRoleError,
     grantUserStoreAccess,
     listRoles,
+    revokeUserStoreAccess,
 } from "../../../services/userManagementService";
 import { formatRoleName } from "../platformAdmins/formatRoleName";
+import { removeStoreAccessQuestion } from "./storeAccessQuestion";
 import useLoad from "./useLoad";
 
 /** Store roles the caller may hand out in one store: the owner's visit also creates Manager/Employee. */
@@ -47,14 +51,24 @@ function StoreRoleAdder({ organization, store, isPlatformOwner, taken, busy, onA
 
 /**
  * A member's stores and roles inside this organization, and (when allowed) changing them:
- * give store access, add a store role, remove a role. Uses only existing endpoints:
- * POST /access-control/users/{id}/stores/{storeId}, POST /access-control/assignments,
+ * give or remove store access, add a store role, remove a role. Uses only existing endpoints:
+ * PUT and DELETE /access-control/users/{id}/stores/{storeId}, POST /access-control/assignments,
  * PUT /access-control/assignments/{id}/deactivate. The backend still checks every change.
  * Anything outside this organization is left out.
  */
-export default function MemberAccessDialog({ organization, member, onClose, canManage = false, isPlatformOwner = false, onChanged }) {
+export default function MemberAccessDialog({
+    organization,
+    member,
+    onClose,
+    canGiveStores = false,
+    canGiveRoles = false,
+    canManageOrganizationRoles = false,
+    isPlatformOwner = false,
+    onChanged,
+}) {
     const [busy, setBusy] = useState(false);
     const [grantStoreId, setGrantStoreId] = useState("");
+    const [confirm, confirmDialog] = useConfirm();
 
     const load = useCallback(async () => {
         const [stores, access, assignments, roles] = await Promise.all([
@@ -93,7 +107,7 @@ export default function MemberAccessDialog({ organization, member, onClose, canM
     }, [organization.id, member.userId]);
     const { data, loading, error, reload } = useLoad(load, "Unable to load this member's access");
 
-    const run = async (action, success) => {
+    const run = async (action, success, describe = (e) => apiError(e, "That change was not saved")) => {
         setBusy(true);
         try {
             await action();
@@ -101,14 +115,24 @@ export default function MemberAccessDialog({ organization, member, onClose, canM
             reload();
             onChanged?.();
         } catch (e) {
-            toast.error(apiError(e, "That change was not saved"));
+            toast.error(describe(e));
         } finally {
             setBusy(false);
         }
     };
 
+    const removeStore = async (store) => {
+        if (await confirm(removeStoreAccessQuestion(member.userName, store.name))) {
+            run(() => revokeUserStoreAccess(member.userId, store.id), "Store access removed");
+        }
+    };
+
     const orgActive = organization.isActive !== false;
-    const editable = canManage && orgActive && member.status === "ACTIVE";
+    const editable = orgActive && member.status === "ACTIVE";
+    const storesEditable = editable && canGiveStores;
+    const rolesEditable = editable && canGiveRoles;
+    // Only the Platform Owner and the Primary Admin may take an organization role away.
+    const canRemove = (r) => (r.storeId ? rolesEditable : editable && canManageOrganizationRoles);
 
     return (
         <Dialog
@@ -125,11 +149,22 @@ export default function MemberAccessDialog({ organization, member, onClose, canM
                 <>
                     <strong>Store access</strong>
                     {data.stores.length ? (
-                        <ul className="org-list">{data.stores.map((s) => <li key={s.id}>{s.name}</li>)}</ul>
+                        <ul className="org-list">
+                            {data.stores.map((s) => (
+                                <li key={s.id}>
+                                    <span>{s.name}</span>
+                                    {storesEditable && (
+                                        <Button small variant="secondary" disabled={busy} onClick={() => removeStore(s)}>
+                                            Remove access
+                                        </Button>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
                     ) : (
                         <p className="org-muted">No store in this organization</p>
                     )}
-                    {editable && data.storesWithoutAccess.length > 0 && (
+                    {storesEditable && data.storesWithoutAccess.length > 0 && (
                         <div className="org-actions">
                             <FormField label="Give access to a store" as="select" value={grantStoreId} onChange={(e) => setGrantStoreId(e.target.value)}>
                                 <option value="">Choose a store</option>
@@ -160,7 +195,7 @@ export default function MemberAccessDialog({ organization, member, onClose, canM
                                     <span>{r.name}</span>
                                     <span className="org-actions">
                                         <span className="org-muted">{r.where}</span>
-                                        {editable && (
+                                        {canRemove(r) && (
                                             <Button
                                                 small
                                                 variant="secondary"
@@ -178,7 +213,7 @@ export default function MemberAccessDialog({ organization, member, onClose, canM
                         <p className="org-muted">No role in this organization</p>
                     )}
 
-                    {editable &&
+                    {rolesEditable &&
                         data.stores.map((store) => (
                             <StoreRoleAdder
                                 key={store.id}
@@ -188,15 +223,16 @@ export default function MemberAccessDialog({ organization, member, onClose, canM
                                 busy={busy}
                                 taken={new Set(data.roles.filter((r) => String(r.storeId) === String(store.id)).map((r) => String(r.roleId)))}
                                 onAdd={(roleId, done) =>
-                                    run(() => assignRole({ userId: member.userId, roleId: Number(roleId), storeId: Number(store.id) }), "Role added").then(done)
+                                    run(() => assignRole({ userId: member.userId, roleId: Number(roleId), storeId: Number(store.id) }), "Role added", giveRoleError).then(done)
                                 }
                             />
                         ))}
-                    {editable && !data.stores.length && (
+                    {rolesEditable && !data.stores.length && (
                         <p className="org-muted">Give access to a store first, then add a role in it.</p>
                     )}
                 </>
             )}
+            {confirmDialog}
         </Dialog>
     );
 }

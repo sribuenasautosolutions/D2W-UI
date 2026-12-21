@@ -1,173 +1,111 @@
 import { useCallback, useState } from "react";
 import toast from "react-hot-toast";
-import api from "../../../services/api";
 import Button from "../../../components/ui/Button";
-import DataTable from "../../../components/ui/DataTable";
-import useConfirm from "../../../components/ui/useConfirm";
-import { apiError, listOrganizationStores, listPermissionCatalogue } from "../../../services/organizationService";
-import StatusBadge from "../platformAdmins/StatusBadge";
-import PermissionGrid from "../roles/PermissionGrid";
-import RoleFormDrawer from "../roles/RoleFormDrawer";
-import { permissionsForScope, words } from "../roles/roleLabels";
-import "../roles/roles.css";
+import Dialog from "../../../components/ui/Dialog";
+import FormField from "../../../components/ui/FormField";
+import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
+import { apiError, listMembers } from "../../../services/organizationService";
+import { assignRole } from "../../../services/userManagementService";
+import RolesPanel from "../roles/RolesPanel";
+import { isStandardRole, words } from "../roles/roleLabels";
 import useLoad from "./useLoad";
-import DelegationsSection from "./DelegationsSection";
 
-/**
- * STORE roles of this organization's stores only (roles of any other store are filtered out), picked by
- * name; the permission table opens only under "Customize". Delegations (admin authority grants) follow.
- */
-export default function RolesTab({ organization, isPlatformOwner, hasPermission, canViewDelegations = false }) {
-    const canCreate = isPlatformOwner || hasPermission("ROLES.CREATE");
-    const canUpdate = isPlatformOwner || hasPermission("ROLES.UPDATE");
-    const [confirm, confirmDialog] = useConfirm();
-    const [selectedId, setSelectedId] = useState(null);
-    const [form, setForm] = useState(null); // { role? }
+/** Gives one organization role to an active member. The Primary Admin already holds all of it. */
+function GiveRoleDialog({ organization, role, onClose, onDone }) {
+    const load = useCallback(() => listMembers(organization.id), [organization.id]);
+    const { data, loading, error, reload } = useLoad(load, "Unable to load members");
+    const [userId, setUserId] = useState("");
     const [busy, setBusy] = useState(false);
-    const [customizing, setCustomizing] = useState(false);
+    const [problem, setProblem] = useState("");
+    const members = (data || []).filter((m) => m.status === "ACTIVE" && !m.isPrimaryAdmin);
+    const standard = isStandardRole(role);
 
-    const load = useCallback(async () => {
-        const [stores, roles, permissions] = await Promise.all([
-            listOrganizationStores(organization.id),
-            api.get("/access-control/roles").then((r) => (Array.isArray(r.data) ? r.data : [])),
-            listPermissionCatalogue(),
-        ]);
-        const storeIds = new Set(stores.map((s) => String(s.id)));
-        return {
-            stores,
-            roles: roles.filter((r) => r.scope === "STORE" && storeIds.has(String(r.storeId))),
-            permissions: permissions.filter((p) => p && (p.active ?? p.isActive) !== false),
-        };
-    }, [organization.id]);
-    const { data, loading, error, reload } = useLoad(load, "Unable to load roles");
-    const { stores = [], roles = [], permissions = [] } = data || {};
-
-    const storeName = (storeId) => stores.find((s) => String(s.id) === String(storeId))?.storeName || `Store #${storeId}`;
-    const selected = roles.find((r) => r.id === selectedId) || null;
-
-    const changeStatus = async (role) => {
-        const action = role.active ? "deactivate" : "activate";
-        const yes = await confirm({
-            title: `${role.active ? "Deactivate" : "Activate"} ${words(role.name)}?`,
-            confirmLabel: role.active ? "Deactivate" : "Activate",
-            danger: role.active,
-        });
-        if (!yes) return;
+    const save = async () => {
         setBusy(true);
+        setProblem("");
         try {
-            await api.put(`/access-control/roles/${role.id}/${action}`);
-            toast.success(`Role ${action}d`);
-            reload();
+            await assignRole({ userId, roleId: role.id, storeId: null });
+            toast.success(standard ? "Organization Admin appointed" : "Role given");
+            onDone();
         } catch (requestError) {
-            toast.error(apiError(requestError, "Unable to update role status"));
-        } finally {
+            setProblem(apiError(requestError, "Unable to give this role"));
             setBusy(false);
         }
     };
 
-    // Everything a store role can hold, plus anything this one holds that the catalogue no longer lists.
-    const gridPermissions = (role) => {
-        const offered = permissionsForScope(permissions, "STORE");
-        const known = new Set(offered.map((p) => p.code));
-        return [...offered, ...(role.permissions || []).filter((code) => !known.has(code)).map((code) => ({ code }))];
-    };
-
-    const columns = [
-        {
-            key: "name",
-            header: "Role",
-            render: (r) => (
+    return (
+        <Dialog
+            title={standard ? "Appoint Organization Admin" : `Give ${words(role.name)} to a member`}
+            onClose={busy ? undefined : onClose}
+            footer={
                 <>
-                    <strong>{words(r.name)}</strong>
-                    <span className="ui-table__sub">{storeName(r.storeId)}</span>
+                    <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
+                    <Button onClick={save} loading={busy} disabled={!userId}>{standard ? "Appoint" : "Give role"}</Button>
                 </>
-            ),
-        },
-        { key: "permissions", header: "Permissions", align: "right", render: (r) => <span className="ui-num">{r.permissions?.length || 0}</span> },
-        { key: "users", header: "People", align: "right", render: (r) => <span className="ui-num">{r.assignedUserCount ?? 0}</span> },
-        { key: "active", header: "Status", render: (r) => <StatusBadge status={r.active ? "ACTIVE" : "INACTIVE"} /> },
-        {
-            key: "view",
-            header: "",
-            align: "right",
-            render: (r) => (
-                <Button
-                    small
-                    variant="secondary"
-                    aria-expanded={r.id === selectedId}
-                    onClick={() => {
-                        setCustomizing(false);
-                        setSelectedId(r.id === selectedId ? null : r.id);
-                    }}
-                >
-                    {r.id === selectedId ? "Close" : "Open"}
-                </Button>
-            ),
-        },
-    ];
+            }
+        >
+            {loading ? (
+                <LoadingState message="Loading members…" />
+            ) : error ? (
+                <ErrorState message={error} onRetry={reload} />
+            ) : members.length ? (
+                <>
+                    <p className="org-muted">This role covers every store of {organization.name}.</p>
+                    <FormField label="Member" as="select" value={userId} onChange={(e) => setUserId(e.target.value)}>
+                        <option value="">Choose a member</option>
+                        {members.map((m) => <option key={m.userId} value={String(m.userId)}>{m.userName || `User #${m.userId}`}</option>)}
+                    </FormField>
+                    {problem && <p className="org-error" role="alert">{problem}</p>}
+                </>
+            ) : (
+                <p className="org-muted">No other active member yet. Add the person under Members first.</p>
+            )}
+        </Dialog>
+    );
+}
+
+/**
+ * ORGANIZATION roles of this organization only. Store roles are under Stores, one store at a time.
+ * Only the Platform Owner and the organization's Primary Admin may change or give them.
+ */
+export default function RolesTab({ organization, isPlatformOwner, access }) {
+    const [giving, setGiving] = useState(null);
+    const [version, setVersion] = useState(0);
+    const canManage = access.canManageOrganizationRoles && organization.isActive !== false;
 
     return (
         <div className="org-stack">
-            <div className="org-bar">
-                <p className="org-muted">Store roles. A role can only use what its store is allowed (Stores tab, Permissions).</p>
-                {canCreate && <Button disabled={!stores.length} onClick={() => setForm({})}>Create role</Button>}
-            </div>
-
-            <DataTable
-                label={`Roles of ${organization.name}`}
-                columns={columns}
-                rows={roles}
-                loading={loading}
-                error={error}
-                onRetry={reload}
-                emptyMessage={stores.length ? "No store roles yet." : "Add a store before creating roles."}
-            />
-
-            {selected && (
-                <section className="org-stack" aria-label={words(selected.name)}>
-                    <div className="org-bar">
-                        <strong>{words(selected.name)} · {storeName(selected.storeId)}</strong>
-                        <span className="org-actions">
-                            <Button small variant="secondary" aria-expanded={customizing} onClick={() => setCustomizing((v) => !v)}>
-                                {customizing ? "Hide permissions" : "Customize"}
-                            </Button>
-                        {canUpdate && (
-                            <>
-                                <Button small variant="secondary" onClick={() => setForm({ role: selected })}>Edit</Button>
-                                <Button small variant="secondary" disabled={busy} onClick={() => changeStatus(selected)}>
-                                    {selected.active ? "Deactivate" : "Activate"}
-                                </Button>
-                            </>
-                        )}
-                        </span>
-                    </div>
-                    <p className="org-muted">
-                        {selected.permissions?.length || 0} permissions. People with this role get exactly these permissions in {storeName(selected.storeId)}.
-                    </p>
-                    {customizing && <PermissionGrid permissions={gridPermissions(selected)} selected={selected.permissions || []} />}
-                </section>
-            )}
-
-            {canViewDelegations && <DelegationsSection organization={organization} />}
-
-            {form && (
-                <RoleFormDrawer
-                    storeOnly
-                    role={form.role}
-                    roles={roles}
-                    permissions={permissions}
-                    stores={stores}
-                    organizations={[]}
+            {access.canViewOrganizationRoles && (
+                <RolesPanel
+                    scope="ORGANIZATION"
+                    organizationId={organization.id}
+                    place={organization.name}
                     isPlatformOwner={isPlatformOwner}
-                    storeLoadError=""
-                    onClose={() => setForm(null)}
-                    onSaved={() => {
-                        setForm(null);
-                        reload();
+                    canCreate={canManage}
+                    canUpdate={canManage}
+                    version={version}
+                    intro={`These roles cover all of ${organization.name}. To take one away, open Members, then Access.`}
+                    emptyMessage="The standard Organization Admin role appears here once the organization has it."
+                    roleActions={(role) =>
+                        canManage && role.active && (
+                            <Button onClick={() => setGiving(role)}>
+                                {isStandardRole(role) ? "Appoint Organization Admin" : "Give to a member"}
+                            </Button>
+                        )
+                    }
+                />
+            )}
+            {giving && (
+                <GiveRoleDialog
+                    organization={organization}
+                    role={giving}
+                    onClose={() => setGiving(null)}
+                    onDone={() => {
+                        setGiving(null);
+                        setVersion((v) => v + 1);
                     }}
                 />
             )}
-            {confirmDialog}
         </div>
     );
 }

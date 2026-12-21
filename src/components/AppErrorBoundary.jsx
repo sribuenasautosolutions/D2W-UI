@@ -12,10 +12,10 @@ const boxStyle = {
     maxWidth: 520,
     margin: "64px auto",
     padding: "24px",
-    border: "1px solid rgba(23, 23, 23, 0.1)",
+    border: "1px solid var(--c-border)",
     borderRadius: 12,
-    background: "#ffffff",
-    color: "#171717",
+    background: "var(--c-surface)",
+    color: "var(--c-text)",
     fontSize: 14,
     lineHeight: "20px",
 };
@@ -24,10 +24,10 @@ const buttonStyle = {
     height: 36,
     padding: "0 16px",
     marginRight: 8,
-    border: "1px solid rgba(23, 23, 23, 0.14)",
+    border: "1px solid var(--c-border-strong)",
     borderRadius: 8,
-    background: "#ffffff",
-    color: "#171717",
+    background: "var(--c-surface)",
+    color: "var(--c-text)",
     font: "inherit",
     cursor: "pointer",
 };
@@ -66,7 +66,7 @@ class ErrorBoundaryCore extends Component {
                 <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 8 }}>
                     {chunkError ? "This page could not be loaded" : "Something went wrong on this page"}
                 </div>
-                <p style={{ margin: "0 0 16px", color: "#525252" }}>
+                <p style={{ margin: "0 0 16px", color: "var(--c-text-soft)" }}>
                     {chunkError
                         ? "A newer version of the app may have been released, or the connection dropped. Reload to continue."
                         : "Try again, or reload if the problem continues."}

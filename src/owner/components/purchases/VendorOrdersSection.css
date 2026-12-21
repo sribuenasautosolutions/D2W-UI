@@ -3,17 +3,17 @@
    ============================================================ */
 
 .vendor-orders {
-  --vo-border: #CBD5E1;
-  --vo-border-soft: #E2E8F0;
-  --vo-ink: #0F172A;
-  --vo-text: #334155;
-  --vo-muted: #64748B;
-  --vo-faint: #94A3B8;
-  --vo-primary: #2563EB;
-  --vo-primary-dark: #1D4ED8;
-  --vo-primary-soft: #DBEAFE;
-  --vo-surface: #FFFFFF;
-  --vo-canvas: #F8FAFC;
+  --vo-border: var(--c-border-strong);
+  --vo-border-soft: var(--c-border);
+  --vo-ink: var(--c-text);
+  --vo-text: var(--c-text-soft);
+  --vo-muted: var(--c-text-muted);
+  --vo-faint: var(--c-text-faint);
+  --vo-primary: var(--c-primary);
+  --vo-primary-dark: var(--c-primary-dark);
+  --vo-primary-soft: var(--c-primary-soft);
+  --vo-surface: var(--c-surface);
+  --vo-canvas: var(--c-bg-soft);
 
   color: var(--vo-ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter",
@@ -128,7 +128,7 @@
 .vendor-orders__controls input:focus,
 .vendor-orders__controls select:focus {
   border-color: var(--vo-primary);
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-primary) 18%, transparent);
 }
 
 /* ---------- Buttons ---------- */
@@ -165,7 +165,7 @@
 .vendor-orders__controls .vendor-orders__refresh {
   width: 38px;
   padding: 0;
-  color: #475569;
+  color: var(--c-text-soft);
 }
 
 .vendor-orders__refresh svg {
@@ -184,13 +184,13 @@
 .vendor-orders__controls .vendor-orders__export {
   background: var(--vo-primary);
   border-color: var(--vo-primary);
-  color: #FFFFFF;
+  color: var(--c-on-primary);
 }
 
 .vendor-orders__controls .vendor-orders__export:hover:not(:disabled) {
   background: var(--vo-primary-dark);
   border-color: var(--vo-primary-dark);
-  color: #FFFFFF;
+  color: var(--c-on-primary);
 }
 
 /* ============ Compact KPI grid (fixed-size cards) ============ */
@@ -215,8 +215,8 @@
   border-radius: 8px;
 }
 
-.vendor-orders__metric--green { --accent: #15803D; --accent-soft: #DCFCE7; }
-.vendor-orders__metric--amber { --accent: #B45309; --accent-soft: #FEF3C7; }
+.vendor-orders__metric--green { --accent: var(--c-success-text); --accent-soft: var(--c-success-bg); }
+.vendor-orders__metric--amber { --accent: var(--c-warning-text); --accent-soft: var(--c-warning-bg); }
 
 .vendor-orders__metric-icon {
   width: 38px;
@@ -359,7 +359,7 @@
 
 .vendor-orders tbody tr:hover,
 .vendor-orders tbody tr:hover td {
-  background: #EEF4FF;
+  background: var(--c-primary-soft);
 }
 
 .vendor-orders tbody tr.static-row:hover,
@@ -391,8 +391,8 @@
   display: inline-block;
   padding: 3px 10px;
   border-radius: 999px;
-  background: #FEF3C7;
-  color: #92400E;
+  background: var(--c-warning-bg);
+  color: var(--c-warning-text);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -401,19 +401,19 @@
 }
 
 .vendor-order-status.cancelled {
-  background: #FEE2E2;
-  color: #991B1B;
+  background: var(--c-danger-bg);
+  color: var(--c-danger-text);
 }
 .vendor-order-status.completed,
 .vendor-order-status.delivered,
 .vendor-order-status.fulfilled {
-  background: #DCFCE7;
-  color: #166534;
+  background: var(--c-success-bg);
+  color: var(--c-success-text);
 }
 .vendor-order-status.in_progress,
 .vendor-order-status.processing {
-  background: #DBEAFE;
-  color: #1E40AF;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
 }
 
 /* ============ Empty state / Error ============ */
@@ -463,9 +463,9 @@
 .vendor-orders__error {
   margin: 0;
   padding: 10px 14px;
-  background: #FEE2E2;
-  color: #991B1B;
-  border-left: 3px solid #DC2626;
+  background: var(--c-danger-bg);
+  color: var(--c-danger-text);
+  border-left: 3px solid var(--c-danger);
   border-radius: 6px;
   font-size: 13px;
   font-weight: 600;

@@ -1,93 +1,60 @@
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import Button from "../components/ui/Button";
+import { PageSkeleton } from "../components/ui/StateViews";
 import { resolveWorkspaceHome } from "../utils/navigationResolver";
+import { useOwnerStoreSwitch } from "../utils/ownerWorkspace";
+import "./AccessPages.css";
 
 function UnauthorizedPage() {
     const navigate = useNavigate();
-    const { user, logoutSession, permissions, activeStoreId, platformScope, accessibleStores } = useAuth();
+    const {
+        user, logoutSession, permissions, activeStoreId, platformScope, accessibleStores,
+        permissionsLoading, scopeLoading, storesLoading,
+    } = useAuth();
+    const { backToPlatform } = useOwnerStoreSwitch();
 
-    const handleLogoutAndLogin = () => {
-        logoutSession();
-        navigate("/login");
-    };
+    if (!user) return <Navigate to="/login" replace />;
+    // Until access is loaded nobody can be told that they have none.
+    if (permissionsLoading || scopeLoading || storesLoading) return <PageSkeleton />;
 
-    const handleReturnHome = () => {
-        if (!user) {
-            navigate("/login");
-            return;
-        }
-        // Same permission- and scope-based resolver as login (no role-name matching): every destination
-        // it returns satisfies its route guard, so this cannot bounce back here through a wrong guess.
-        navigate(resolveWorkspaceHome({ user, permissions, activeStoreId, platformScope, accessibleStores }));
-    };
+    // Same permission- and scope-based resolver as login. "/unauthorized" here means this account has
+    // no page to return to, so a return button would only lead back to this page.
+    const home = resolveWorkspaceHome({ user, permissions, activeStoreId, platformScope, accessibleStores });
+    const hasHome = home !== "/unauthorized" && home !== "/choose-store";
+    const canChooseStore = user.platformOwner !== true && accessibleStores.length > 1;
+
+    const openStore = accessibleStores.find((s) => Number(s.id) === Number(activeStoreId));
+    const ownerInStore = user.platformOwner === true && activeStoreId != null;
+
+    let message = "You do not have permission to view this page.";
+    if (ownerInStore) {
+        message = `Your role in ${openStore?.storeName || "this store"} does not include this page. Go back to Platform to change your role there.`;
+    } else if (!hasHome) {
+        if (activeStoreId == null && canChooseStore) message = "Choose a store to see what you can do there.";
+        else if (activeStoreId != null) message = "You have no role in this store yet. Ask your admin to give you one.";
+        else message = "Your account has no store or role yet. Ask your admin to set it up.";
+    }
 
     return (
-        <div
-            style={{
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                height: "100vh",
-                flexDirection: "column",
-                background: "#f8fafc",
-                fontFamily: "Inter, -apple-system, sans-serif"
-            }}
-        >
-            <h1
-                style={{
-                    fontSize: "80px",
-                    fontWeight: "800",
-                    color: "#dc2626",
-                    margin: 0
-                }}
-            >
-                403
-            </h1>
-
-            <h2 style={{ fontSize: "24px", color: "#1e293b", margin: "10px 0 6px" }}>
-                Access Denied
-            </h2>
-
-            <p style={{ color: "#64748b", margin: "0 0 24px", fontSize: "15px" }}>
-                You do not have permission to view this page or resource.
-            </p>
-
-            <div style={{ display: "flex", gap: "12px" }}>
-                <button
-                    type="button"
-                    onClick={handleReturnHome}
-                    style={{
-                        background: "#0ea5e9",
-                        color: "white",
-                        padding: "11px 20px",
-                        borderRadius: "8px",
-                        border: "none",
-                        fontWeight: "600",
-                        fontSize: "14px",
-                        cursor: "pointer"
-                    }}
-                >
-                    Return to My Workspace
-                </button>
-
-                <button
-                    type="button"
-                    onClick={handleLogoutAndLogin}
-                    style={{
-                        background: "#ef4444",
-                        color: "white",
-                        padding: "11px 20px",
-                        borderRadius: "8px",
-                        border: "none",
-                        fontWeight: "600",
-                        fontSize: "14px",
-                        cursor: "pointer"
-                    }}
-                >
-                    Logout & Switch User
-                </button>
-            </div>
-        </div>
+        <main className="access-page">
+            <section className="access-card" aria-labelledby="access-denied-title">
+                <header>
+                    <h1 id="access-denied-title" className="access-card__title">Access denied</h1>
+                    <p className="access-card__text">{message}</p>
+                </header>
+                <div className="access-card__actions">
+                    {ownerInStore && <Button onClick={() => backToPlatform(openStore?.organizationId)}>Back to Platform</Button>}
+                    {hasHome && !ownerInStore && <Button onClick={() => navigate(home, { replace: true })}>Return to my workspace</Button>}
+                    {canChooseStore && (
+                        <Button variant={hasHome ? "secondary" : "primary"} onClick={() => navigate("/choose-store")}>
+                            {activeStoreId == null ? "Choose a store" : "Choose another store"}
+                        </Button>
+                    )}
+                    <Button variant="secondary" onClick={logoutSession}>Sign out</Button>
+                </div>
+            </section>
+        </main>
     );
 }
 

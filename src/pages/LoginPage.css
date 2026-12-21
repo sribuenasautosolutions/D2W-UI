@@ -56,7 +56,7 @@ body,
     background:
         radial-gradient(
             circle at 75% 45%,
-            rgba(147, 197, 253, 0.10),
+            color-mix(in srgb, var(--c-primary) 10%, transparent),
             transparent 38%
         );
 
@@ -163,9 +163,9 @@ body,
     background:
         linear-gradient(
             90deg,
-            rgba(147, 197, 253, 0.25),
-            #60a5fa,
-            rgba(147, 197, 253, 0.25)
+            color-mix(in srgb, var(--c-primary) 25%, transparent),
+            var(--c-primary),
+            color-mix(in srgb, var(--c-primary) 25%, transparent)
         );
 }
 
@@ -209,7 +209,7 @@ body,
 .login-title {
     margin: 0 0 var(--sp-2);
 
-    color: #f8fafc;
+    color: var(--c-border);
 
     font-size: clamp(28px, 2.8vw, 38px);
 
@@ -284,14 +284,14 @@ body,
 
     padding: var(--sp-3) var(--sp-3);
 
-    border: 1px solid rgba(248, 113, 113, 0.55);
+    border: 1px solid color-mix(in srgb, var(--c-danger) 55%, transparent);
 
     border-radius: 0;
 
     background:
-        rgba(127, 29, 29, 0.35);
+        color-mix(in srgb, var(--c-danger) 35%, transparent);
 
-    color: #fecaca;
+    color: var(--c-danger-bg);
 
     font-size: 13px;
 
@@ -327,7 +327,7 @@ body,
 
     margin-bottom: var(--sp-2);
 
-    color: #e2e8f0;
+    color: var(--c-border);
 
     font-size: 13px;
 
@@ -353,7 +353,7 @@ body,
     background:
         rgba(20, 35, 50, 0.34);
 
-    color: #f8fafc;
+    color: var(--c-border);
 
     font-family: inherit;
 
@@ -406,14 +406,14 @@ body,
    ========================================================= */
 
 .login-input:focus {
-    border-color: #60a5fa;
+    border-color: var(--c-primary);
 
     background:
         rgba(22, 40, 58, 0.54);
 
     box-shadow:
-        0 0 0 2px rgba(96, 165, 250, 0.16),
-        0 0 18px rgba(59, 130, 246, 0.12);
+        0 0 0 2px color-mix(in srgb, var(--c-primary) 16%, transparent),
+        0 0 18px color-mix(in srgb, var(--c-primary) 12%, transparent);
 
     transform: translateY(-1px);
 }
@@ -476,7 +476,7 @@ body,
 
 
 .password-toggle:hover {
-    color: #ffffff;
+    color: var(--c-on-primary);
 
     transform:
         translateY(-50%)
@@ -487,7 +487,7 @@ body,
 .password-toggle:focus {
     outline: none;
 
-    color: #93c5fd;
+    color: var(--c-primary-soft);
 }
 
 
@@ -506,18 +506,18 @@ body,
 
     overflow: hidden;
 
-    border: 1px solid rgba(147, 197, 253, 0.40);
+    border: 1px solid color-mix(in srgb, var(--c-primary) 40%, transparent);
 
     border-radius: 0;
 
     background:
         linear-gradient(
             135deg,
-            rgba(59, 130, 246, 0.96),
-            rgba(37, 99, 235, 0.96)
+            color-mix(in srgb, var(--c-primary) 96%, transparent),
+            color-mix(in srgb, var(--c-primary) 96%, transparent)
         );
 
-    color: #ffffff;
+    color: var(--c-on-primary);
 
     font-family: inherit;
 
@@ -530,7 +530,7 @@ body,
     cursor: pointer;
 
     box-shadow:
-        0 8px 22px rgba(37, 99, 235, 0.25);
+        0 8px 22px color-mix(in srgb, var(--c-primary) 25%, transparent);
 
     transition:
         background 0.2s ease,
@@ -582,12 +582,12 @@ body,
     background:
         linear-gradient(
             135deg,
-            #60a5fa,
-            #2563eb
+            var(--c-primary),
+            var(--c-primary)
         );
 
     box-shadow:
-        0 12px 28px rgba(37, 99, 235, 0.38);
+        0 12px 28px color-mix(in srgb, var(--c-primary) 38%, transparent);
 
     transform: translateY(-2px);
 }
@@ -601,7 +601,7 @@ body,
     transform: translateY(0);
 
     box-shadow:
-        0 5px 15px rgba(37, 99, 235, 0.22);
+        0 5px 15px color-mix(in srgb, var(--c-primary) 22%, transparent);
 }
 
 

@@ -17,6 +17,13 @@ export function extractApiError(error, fallback = "Request failed") {
     return fallback;
 }
 
+/** The server answers 403 without a reason when a role holds more than the giver may hand out. */
+export function giveRoleError(error, fallback = "The role was not given") {
+    return error?.response?.status === 403
+        ? "You cannot give this role. It may include sensitive permissions you do not hold yourself. Choose another role, or ask the Platform Owner to give it."
+        : extractApiError(error, fallback);
+}
+
 export function extractFieldErrors(error) {
     const errors = error?.response?.data?.errors;
     return errors && typeof errors === "object" ? errors : {};
@@ -76,6 +83,9 @@ export async function updateUserStatus(userId, active) {
     const response = await api.patch(`/users/${userId}/status`, { active: Boolean(active) });
     return response.data;
 }
+
+/** Sets a new password for another user and signs them out everywhere. */
+export const resetUserPassword = (userId, newPassword) => api.patch(`/users/${userId}/password`, { newPassword });
 
 // ---------------------------------------------------------------------------
 // Store Access (/access-control/users/{userId}/stores)

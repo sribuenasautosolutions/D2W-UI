@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAuth } from "../auth/AuthContext";
+import { OWNER_PLATFORM_SECTIONS } from "../config/navigationConfig";
 import api from "../services/api";
 
 /*
@@ -56,28 +57,75 @@ export function storeHomePath(permissions = []) {
     return STORE_HOMES.find(([code]) => permissions.includes(code))?.[1] || null;
 }
 
+const PLATFORM_PATHS = OWNER_PLATFORM_SECTIONS.flatMap((section) => section.items.map((item) => item.to));
+const under = (pathname, path) => pathname === path || pathname.startsWith(`${path}/`);
+
+/** Home, Organizations, Platform team, …: pages about the platform, even while a store is still selected. */
+export const isPlatformPath = (pathname) => PLATFORM_PATHS.some((path) => under(pathname, path));
+
+/** Fired with the store as detail when the owner has no daily work in it; OpenStoreDialog answers. */
+export const NEEDS_ROLE_EVENT = "store:needs-role";
+
+// Where "Back to Platform" returns to: the platform page the store was opened from.
+const RETURN_KEY = "owner-store-return";
+const rememberReturn = (path) => {
+    try {
+        if (path) sessionStorage.setItem(RETURN_KEY, path);
+        else sessionStorage.removeItem(RETURN_KEY);
+    } catch {
+        // Without storage, Back to Platform goes to the organization's stores.
+    }
+};
+const readReturn = () => {
+    try {
+        return sessionStorage.getItem(RETURN_KEY);
+    } catch {
+        return null;
+    }
+};
+
 /** openStore(storeId) and backToPlatform(organizationId) for the Platform Owner. */
 export function useOwnerStoreSwitch() {
-    const { switchActiveStore } = useAuth();
+    const { switchActiveStore, accessibleStores } = useAuth();
     const navigate = useNavigate();
+    const { pathname, search } = useLocation();
 
+    // The permissions are read before anything switches, so a store without daily work is never left open.
     const openStore = useCallback(
-        async (storeId) => {
+        async (storeId, { askForRole = true, store: storeHint = null } = {}) => {
+            const id = Number(storeId);
             try {
-                const granted = await switchActiveStore(Number(storeId));
-                const path = storeHomePath(Array.isArray(granted) ? granted : []);
-                if (path) navigate(path);
-                else toast("This store is open, but your account has no daily-work permission in it.");
+                const response = await api.get("/users/me/permissions", { params: { storeId: id } });
+                const list = Array.isArray(response.data) ? response.data : response.data?.permissions || [];
+                const granted = list.map((p) => (typeof p === "string" ? p : p?.code)).filter(Boolean);
+                // Switching from one store to another keeps the kind of page that is open, if allowed there.
+                const samePage = STORE_HOMES.find(([code, path]) => under(pathname, path) && granted.includes(code))?.[1];
+                const target = samePage || storeHomePath(granted);
+                if (!target) {
+                    if (askForRole) {
+                        const fromCache = (accessibleStores || []).find((s) => Number(s.id) === id);
+                        const store = fromCache || (storeHint ? { ...storeHint, id } : { id });
+                        window.dispatchEvent(new CustomEvent(NEEDS_ROLE_EVENT, { detail: store }));
+                    }
+                    return false;
+                }
+                if (isPlatformPath(pathname)) rememberReturn(pathname + search);
+                await switchActiveStore(id);
+                navigate(target);
+                return true;
             } catch {
                 toast.error("Could not load your permissions for that store.");
+                return false;
             }
         },
-        [switchActiveStore, navigate]
+        [switchActiveStore, accessibleStores, navigate, pathname, search]
     );
 
     const backToPlatform = useCallback(
         async (organizationId) => {
-            navigate(organizationId != null ? `/owner/organizations/${organizationId}/stores` : "/owner/platform-dashboard");
+            const stores = organizationId != null ? `/owner/organizations/${organizationId}/stores` : "/owner/platform-dashboard";
+            navigate(readReturn() || stores);
+            rememberReturn(null);
             try {
                 await switchActiveStore(null);
             } catch {

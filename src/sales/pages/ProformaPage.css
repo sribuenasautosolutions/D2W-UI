@@ -1,4 +1,4 @@
-.proforma-page{min-height:100vh;background:#ffffff;padding: var(--sp-7);color:#172033}.proforma-page>header{display:flex;justify-content:space-between;align-items:center;margin-bottom: var(--sp-6)}.proforma-page h1{margin: var(--sp-1) 0;font-size:26px}.proforma-page p{margin: var(--sp-1) 0;color:#68758a}.proforma-page button,.proforma-view-actions button{border:0;border-radius:7px;background:#2563eb;color:#fff;padding: var(--sp-3) var(--sp-4);font-weight:700;cursor:pointer}.proforma-page button.quiet,.proforma-view-actions button.quiet{background:#fff;color:#334155;border:1px solid #dbe3ef}.proforma-card{background:#fff;border:1px solid #e3e9f2;border-radius:12px;padding: var(--sp-6);box-shadow:0 4px 18px rgba(15,23,42,.04)}.proforma-card table{width:100%;border-collapse:collapse}.proforma-card th,.proforma-card td{text-align:left;padding: var(--sp-3);border-bottom:1px solid #edf1f6}.proforma-card td:last-child{display:flex;gap: var(--sp-2);flex-wrap:wrap}.proforma-empty{text-align:center;padding: var(--sp-10);color:#8491a5}
+.proforma-page{min-height:100vh;background:var(--c-surface);padding: var(--sp-7);color:var(--c-text)}.proforma-page>header{display:flex;justify-content:space-between;align-items:center;margin-bottom: var(--sp-6)}.proforma-page h1{margin: var(--sp-1) 0;font-size:26px}.proforma-page p{margin: var(--sp-1) 0;color:var(--c-text-muted)}.proforma-page button,.proforma-view-actions button{border:0;border-radius:7px;background:#2563eb;color:#fff;padding: var(--sp-3) var(--sp-4);font-weight:700;cursor:pointer}.proforma-page button.quiet,.proforma-view-actions button.quiet{background:#fff;color:#334155;border:1px solid #dbe3ef}.proforma-card{background:#fff;border:1px solid #e3e9f2;border-radius:12px;padding: var(--sp-6);box-shadow:0 4px 18px rgba(15,23,42,.04)}.proforma-card table{width:100%;border-collapse:collapse}.proforma-card th,.proforma-card td{text-align:left;padding: var(--sp-3);border-bottom:1px solid #edf1f6}.proforma-card td:last-child{display:flex;gap: var(--sp-2);flex-wrap:wrap}.proforma-empty{text-align:center;padding: var(--sp-10);color:#8491a5}
 .proforma-invoice-page{min-height:100vh;background:#f4f6f9;color:#111827;padding-bottom: var(--sp-8)}.proforma-view-header{min-height:66px;position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap: var(--sp-5);padding: 0 var(--sp-6);border-bottom:1px solid #e3e7ed;background:#fff}.proforma-view-heading,.proforma-view-actions{display:flex;align-items:center;gap: var(--sp-3)}.proforma-view-heading h1{margin: 0;font-size:18px;font-weight:750}.proforma-view-heading span{display:block;margin-top: 2px;color:#6b7280;font-size:12px}.proforma-icon-button{width:36px;height:36px;display:grid;place-items:center;border:1px solid #dfe4eb;border-radius:8px;background:#fff;color:#64748b;cursor:pointer}.proforma-view-actions button{display:inline-flex;align-items:center;gap: var(--sp-2)}
 .proforma-invoice-sheet{width:min(1050px,calc(100% - 48px));margin: var(--sp-6) auto;padding: var(--sp-8) var(--sp-8) var(--sp-8);box-sizing:border-box;border:1px solid #dfe4ea;border-radius:10px;background:#fff;box-shadow:0 5px 20px rgba(15,23,42,.06)}.proforma-invoice-title{margin: 0;text-align:center;font-family:Georgia,"Times New Roman",serif;font-size:30px;letter-spacing:.8px}.proforma-not-tax{margin: var(--sp-1) 0 var(--sp-7);text-align:center;color:#b42318;font-size:10px;font-weight:800;letter-spacing:1.1px}.proforma-letterhead{display:flex;justify-content:space-between;gap: var(--sp-7);padding-bottom: var(--sp-7);border-bottom:1px solid #dfe4ea}.proforma-entity,.proforma-bill-to{display:grid;align-content:start;gap: var(--sp-1);min-width:0}.proforma-entity small,.proforma-bill-to small{margin-bottom: var(--sp-1);color:#7c8798;font-size:10px;font-weight:700;letter-spacing:.7px}.proforma-entity strong{font-family:Georgia,"Times New Roman",serif;font-size:20px;font-weight:600}.proforma-bill-to strong{font-family:Georgia,"Times New Roman",serif;font-size:18px;font-weight:600}.proforma-entity span,.proforma-bill-to span{display:flex;align-items:flex-start;gap: var(--sp-2);color:#4b5563;font-size:12.5px;line-height:1.45}.proforma-logo-meta{width:300px;display:flex;flex-direction:column;align-items:flex-end;gap: var(--sp-4)}.proforma-logo-meta img{width:125px;height:68px;object-fit:contain}.proforma-logo-meta dl{width:100%;display:grid;gap: var(--sp-2);margin: 0}.proforma-logo-meta dl div{display:grid;grid-template-columns:125px 1fr;gap: var(--sp-3);font-size:12px}.proforma-logo-meta dt{color:#6b7280}.proforma-logo-meta dd{margin: 0;text-align:right;font-weight:700}.proforma-bill-to{margin-top: var(--sp-6);padding-bottom: var(--sp-6);border-bottom:1px solid #dfe4ea}
 .proforma-items-wrap{margin-top: var(--sp-7);overflow:auto;border:1px solid #dfe4ea;border-radius:8px}.proforma-invoice-table{width:100%;min-width:850px;border-collapse:collapse;font-family:Georgia,"Times New Roman",serif;font-size:12px}.proforma-invoice-table th{padding: var(--sp-3) var(--sp-2);border-bottom:1px solid #dfe4ea;background:#f8fafc;color:#374151;font-size:10px;font-weight:600;text-align:center;text-transform:uppercase;letter-spacing:.35px}.proforma-invoice-table th:nth-child(2){text-align:left}.proforma-invoice-table td{padding: var(--sp-3) var(--sp-2);border-bottom:1px solid #e2e7ed;text-align:right;vertical-align:top;white-space:nowrap}.proforma-invoice-table td:first-child,.proforma-invoice-table td:nth-child(3),.proforma-invoice-table td:nth-child(4){text-align:center}.proforma-invoice-table td.item-description{text-align:left;white-space:normal}.item-description strong,.item-description span,.proforma-invoice-table td small{display:block}.item-description strong{font-size:13px}.item-description span{margin-top: 3px;color:#4b5563}.item-description small,.proforma-invoice-table td small{margin-top: 3px;color:#7c8798;font-size:10px}
@@ -91,7 +91,7 @@
 }
 
 /* Refined proforma list and action menu */
-.proforma-page{background:#ffffff;min-height:100vh;padding:18px 28px}.proforma-page>header>div>span{color:#64748b;font-size:13px;font-weight:600}
+.proforma-page{background:var(--c-surface);min-height:100vh;padding:18px 28px}.proforma-page>header>div>span{color:var(--c-text-muted);font-size:13px;font-weight:600}
 
 /* Top bar: Title on Left, New Proforma Button on Right */
 .proforma-header-row,.proforma-top-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
@@ -108,8 +108,8 @@
 }
 
 .proforma-page .kpi-metric-card {
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
+  background: var(--c-surface) !important;
+  border: 1px solid var(--c-border) !important;
   border-radius: 12px !important;
   padding: 8px 12px !important;
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.03) !important;
@@ -121,7 +121,7 @@
 }
 
 .proforma-page .kpi-metric-card:hover {
-  border-color: #cbd5e1 !important;
+  border-color: var(--c-border-strong) !important;
   box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.06), 0 2px 4px -2px rgba(0, 0, 0, 0.03) !important;
   transform: translateY(-1px) !important;
 }
@@ -136,7 +136,7 @@
 .kpi-metric-label {
   font-size: 11px !important;
   font-weight: 700 !important;
-  color: #334155 !important;
+  color: var(--c-text-soft) !important;
   text-transform: uppercase !important;
   letter-spacing: 0.04em !important;
   line-height: 1.2;
@@ -157,20 +157,20 @@
   transform: scale(1.05);
 }
 
-.kpi-bg-blue { background: #eff6ff !important; }
-.kpi-text-blue { color: #2563eb !important; }
+.kpi-bg-blue { background: var(--c-primary-soft) !important; }
+.kpi-text-blue { color: var(--c-primary) !important; }
 
-.kpi-bg-emerald { background: #ecfdf5 !important; }
-.kpi-text-emerald { color: #059669 !important; }
+.kpi-bg-emerald { background: var(--c-success-bg) !important; }
+.kpi-text-emerald { color: var(--c-success-text) !important; }
 
-.kpi-bg-rose { background: #fff1f2 !important; }
-.kpi-text-rose { color: #e11d48 !important; }
+.kpi-bg-rose { background: var(--c-danger-bg) !important; }
+.kpi-text-rose { color: var(--c-danger-text) !important; }
 
-.kpi-bg-amber { background: #fffbeb !important; }
-.kpi-text-amber { color: #d97706 !important; }
+.kpi-bg-amber { background: var(--c-warning-bg) !important; }
+.kpi-text-amber { color: var(--c-warning-text) !important; }
 
-.kpi-bg-indigo { background: #eef2ff !important; }
-.kpi-text-indigo { color: #4f46e5 !important; }
+.kpi-bg-indigo { background: var(--c-primary-soft) !important; }
+.kpi-text-indigo { color: var(--c-primary) !important; }
 
 .kpi-metric-bottom {
   display: flex;
@@ -182,7 +182,7 @@
 .kpi-metric-value {
   font-size: 20px !important;
   font-weight: 800 !important;
-  color: #0f172a !important;
+  color: var(--c-text) !important;
   letter-spacing: -0.02em !important;
   line-height: 1;
 }
@@ -190,7 +190,7 @@
 .kpi-metric-subtext {
   font-size: 11.5px !important;
   font-weight: 600 !important;
-  color: #64748b !important;
+  color: var(--c-text-muted) !important;
   white-space: nowrap;
 }
 
@@ -207,16 +207,16 @@
 }
 
 /* New Proforma Animated Pill Button */
-.proforma-page .proforma-new-button{width:13em;height:3em;border-radius:30em;font-size:14px;font-family:inherit;font-weight:600;border:none;position:relative;overflow:hidden;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#1d4ed8;box-shadow:4px 4px 10px #c5c5c5,-4px -4px 10px #ffffff;cursor:pointer;transition:color .35s ease}
-.proforma-page .proforma-new-button::before{content:'';width:0;height:3em;border-radius:30em;position:absolute;top:0;left:0;background-image:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);transition:.4s ease;display:block;z-index:-1}
-.proforma-page .proforma-new-button:hover{color:#ffffff}
+.proforma-page .proforma-new-button{width:13em;height:3em;border-radius:30em;font-size:14px;font-family:inherit;font-weight:600;border:none;position:relative;overflow:hidden;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--c-surface);color:var(--c-primary-dark);box-shadow:4px 4px 10px #c5c5c5,-4px -4px 10px var(--c-surface);cursor:pointer;transition:color .35s ease}
+.proforma-page .proforma-new-button::before{content:'';width:0;height:3em;border-radius:30em;position:absolute;top:0;left:0;background-image:linear-gradient(135deg,var(--c-primary) 0%,var(--c-primary-dark) 100%);transition:.4s ease;display:block;z-index:-1}
+.proforma-page .proforma-new-button:hover{color:var(--c-on-primary)}
 .proforma-page .proforma-new-button:hover::before{width:13em}
 
 /* Filters */
 .proforma-filters{display:flex;gap:12px;margin-bottom:14px}
-.proforma-filters label{width:min(420px,100%);height:40px;display:flex;align-items:center;gap:8px;padding:0 14px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;color:#94a3b8;box-shadow:0 1px 3px rgba(15,23,42,.02)}
-.proforma-filters input{width:100%;border:0;outline:0;background:transparent;color:#0f172a;font-size:13.5px}
-.proforma-filters select{height:40px;padding:0 28px 0 12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;color:#334155;font-size:13.5px;cursor:pointer;box-shadow:0 1px 3px rgba(15,23,42,.02)}
+.proforma-filters label{width:min(420px,100%);height:40px;display:flex;align-items:center;gap:8px;padding:0 14px;border:1px solid var(--c-border);border-radius:10px;background:var(--c-surface);color:var(--c-text-faint);box-shadow:0 1px 3px rgba(15,23,42,.02)}
+.proforma-filters input{width:100%;border:0;outline:0;background:transparent;color:var(--c-text);font-size:13.5px}
+.proforma-filters select{height:40px;padding:0 28px 0 12px;border:1px solid var(--c-border);border-radius:10px;background:var(--c-surface);color:var(--c-text-soft);font-size:13.5px;cursor:pointer;box-shadow:0 1px 3px rgba(15,23,42,.02)}
 
 /* Table with Soft, Balanced Row and Column Borders */
 .proforma-card{padding:0;border:1px solid #e2e8f0;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(15,23,42,.03);overflow:hidden}
@@ -234,27 +234,27 @@
 .proforma-card .action-heading{text-align:center}
 .proforma-card td.proforma-actions-cell{display:table-cell;width:70px;text-align:center}
 .proforma-row-actions{position:relative;display:inline-flex}
-.proforma-page .proforma-kebab{width:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:#64748b}
-.proforma-page .proforma-kebab:hover,.proforma-page .proforma-kebab[aria-expanded=true]{border-color:#dce4ef;background:#f1f5f9;color:#1e40af}
-.proforma-action-menu{position:absolute;right:0;top:40px;z-index:30;width:190px;padding:var(--sp-2);border:1px solid #dfe6ef;border-radius:10px;background:#fff;box-shadow:0 14px 35px rgba(15,23,42,.16)}
-.proforma-page .proforma-action-menu button{width:100%;display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-radius:7px;background:transparent;color:#334155;font-size:12.5px;font-weight:600;text-align:left}
-.proforma-page .proforma-action-menu button:hover{background:#f3f6fa}
-.proforma-page .proforma-action-menu button.danger{color:#c2413a}
-.proforma-page .proforma-action-menu button.danger:hover{background:#fff3f2}
-.proforma-status{display:inline-flex;padding:var(--sp-1) var(--sp-2);border-radius:999px;background:#eef4ff;color:#315ea8;font-size:10.5px;font-weight:750;letter-spacing:.3px}
-.proforma-status.cancelled{background:#fff1f0;color:#b42318}
-.proforma-status.converted{background:#ecfdf3;color:#16803c}
+.proforma-page .proforma-kebab{width:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--c-text-muted)}
+.proforma-page .proforma-kebab:hover,.proforma-page .proforma-kebab[aria-expanded=true]{border-color:var(--c-border);background:var(--c-border-soft);color:var(--c-primary-dark)}
+.proforma-action-menu{position:absolute;right:0;top:40px;z-index:30;width:190px;padding:var(--sp-2);border:1px solid var(--c-border);border-radius:10px;background:var(--c-surface);box-shadow:0 14px 35px rgba(15,23,42,.16)}
+.proforma-page .proforma-action-menu button{width:100%;display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-radius:7px;background:transparent;color:var(--c-text-soft);font-size:12.5px;font-weight:600;text-align:left}
+.proforma-page .proforma-action-menu button:hover{background:var(--c-bg-soft)}
+.proforma-page .proforma-action-menu button.danger{color:var(--c-danger-text)}
+.proforma-page .proforma-action-menu button.danger:hover{background:var(--c-danger-bg)}
+.proforma-status{display:inline-flex;padding:var(--sp-1) var(--sp-2);border-radius:999px;background:var(--c-primary-soft);color:var(--c-primary-dark);font-size:10.5px;font-weight:750;letter-spacing:.3px}
+.proforma-status.cancelled{background:var(--c-danger-bg);color:var(--c-danger-text)}
+.proforma-status.converted{background:var(--c-success-bg);color:var(--c-success-text)}
 
 /* Pagination controls */
-.proforma-pagination{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px 8px;border-top:1px solid #edf2f7;flex-wrap:wrap;font-size:13px;color:#64748b}
-.proforma-pagination strong{color:#0f172a}
+.proforma-pagination{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px 8px;border-top:1px solid var(--c-border);flex-wrap:wrap;font-size:13px;color:var(--c-text-muted)}
+.proforma-pagination strong{color:var(--c-text)}
 .proforma-pagination-controls{display:flex;align-items:center;gap:10px}
-.proforma-page-size-select{height:32px;padding:0 10px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#334155;font-size:12.5px;cursor:pointer}
-.proforma-page-size-select:focus{outline:none;border-color:#2563eb}
-.proforma-pager-btn{padding:6px 14px!important;border:1px solid #e2e8f0!important;border-radius:8px!important;background:#fff!important;color:#1e293b!important;font-size:12.5px!important;font-weight:600!important;cursor:pointer;transition:all .15s ease;box-shadow:0 1px 2px rgba(0,0,0,.04)}
-.proforma-pager-btn:hover:not(:disabled){background:#f8fafc!important;border-color:#cbd5e1!important;color:#0f172a!important}
+.proforma-page-size-select{height:32px;padding:0 10px;border:1px solid var(--c-border);border-radius:6px;background:var(--c-surface);color:var(--c-text-soft);font-size:12.5px;cursor:pointer}
+.proforma-page-size-select:focus{outline:none;border-color:var(--c-primary)}
+.proforma-pager-btn{padding:6px 14px!important;border:1px solid var(--c-border)!important;border-radius:8px!important;background:var(--c-surface)!important;color:var(--c-text)!important;font-size:12.5px!important;font-weight:600!important;cursor:pointer;transition:all .15s ease;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.proforma-pager-btn:hover:not(:disabled){background:var(--c-bg-soft)!important;border-color:var(--c-border-strong)!important;color:var(--c-text)!important}
 .proforma-pager-btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
-.proforma-page-indicator{font-size:12.5px;color:#64748b;padding:0 4px}
+.proforma-page-indicator{font-size:12.5px;color:var(--c-text-muted);padding:0 4px}
 
 @media(max-width:1024px){.proforma-header-row,.proforma-top-bar{flex-direction:row;align-items:center}.proforma-kpis{grid-template-columns:1fr 1fr}}
 @media(max-width:640px){.proforma-kpis{grid-template-columns:1fr}.proforma-filters{flex-direction:column}.proforma-filters label{width:auto}.proforma-pagination{flex-direction:column;align-items:flex-start;gap:10px}}

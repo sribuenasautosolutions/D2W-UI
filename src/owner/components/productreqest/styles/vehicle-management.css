@@ -5,26 +5,26 @@
    ========================================================================== */
 
 :root {
-  --vm-bg: #F8FAFC;
-  --vm-card: #FFFFFF;
-  --vm-border: #E5E7EB;
-  --vm-border-soft: #EEF1F5;
+  --vm-bg: var(--c-bg-soft);
+  --vm-card: var(--c-surface);
+  --vm-border: var(--c-border);
+  --vm-border-soft: var(--c-border);
 
-  --vm-primary: #2563EB;
-  --vm-primary-dark: #1D4ED8;
-  --vm-primary-soft: #EFF4FF;
-  --vm-primary-softer: #F5F8FF;
+  --vm-primary: var(--c-primary);
+  --vm-primary-dark: var(--c-primary-dark);
+  --vm-primary-soft: var(--c-primary-soft);
+  --vm-primary-softer: var(--c-primary-soft);
 
-  --vm-text: #0F172A;
-  --vm-text-soft: #475569;
-  --vm-text-faint: #94A3B8;
+  --vm-text: var(--c-text);
+  --vm-text-soft: var(--c-text-soft);
+  --vm-text-faint: var(--c-text-faint);
 
-  --vm-success: #16A34A;
-  --vm-success-bg: #ECFDF3;
-  --vm-warning: #D97706;
-  --vm-warning-bg: #FFFBEB;
-  --vm-danger: #DC2626;
-  --vm-danger-bg: #FEF2F2;
+  --vm-success: var(--c-success-text);
+  --vm-success-bg: var(--c-success-bg);
+  --vm-warning: var(--c-warning);
+  --vm-warning-bg: var(--c-warning-bg);
+  --vm-danger: var(--c-danger-strong);
+  --vm-danger-bg: var(--c-danger-bg);
 
   --vm-radius-lg: 16px;
   --vm-radius-md: 12px;
@@ -136,8 +136,8 @@
 
 .vm-tab.is-active {
   background: var(--vm-primary);
-  color: #fff;
-  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.28);
+  color: var(--c-on-primary);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--c-primary) 28%, transparent);
 }
 
 .vm-tab-count {
@@ -206,7 +206,7 @@
 .vm-stat-card-icon.blue { background: var(--vm-primary-soft); }
 .vm-stat-card-icon.green { background: var(--vm-success-bg); }
 .vm-stat-card-icon.amber { background: var(--vm-warning-bg); }
-.vm-stat-card-icon.gray { background: #F1F5F9; }
+.vm-stat-card-icon.gray { background: var(--c-border-soft); }
 
 .vm-stat-card-value {
   font-size: 28px;
@@ -287,8 +287,8 @@
 
 .vm-btn-primary {
   background: var(--vm-primary);
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+  color: var(--c-on-primary);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--c-primary) 30%, transparent);
 }
 .vm-btn-primary:hover { background: var(--vm-primary-dark); }
 
@@ -339,7 +339,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #F8FAFC;
+  background: var(--c-bg-soft);
   text-align: left;
   padding: var(--sp-3) var(--sp-5);
   font-size: 11.5px;
@@ -417,7 +417,7 @@
 .vm-badge-green { background: var(--vm-success-bg); color: var(--vm-success); }
 .vm-badge-amber { background: var(--vm-warning-bg); color: var(--vm-warning); }
 .vm-badge-red { background: var(--vm-danger-bg); color: var(--vm-danger); }
-.vm-badge-gray { background: #F1F5F9; color: var(--vm-text-soft); }
+.vm-badge-gray { background: var(--c-border-soft); color: var(--vm-text-soft); }
 
 /* Empty state */
 
@@ -476,7 +476,7 @@
 .vm-pager button.is-active {
   background: var(--vm-primary);
   border-color: var(--vm-primary);
-  color: #fff;
+  color: var(--c-on-primary);
 }
 
 .vm-pager button:disabled {
@@ -505,7 +505,7 @@
   height: 18px;
   border-radius: 50%;
   background: currentColor;
-  color: #fff !important;
+  color: var(--c-on-primary) !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -513,7 +513,7 @@
   flex-shrink: 0;
 }
 
-.vm-alert-icon span { color: #fff; }
+.vm-alert-icon span { color: var(--c-on-primary); }
 
 /* ================================ DRAWER ==================================== */
 
@@ -661,7 +661,7 @@
 
 .vm-input:disabled,
 .vm-select:disabled {
-  background: #F1F5F9;
+  background: var(--c-border-soft);
   color: var(--vm-text-faint);
   cursor: not-allowed;
 }

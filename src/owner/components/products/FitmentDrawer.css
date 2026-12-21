@@ -34,7 +34,7 @@
     right: 0;
     bottom: 0;
 
-    width: min(760px, 100vw);
+    width: min(880px, 100vw);
     max-width: 100vw;
 
     background: var(--c-surface);
@@ -119,7 +119,7 @@
 .fitment-drawer-close:hover {
     background: var(--c-danger-bg);
     border-color: var(--c-danger);
-    color: var(--c-danger);
+    color: var(--c-danger-text);
 }
 
 /* ---------- BODY ---------- */
@@ -219,7 +219,7 @@
 }
 
 .fitment-fetch-note--error {
-    color: var(--c-danger);
+    color: var(--c-danger-text);
 }
 
 /* ---------- SECTIONS: details, fitments, review ---------- */
@@ -446,7 +446,7 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    color: var(--c-success);
+    color: var(--c-success-text);
 }
 
 .fitment-chip-text {
@@ -472,7 +472,7 @@
     background: var(--c-danger-bg);
     border: 1px solid var(--c-danger-bg);
     border-radius: 5px;
-    color: var(--c-danger);
+    color: var(--c-danger-text);
     cursor: pointer;
     transition: background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -480,6 +480,100 @@
 .fitment-chip-remove:hover {
     background: var(--c-danger-bg);
     border-color: var(--c-danger);
+}
+
+/* ---------- BOODMO-STYLE COMPATIBILITY TABLE ---------- */
+.fitment-compat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+}
+
+.fitment-make-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1);
+    border-bottom: 1px solid var(--border);
+}
+
+.fitment-make-tab {
+    margin-bottom: -1px;
+    padding: var(--sp-2) var(--sp-3);
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.fitment-make-tab:hover {
+    color: var(--c-text);
+}
+
+.fitment-make-tab.is-active {
+    color: var(--blue);
+    border-bottom-color: var(--blue);
+}
+
+.fitment-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--c-surface);
+}
+
+.fitment-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+}
+
+.fitment-table thead th {
+    padding: 10px 12px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    background: var(--c-bg-soft);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.fitment-table tbody td {
+    padding: 10px 12px;
+    color: var(--c-text);
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.fitment-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.fitment-table tbody tr:hover {
+    background: var(--c-bg-soft);
+}
+
+.fitment-col-model {
+    font-weight: 700;
+    color: var(--blue);
+    min-width: 220px;
+}
+
+.fitment-col-nowrap {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.fitment-col-action {
+    width: 40px;
+    text-align: right;
 }
 
 /* ---------- FOOTER ---------- */

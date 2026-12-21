@@ -50,7 +50,7 @@ export default function CataloguePage() {
                             </button>
                         ))}
                     </div>
-                    <div role="tabpanel" className="ui-retint">
+                    <div role="tabpanel">
                         <Suspense fallback={<PageSkeleton />}>
                             <active.Page />
                         </Suspense>

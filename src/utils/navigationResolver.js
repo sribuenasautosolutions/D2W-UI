@@ -23,6 +23,9 @@ const STORE_ROUTE_PREFIX_PERMISSIONS = [
     "WHATSAPP.VIEW",
 ];
 
+// Organization permissions (Organization Admin roles). Any of them opens the organization's own page.
+const ORGANIZATION_PERMISSION_PREFIX = "ORG_";
+
 function hasPermissionInList(permissions, code) {
     return Boolean(code) && Array.isArray(permissions) && permissions.includes(code);
 }
@@ -112,8 +115,11 @@ export function resolveAuthContextFlags({
         (hasPlatformOrgScope || hasPlatformStoreReach) &&
         hasAnyPermissionInList(permissions, ["STORES.VIEW", "STORE_ACCESS.MANAGE"]);
 
+    const hasOrganizationPermission =
+        Array.isArray(permissions) && permissions.some((code) => String(code).startsWith(ORGANIZATION_PERMISSION_PREFIX));
+
     // Organizations workspace: the owner, a Platform Admin with an organization scope and a reason to
-    // use it, a Primary Admin, or an organization member with EMPLOYEES.VIEW.
+    // use it, a Primary Admin, or an organization member with EMPLOYEES.VIEW or any ORG_* permission.
     const canViewOrganizationWorkspace =
         isPlatformOwner ||
         (isPlatformAdmin &&
@@ -121,7 +127,9 @@ export function resolveAuthContextFlags({
             (canAppointOrgAdmins ||
                 hasAnyPermissionInList(permissions, ["STORES.VIEW", "STORE_ACCESS.MANAGE", "STORES.CREATE"]))) ||
         isActivePrimaryAdmin ||
-        (!isPlatformAdmin && hasActiveOrgAdminMembership && hasPermissionInList(permissions, "EMPLOYEES.VIEW"));
+        (!isPlatformAdmin &&
+            hasActiveOrgAdminMembership &&
+            (hasPermissionInList(permissions, "EMPLOYEES.VIEW") || hasOrganizationPermission));
 
     return {
         canViewOrganizationWorkspace,
@@ -177,9 +185,6 @@ function isVisibilitySatisfied(visibility = {}, permissions, flags) {
     if (visibility.systemRoleManagement && !flags.canManageSystemRoles) {
         return false;
     }
-    if (visibility.nonSystemTeamOnly && flags.canManageSystemRoles) {
-        return false;
-    }
     if (visibility.requiresOperationalStore && !flags.canAccessOperationalStore) {
         return false;
     }
@@ -190,6 +195,16 @@ function isVisibilitySatisfied(visibility = {}, permissions, flags) {
         return false;
     }
     return true;
+}
+
+/**
+ * Where an account without any page of its own goes. Permissions belong to a store, so someone who
+ * works in several stores and has not chosen one yet must choose first; only then can access be denied.
+ */
+function resolveWithoutWorkspace(auth, flags) {
+    const stores = flags.isPlatformAdmin ? auth.platformScope?.stores : auth.accessibleStores;
+    const mustChooseStore = !flags.canAccessOperationalStore && Array.isArray(stores) && stores.length > 1;
+    return mustChooseStore ? "/choose-store" : "/unauthorized";
 }
 
 /**
@@ -211,14 +226,14 @@ export function resolveWorkspaceHome(auth = {}) {
         if (hasPermissionInList(permissions, "STORES.VIEW")) {
             return "/owner/stores";
         }
-        if (flags.hasPlatformOrgScope && hasPermissionInList(permissions, "EMPLOYEES.VIEW")) {
-            return flags.canViewOrganizationWorkspace ? "/owner/organizations" : "/owner/organization-admin";
+        if (flags.canViewOrganizationWorkspace && hasPermissionInList(permissions, "EMPLOYEES.VIEW")) {
+            return "/owner/organizations";
         }
         if (hasPermissionInList(permissions, "EMPLOYEES.VIEW") || flags.canViewPlatformUserDirectory) {
             return "/owner/users";
         }
         if (hasAnyPermissionInList(permissions, ["ROLES.VIEW", "PERMISSIONS.VIEW"])) {
-            return "/owner/roles";
+            return "/owner/platform-team/roles";
         }
         if (flags.selectedPlatformStoreInScope) {
             if (hasPermissionInList(permissions, "INVENTORY.VIEW")) return "/owner/inventory";
@@ -230,7 +245,7 @@ export function resolveWorkspaceHome(auth = {}) {
         if (hasPermissionInList(permissions, "CATALOGUE.VIEW")) return "/owner/products";
         if (hasPermissionInList(permissions, "VEHICLES.VIEW")) return "/owner/vehicles";
         if (flags.canAppointOrgAdmins) return "/owner/organizations";
-        return "/unauthorized";
+        return resolveWithoutWorkspace(auth, flags);
     }
 
     // Store / Organization Admin users: /store/* requires AppRoutesNew's store prefix gate.
@@ -244,7 +259,7 @@ export function resolveWorkspaceHome(auth = {}) {
         if (flags.hasValidSelectedStore && canEnterStorePrefix && hasPermissionInList(permissions, "DASHBOARD.VIEW")) {
             return "/store/dashboard";
         }
-        if (hasPermissionInList(permissions, "EMPLOYEES.VIEW")) {
+        if (flags.canViewOrganizationWorkspace) {
             return "/owner/organizations";
         }
         if (hasPermissionInList(permissions, "STORES.VIEW")) {
@@ -295,7 +310,7 @@ export function resolveWorkspaceHome(auth = {}) {
         return "/owner/vehicles";
     }
 
-    return "/unauthorized";
+    return resolveWithoutWorkspace(auth, flags);
 }
 
 function isPathActive(pathname, targetPath, exactMatch = false) {
@@ -329,7 +344,9 @@ export function resolveNavigation(sections, auth = {}, location = { pathname: ""
                 resolvedItems.push({
                     ...item,
                     to,
-                    active: isPathActive(pathname, to, item.exactMatch),
+                    active:
+                        isPathActive(pathname, to, item.exactMatch) &&
+                        !(item.activeExcept && isPathActive(pathname, item.activeExcept)),
                 });
                 continue;
             }

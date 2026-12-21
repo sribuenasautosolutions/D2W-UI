@@ -4,15 +4,18 @@ import { ArrowLeft } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
 import { EmptyState, ErrorState, PageSkeleton, TableSkeleton } from "../../components/ui/StateViews";
 import { getOrganization, getQuota, listMembers } from "../../services/organizationService";
-import DelegationsSection from "../components/organizations/DelegationsSection";
 import MembersTab from "../components/organizations/MembersTab";
+import OrganizationActivity from "../components/organizations/OrganizationActivity";
 import OverviewTab from "../components/organizations/OverviewTab";
 import RolesTab from "../components/organizations/RolesTab";
 import StoresTab from "../components/organizations/StoresTab";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
 import useLoad from "../components/organizations/useLoad";
 import useOrganizationDirectory from "../components/organizations/useOrganizationDirectory";
+import { count } from "../../utils/count";
 import "../components/organizations/organizations.css";
+
+const usage = (used, max, thing) => (max == null ? `${count(used, thing)}, no limit set` : `${used} of ${count(max, thing)}`);
 
 function BlockedNote({ title, children }) {
     return (
@@ -21,6 +24,12 @@ function BlockedNote({ title, children }) {
             <p className="ui-panel__hint">{children}</p>
         </div>
     );
+}
+
+function initialsOf(name) {
+    const parts = String(name || "?").trim().split(/\s+/);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return String(name || "?").slice(0, 2).toUpperCase();
 }
 
 /**
@@ -67,8 +76,7 @@ export default function OrganizationWorkspacePage() {
 function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab, onListChanged, onDeleted }) {
     const id = summary.id;
     const appointmentOnly = access.appointmentOnly === true;
-    const canViewRoles = isPlatformOwner || hasPermission("ROLES.VIEW") || hasPermission("PERMISSIONS.VIEW");
-    const canViewDelegations = isPlatformOwner || access.isPrimaryAdmin || hasPermission("PERMISSIONS.MANAGE");
+    const showRoles = access.canViewOrganizationRoles || access.canViewDelegations;
 
     // The appointment-only caller reads nothing about the organization beyond the appointment view.
     const loadOrganization = useCallback(() => (appointmentOnly ? Promise.resolve(null) : getOrganization(id)), [id, appointmentOnly]);
@@ -85,10 +93,9 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
         !appointmentOnly && { id: "overview", label: "Overview" },
         !appointmentOnly && { id: "stores", label: "Stores" },
         (access.canReadMembers || access.canAppointAsPlatformAdmin) && { id: "members", label: "Members" },
-        !appointmentOnly && (canViewRoles || canViewDelegations) && { id: "roles", label: "Roles" },
+        !appointmentOnly && showRoles && { id: "roles", label: "Organization roles" },
         !appointmentOnly && { id: "limits", label: "Limits" },
-        !appointmentOnly && { id: "catalogues", label: "Catalogues" },
-        !appointmentOnly && { id: "activity", label: "Activity" },
+        !appointmentOnly && access.canViewActivity && { id: "activity", label: "Activity" },
     ].filter(Boolean);
 
     const active = tabs.find((t) => t.id === tab)?.id || tabs[0]?.id;
@@ -139,11 +146,7 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
                 isPlatformOwner={isPlatformOwner}
             />
         ),
-        roles: canViewRoles ? (
-            <RolesTab organization={organization} isPlatformOwner={isPlatformOwner} hasPermission={hasPermission} canViewDelegations={canViewDelegations} />
-        ) : (
-            <DelegationsSection organization={organization} />
-        ),
+        roles: <RolesTab organization={organization} isPlatformOwner={isPlatformOwner} access={access} />,
         limits: <OverviewTab mode="limits" organization={organization} quota={quota} access={access} onChanged={changed} />,
         catalogues: (
             <BlockedNote title="Organization catalogues are not available yet">
@@ -151,29 +154,37 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
                 {isPlatformOwner && <Link to="/owner/catalogue">Open the global catalogue</Link>}
             </BlockedNote>
         ),
-        activity: (
-            <BlockedNote title="Activity is not available yet">
-                The server does not record an activity or audit log that this page could show.
-            </BlockedNote>
-        ),
+        activity: <OrganizationActivity organizationId={id} organizationName={organization.name} />,
     };
 
     const quotaText = quota.data
-        ? `${quota.data.usedStores} of ${quota.data.maxStores ?? "not set"} stores · ${quota.data.usedMembers} of ${quota.data.maxMembers ?? "not set"} members`
+        ? [usage(quota.data.usedStores, quota.data.maxStores, "store"), usage(quota.data.usedMembers, quota.data.maxMembers, "member")].join(" · ")
         : undefined;
 
     return (
         <div className="ui-page">
-            <nav className="ui-page__crumbs" aria-label="Breadcrumb">
-                <Link to="/owner/organizations">Organizations</Link>
-                <span aria-hidden="true">/</span>
-                <span>{organization.name}</span>
-            </nav>
-            <PageHeader
-                title={organization.name}
-                context={!appointmentOnly && !organizationState.loading && <StatusBadge status={organization.isActive === false ? "INACTIVE" : "ACTIVE"} />}
-                subtitle={quotaText}
-            />
+            <Link to="/owner/organizations" className="org-back">
+                <ArrowLeft size={15} aria-hidden="true" /> Back to organizations
+            </Link>
+            <div className="org-header-card">
+                <span className="org-header-card__avatar" aria-hidden="true">
+                    {initialsOf(organization.name)}
+                </span>
+                <div className="org-header-card__body">
+                    <PageHeader
+                        title={organization.name}
+                        context={!appointmentOnly && !organizationState.loading && <StatusBadge status={organization.isActive === false ? "INACTIVE" : "ACTIVE"} />}
+                        subtitle={
+                            [
+                                quotaText,
+                                !primary.loading && primary.data ? `Primary Admin: ${primary.data}` : null,
+                            ]
+                                .filter(Boolean)
+                                .join(" · ") || undefined
+                        }
+                    />
+                </div>
+            </div>
             <div className="ui-tabs ui-tabs--page" role="tablist" aria-label="Organization sections">
                 {tabs.map((t) => (
                     <button key={t.id} type="button" role="tab" aria-selected={active === t.id} onClick={() => openTab(t.id)}>

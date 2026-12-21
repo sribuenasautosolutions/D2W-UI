@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
-    ArrowLeft,
     Building2,
     ChevronDown,
     ChevronRight,
@@ -14,6 +13,7 @@ import {
     Store as StoreIcon,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { EmptyState as PageMessage, ErrorState, PageSkeleton } from "../../components/ui/StateViews";
 import {
     addPlatformAdminRole,
     describePlatformAdminError,
@@ -30,6 +30,7 @@ import {
     setAppointmentDelegation,
     suspendPlatformAdmin,
 } from "../../services/platformAdminService";
+import { count } from "../../utils/count";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
 import ConfirmDialog from "../components/platformAdmins/ConfirmDialog";
 import { formatDateTime } from "../components/platformAdmins/formatDateTime";
@@ -297,6 +298,17 @@ function GrantScopeForm({ authorizationId, disabled, lockMessage, onGranted }) {
     );
 }
 
+/** "Platform team / Person", so this is never mistaken for the list. */
+function Crumbs({ children }) {
+    return (
+        <nav className="topbar__crumbs" aria-label="Platform admin">
+            <Link to="/owner/platform-team">Platform team</Link>
+            <span aria-hidden="true">/</span>
+            <strong>{children}</strong>
+        </nav>
+    );
+}
+
 function PlatformAdminDetailPage() {
     const { id } = useParams();
     const [searchParams] = useSearchParams();
@@ -372,19 +384,22 @@ function PlatformAdminDetailPage() {
     const openDialog = (config) => { setDialogError(""); setDialog(config); };
 
     if (loading && !detail) {
-        return <div role="status" className="p-10 text-center text-sm text-slate-500">Loading Platform Admin…</div>;
+        return <PageSkeleton />;
     }
 
     if (error) {
+        const missing = error.kind === "notFound";
         return (
-            <div className="max-w-xl mx-auto p-10 text-center">
-                <p className="text-sm text-slate-700 mb-3" role="alert">{error.message}</p>
-                <div className="flex justify-center gap-4 text-xs">
-                    {error.kind !== "notFound" && error.kind !== "forbidden" && (
-                        <button type="button" className="underline" onClick={load}>Retry</button>
-                    )}
-                    <Link to="/owner/platform-team" className="text-indigo-600 underline">Back to Platform team</Link>
-                </div>
+            <div className="ui-page">
+                <Crumbs>{missing ? "Not found" : "Platform admin"}</Crumbs>
+                {missing ? (
+                    <PageMessage
+                        title="Platform admin not found"
+                        message="This address does not belong to a platform admin. Open the person from the Platform team list."
+                    />
+                ) : (
+                    <ErrorState message={error.message} onRetry={error.kind === "forbidden" ? undefined : load} />
+                )}
             </div>
         );
     }
@@ -406,11 +421,7 @@ function PlatformAdminDetailPage() {
 
     return (
         <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 py-6 font-sans text-slate-800 antialiased space-y-5 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-                <Link to="/owner/platform-team" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors">
-                    <ArrowLeft size={14} /> Back to Platform team
-                </Link>
-            </div>
+            <Crumbs>{summary.user?.name || "Platform admin"}</Crumbs>
 
             {/* Page Header */}
             <header className={`${card} p-5 sm:p-6`}>
@@ -434,7 +445,7 @@ function PlatformAdminDetailPage() {
                                 Appoints Org Admins: <strong className="ml-1 font-semibold text-slate-800">{canAppointOrgAdmins ? "Yes" : "No"}</strong>
                             </span>
                             <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/80">
-                                Scopes: <strong className="ml-1 font-semibold text-slate-800">{organizationScopes.length} org · {storeScopes.length} store</strong>
+                                Scopes: <strong className="ml-1 font-semibold text-slate-800">{count(organizationScopes.length, "organization")} · {count(storeScopes.length, "store")}</strong>
                             </span>
                         </div>
                     </div>
@@ -500,7 +511,7 @@ function PlatformAdminDetailPage() {
                     <ul className="space-y-1">
                         <li>✓ Authorization saved ({status}).</li>
                         <li>{activeRoles.length ? "✓" : "○"} SYSTEM roles: {activeRoles.length ? activeRoles.map((r) => formatRoleName(r.roleName)).join(", ") : "none assigned yet"}.</li>
-                        <li>{organizationScopes.length + storeScopes.length ? "✓" : "○"} Scopes: {organizationScopes.length} organization, {storeScopes.length} store.</li>
+                        <li>{organizationScopes.length + storeScopes.length ? "✓" : "○"} Scopes: {count(organizationScopes.length, "organization")}, {count(storeScopes.length, "store")}.</li>
                     </ul>
                     <p className="mt-2 text-slate-500">Everything shown here is already saved. Continue below in any order.</p>
                 </div>

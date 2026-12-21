@@ -1,15 +1,15 @@
 .ns-page {
-  --line: #d1d5db;
-  --grid: #e2e8f0;
-  --text: #0f172a;
-  --muted: #64748b;
-  --primary: #1d4ed8;
+  --line: var(--c-border-strong);
+  --grid: var(--c-border);
+  --text: var(--c-text);
+  --muted: var(--c-text-muted);
+  --primary: var(--c-primary-dark);
   --pad: 24px;
   width: 100%;
   min-width: 0;
   min-height: calc(100vh - 20px);
   box-sizing: border-box;
-  background: #ffffff;
+  background: var(--c-surface);
   color: var(--text);
   font-size: 13px;
   display: flex;
@@ -50,19 +50,19 @@
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--c-surface);
   transition: border-color 0.15s ease;
 }
 .ns-input:hover:not(:disabled):not([readonly]) {
-  border-color: #94a3b8;
+  border-color: var(--c-text-faint);
 }
 .ns-input[readonly],
 .ns-input:disabled {
-  background: #fff;
-  color: #475569;
+  background: var(--c-surface);
+  color: var(--c-text-soft);
 }
 .ns-input::placeholder {
-  color: #94a3b8;
+  color: var(--c-text-faint);
 }
 
 /* kill every extra ring/shadow/outline on focus (browser or global CSS) */
@@ -84,17 +84,17 @@
   box-shadow: none !important;
 }
 .ns-btn:not(.primary):focus-visible {
-  background: #f3f4f6;
+  background: var(--c-border-soft);
 }
 .ns-btn.primary:focus-visible {
-  background: #1e40af;
+  background: var(--c-primary-dark);
 }
 .ns-seg button:not(.active):focus-visible {
-  background: #e5e7eb;
+  background: var(--c-border);
 }
 .ns-del:focus-visible,
 .ns-close:focus-visible {
-  background: #fef2f2;
+  background: var(--c-danger-bg);
 }
 
 /* buttons */
@@ -107,8 +107,8 @@
   padding: 0 14px;
   border-radius: 6px;
   border: 1px solid var(--line);
-  background: #fff;
-  color: #374151;
+  background: var(--c-surface);
+  color: var(--c-text-soft);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -122,63 +122,63 @@
   cursor: not-allowed;
 }
 .ns-btn:hover:not(:disabled) {
-  background: #f3f4f6;
+  background: var(--c-border-soft);
 }
 .ns-btn.soft {
-  background: #fff;
+  background: var(--c-surface);
   color: var(--primary);
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--c-primary-border);
   font-weight: 600;
 }
 .ns-btn.soft:hover:not(:disabled) {
-  background: #eff6ff;
-  border-color: #93c5fd;
-  color: #1e40af;
+  background: var(--c-primary-soft);
+  border-color: var(--c-primary-border);
+  color: var(--c-primary-dark);
 }
 .ns-btn.tool svg {
   color: var(--primary);
 }
 .ns-btn.upload {
-  background: #f0fdf4;
-  border-color: #bbf7d0;
-  color: #166534;
+  background: var(--c-success-bg);
+  border-color: var(--c-success-border);
+  color: var(--c-success-text);
   font-weight: 600;
 }
 .ns-btn.upload svg {
-  color: #16a34a;
+  color: var(--c-success-text);
 }
 .ns-btn.upload:hover:not(:disabled) {
-  background: #dcfce7;
-  border-color: #86efac;
+  background: var(--c-success-bg);
+  border-color: var(--c-success-border);
 }
 .ns-btn.download {
-  background: #fff;
+  background: var(--c-surface);
   border-color: var(--line);
-  color: #334155;
+  color: var(--c-text-soft);
   font-weight: 600;
 }
 .ns-btn.download svg {
   color: var(--primary);
 }
 .ns-btn.download:hover:not(:disabled) {
-  background: #f8fafc;
-  border-color: #94a3b8;
+  background: var(--c-bg-soft);
+  border-color: var(--c-text-faint);
 }
 .ns-btn.upload.drag {
-  background: #eff6ff;
+  background: var(--c-primary-soft);
   border: 1px dashed var(--primary);
   color: var(--primary);
 }
 .ns-btn.primary {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--c-on-primary);
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 .ns-btn.primary:hover:not(:disabled) {
-  background: #1e40af;
-  border-color: #1e40af;
+  background: var(--c-primary-dark);
+  border-color: var(--c-primary-dark);
 }
 .ns-spin {
   animation: ns-spin 1s linear infinite;
@@ -197,8 +197,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px var(--pad);
-  background: #fff;
-  border-bottom: 1px solid #cbd5e1;
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-border-strong);
   flex-wrap: wrap;
 }
 .ns-top h1 {
@@ -206,7 +206,7 @@
   font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.01em;
-  color: #0f172a;
+  color: var(--c-text);
   white-space: nowrap;
 }
 .ns-top-right {
@@ -259,21 +259,21 @@
   align-items: center;
   justify-content: center;
   padding: 6px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--c-border);
   border-radius: 6px;
   background: transparent;
-  color: #64748b;
+  color: var(--c-text-muted);
   font-size: 18px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 .ns-close:hover:not(:disabled) {
-  background: #fee2e2;
-  color: #b91c1c;
-  border-color: #fca5a5;
+  background: var(--c-danger-bg);
+  color: var(--c-danger-text);
+  border-color: var(--c-danger-border);
 }
 .ns-err {
-  color: #dc2626;
+  color: var(--c-danger-text);
   font-size: 11px;
 }
 
@@ -326,7 +326,7 @@
   max-height: 250px;
   overflow-y: auto;
   padding: 4px;
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
@@ -349,7 +349,7 @@
   cursor: pointer;
 }
 .ns-options > button:hover {
-  background: #f3f4f6;
+  background: var(--c-border-soft);
 }
 .ns-options > button small {
   color: var(--muted);
@@ -364,13 +364,13 @@
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  color: #0f172a;
+  color: var(--c-text);
   font-weight: 600;
 }
 
 /* stock search results (used by the in-table row search) */
 .ns-results {
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
@@ -388,13 +388,13 @@
   gap: 16px;
   padding: 8px 12px;
   border: 0;
-  border-bottom: 1px solid #f1f5f9;
-  background: #fff;
+  border-bottom: 1px solid var(--c-border-soft);
+  background: var(--c-surface);
   text-align: left;
   cursor: pointer;
 }
 .ns-result:hover:not(:disabled) {
-  background: #f3f4f6;
+  background: var(--c-border-soft);
 }
 .ns-result:disabled {
   opacity: 0.5;
@@ -420,7 +420,7 @@
   color: var(--muted);
 }
 .ns-msg.error {
-  color: #dc2626;
+  color: var(--c-danger-text);
 }
 .ns-file {
   display: none;
@@ -428,7 +428,7 @@
 
 /* items area (table carries the only border) */
 .ns-panel {
-  background: #fff;
+  background: var(--c-surface);
 }
 .ns-items-head {
   display: flex;
@@ -451,8 +451,8 @@
 .ns-badge {
   padding: 2px 8px;
   border-radius: 999px;
-  background: #f3f4f6;
-  color: #374151;
+  background: var(--c-border-soft);
+  color: var(--c-text-soft);
   font-size: 12px;
   font-weight: 500;
 }
@@ -460,8 +460,8 @@
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  background: #f3f4f6;
-  border: 1px solid #e5e7eb;
+  background: var(--c-border-soft);
+  border: 1px solid var(--c-border);
   border-radius: 8px;
 }
 .ns-seg button {
@@ -470,16 +470,16 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #4b5563;
+  color: var(--c-text-soft);
   font-weight: 500;
   cursor: pointer;
 }
 .ns-seg button:hover:not(:disabled):not(.active) {
-  color: #0f172a;
+  color: var(--c-text);
 }
 .ns-seg button.active {
   background: var(--primary);
-  color: #fff;
+  color: var(--c-on-primary);
 }
 .ns-seg button:disabled {
   opacity: 0.5;
@@ -489,16 +489,16 @@
 .ns-bulk {
   margin: 0 0 10px;
   padding: 8px 12px;
-  border: 1px solid #b7e4c7;
+  border: 1px solid var(--c-success-border);
   border-radius: 8px;
-  background: #f2fbf5;
-  color: #176b35;
+  background: var(--c-success-bg);
+  color: var(--c-success-text);
   font-size: 12px;
 }
 .ns-bulk.has-errors {
-  border-color: #f2c6c2;
-  background: #fff6f5;
-  color: #9f2d26;
+  border-color: var(--c-danger-border);
+  background: var(--c-danger-bg);
+  color: var(--c-danger-text);
 }
 .ns-bulk-head {
   display: flex;
@@ -537,12 +537,12 @@
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--c-border);
 }
 /* Table cell containers */
 .ns-table th,
 .ns-table td {
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--c-border-strong);
   padding: 6px 8px;
   vertical-align: middle;
   text-align: center;
@@ -550,7 +550,7 @@
 .ns-table td {
   font-size: 13.5px;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--c-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -558,7 +558,7 @@
 }
 .ns-table td.ns-cell-box {
   padding: 0;
-  background: #ffffff;
+  background: var(--c-surface);
 }
 .ns-table td.ns-name {
   white-space: normal;
@@ -566,22 +566,22 @@
   text-align: center;
 }
 .ns-table td.ns-brand {
-  color: #334155;
+  color: var(--c-text-soft);
   font-weight: 500;
   text-align: center;
 }
 /* Table headers - light blue theme */
 .ns-page .ns-table thead th,
 .ns-table th {
-  background: #f5f9ff !important;
-  color: #374151 !important;
+  background: var(--c-primary-soft) !important;
+  color: var(--c-text-soft) !important;
   font-size: 11px !important;
   font-weight: 600 !important;
   letter-spacing: 0.03em !important;
   text-transform: uppercase !important;
   line-height: 1.25 !important;
   padding: 4px 6px !important;
-  border: 1px solid #e2e8f0 !important;
+  border: 1px solid var(--c-border) !important;
   white-space: normal;
   overflow: visible;
   position: relative;
@@ -618,7 +618,7 @@
 
 .ns-col-resizer:hover::after,
 .ns-col-resizer:active::after {
-  background-color: #2563eb;
+  background-color: var(--c-primary);
 }
 
 .ns-reset-cols-btn {
@@ -629,38 +629,38 @@
   padding: 0 10px;
   font-size: 11.5px;
   font-weight: 500;
-  color: #475569;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
+  color: var(--c-text-soft);
+  background: var(--c-bg-soft);
+  border: 1px solid var(--c-border-strong);
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .ns-reset-cols-btn:hover {
-  background: #f1f5f9;
-  color: #0f172a;
-  border-color: #94a3b8;
+  background: var(--c-border-soft);
+  color: var(--c-text);
+  border-color: var(--c-text-faint);
 }
 
 .ns-reset-cols-btn.is-customized {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border-color: #93c5fd;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+  border-color: var(--c-primary-border);
   font-weight: 600;
 }
 
 .ns-reset-cols-btn.is-customized:hover {
-  background: #dbeafe;
-  border-color: #60a5fa;
+  background: var(--c-primary-soft);
+  border-color: var(--c-primary);
 }
 .ns-page .ns-table thead tr + tr th,
 .ns-table thead tr + tr th {
-  background: #f5f9ff !important;
-  color: #374151 !important;
+  background: var(--c-primary-soft) !important;
+  color: var(--c-text-soft) !important;
   font-size: 10.5px !important;
   font-weight: 600 !important;
-  border: 1px solid #e2e8f0 !important;
+  border: 1px solid var(--c-border) !important;
   padding: 3px 5px !important;
 }
 .ns-table thead th {
@@ -670,27 +670,27 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--c-text);
 }
 .ns-table .ctr {
   text-align: center;
 }
 .ns-part {
-  color: #0f172a;
+  color: var(--c-text);
   font-weight: 600;
 }
 .ns-strong {
   font-weight: 700;
-  color: #0f172a;
+  color: var(--c-text);
 }
 .ns-muted {
-  color: #64748b;
+  color: var(--c-text-muted);
 }
 .ns-sub {
   display: block;
   font-size: 11px;
   font-weight: 500;
-  color: #64748b;
+  color: var(--c-text-muted);
 }
 
 /* header dropdowns (Price / Unit tax mode, GST type + rate) */
@@ -699,10 +699,10 @@
   width: 100%;
   height: 24px;
   padding: 0 18px 0 6px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--c-border-strong);
   border-radius: 4px;
-  color: #0f172a;
-  background-color: #ffffff;
+  color: var(--c-text);
+  background-color: var(--c-surface);
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0;
@@ -715,7 +715,7 @@
     no-repeat right 5px center/10px;
 }
 .ns-page .ns-th-select:hover {
-  background-color: #f8fafc;
+  background-color: var(--c-bg-soft);
 }
 
 /* Seamless editable cell inputs - crystal clear high contrast text */
@@ -732,12 +732,12 @@
 }
 
 .ns-page .ns-table input.ns-cell-input::placeholder {
-  color: #94a3b8;
+  color: var(--c-text-faint);
   font-weight: 400;
 }
 
 .ns-page .ns-table input.ns-cell-input:hover:not(:focus) {
-  background-color: #f8fafc;
+  background-color: var(--c-bg-soft);
 }
 
 .ns-page .ns-table input.ns-cell-input:focus,
@@ -746,13 +746,13 @@
   outline: none !important;
   box-shadow: none !important;
   border-color: transparent !important;
-  color: #0f172a !important;
+  color: var(--c-text) !important;
   font-weight: 500;
 }
 
 /* totals row */
 .ns-table tfoot td {
-  background: #f1f5f9;
+  background: var(--c-border-soft);
   font-weight: 700;
   font-size: 13px;
   text-align: center !important;
@@ -767,12 +767,12 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #ef4444;
+  color: var(--c-danger-text);
   cursor: pointer;
 }
 .ns-del:hover {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--c-danger-bg);
+  color: var(--c-danger-text);
 }
 .ns-table-foot {
   padding: 8px 0 0;
@@ -791,13 +791,13 @@
   cursor: pointer;
 }
 .ns-add-row:hover {
-  color: #1e3a8a;
+  color: var(--c-primary-dark);
   text-decoration: underline;
 }
 
 /* in-table row search (keeps its border) */
 .ns-table tr.ns-search-row td {
-  background: #fff;
+  background: var(--c-surface);
 }
 .ns-table tr.ns-search-row td:first-child {
   box-shadow: inset 3px 0 0 var(--primary);
@@ -806,7 +806,7 @@
   color: var(--primary);
 }
 .ns-table td.ns-search-hint {
-  color: #64748b;
+  color: var(--c-text-muted);
   font-size: 12px;
   font-style: italic;
 }
@@ -825,9 +825,9 @@
   width: 100%;
   height: 32px;
   padding: 0 8px 0 28px;
-  border: 1px solid #93c5fd;
+  border: 1px solid var(--c-primary-border);
   border-radius: 4px;
-  background: #fff;
+  background: var(--c-surface);
   font-size: 13px;
 }
 
@@ -875,7 +875,7 @@
   gap: 16px;
   flex-wrap: wrap;
   padding: 10px var(--pad);
-  background: #fff;
+  background: var(--c-surface);
   border-top: 1px solid var(--grid);
 }
 .ns-foot-left {
@@ -903,51 +903,51 @@
 .ns-term span {
   font-size: 12px;
   font-weight: 500;
-  color: #1d4ed8;
+  color: var(--c-primary-dark);
 }
 .ns-term strong {
   font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: #0f172a;
+  color: var(--c-text);
 }
 .ns-op {
   display: none;
 }
 .ns-term.grand {
   padding-left: 24px;
-  border-left: 1px solid #e2e8f0;
+  border-left: 1px solid var(--c-border);
 }
 .ns-term.grand span {
-  color: #64748b;
+  color: var(--c-text-muted);
 }
 .ns-term.grand strong {
   font-size: 20px;
   font-weight: 700;
   line-height: 1.15;
-  color: #0f172a;
+  color: var(--c-text);
 }
 .ns-op {
   font-size: 16px;
   font-weight: 500;
-  color: #94a3b8;
+  color: var(--c-text-faint);
 }
 .ns-term.grand {
   min-width: 0;
   background: transparent;
   border: 0;
-  border-left: 1px solid #e2e8f0;
+  border-left: 1px solid var(--c-border);
   border-radius: 0;
   padding: 2px 0 2px 16px;
 }
 .ns-term.grand span {
-  color: #1d4ed8;
+  color: var(--c-primary-dark);
 }
 .ns-term.grand strong {
   font-size: 20px;
   font-weight: 700;
   line-height: 1.15;
-  color: #0f172a;
+  color: var(--c-text);
 }
 .ns-foot-note {
   font-style: normal;
@@ -955,7 +955,7 @@
   color: var(--muted);
 }
 .ns-foot-note.error {
-  color: #d92d20;
+  color: var(--c-danger-text);
 }
 .ns-actions .ns-btn.primary {
   height: 40px;
@@ -983,7 +983,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 10px 12px;
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--grid);
   border-left: 4px solid var(--tc);
   border-radius: 8px;
@@ -1001,7 +1001,7 @@
   min-width: 0;
   white-space: pre-line;
   overflow-wrap: anywhere;
-  color: #0f172a;
+  color: var(--c-text);
   line-height: 1.4;
 }
 .ns-toast button {
@@ -1010,24 +1010,24 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--c-text-faint);
   cursor: pointer;
 }
 .ns-toast button:hover {
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--c-border-soft);
+  color: var(--c-text-soft);
 }
 .ns-toast.success {
-  --tc: #16a34a;
+  --tc: var(--c-success-text);
 }
 .ns-toast.error {
-  --tc: #dc2626;
+  --tc: var(--c-danger-strong);
 }
 .ns-toast.warning {
-  --tc: #d97706;
+  --tc: var(--c-warning);
 }
 .ns-toast.info {
-  --tc: #2563eb;
+  --tc: var(--c-primary);
 }
 @keyframes ns-toast-in {
   from {
@@ -1060,7 +1060,7 @@
   width: min(680px, 100%);
   max-height: 90vh;
   overflow-y: auto;
-  background: #fff;
+  background: var(--c-surface);
   border-radius: 12px;
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
 }
@@ -1095,7 +1095,7 @@
 .ns-form label {
   display: grid;
   gap: 4px;
-  color: #374151;
+  color: var(--c-text-soft);
   font-size: 12px;
   font-weight: 600;
   align-content: start;
@@ -1138,20 +1138,20 @@
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--c-surface);
   text-align: left;
   cursor: pointer;
 }
 .ns-batch-opt.selected {
   border-color: var(--primary);
-  background: #f8fafc;
+  background: var(--c-bg-soft);
 }
 .ns-fifo {
   margin-left: 6px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #ecfdf3;
-  color: #027a48;
+  background: var(--c-success-bg);
+  color: var(--c-success-text);
   font-size: 10px;
   font-weight: 700;
 }
@@ -1205,16 +1205,16 @@
 }
 .ns-state p {
   margin: 0;
-  color: #dc2626;
+  color: var(--c-danger-text);
 }
 
 /* persistent error banner (invoice edit / amendment errors) */
 .ns-alert {
   padding: 8px 12px;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--c-danger-border);
   border-radius: 8px;
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--c-danger-bg);
+  color: var(--c-danger-text);
   font-size: 12px;
   white-space: pre-line;
 }
@@ -1276,7 +1276,7 @@
 .ns-edit label {
   font-size: 12px;
   font-weight: 600;
-  color: #374151;
+  color: var(--c-text-soft);
 }
 .ns-edit textarea {
   min-height: 64px;
@@ -1289,7 +1289,7 @@
   flex-basis: auto;
 }
 .ns-payment-note.refund {
-  color: #b45309;
+  color: var(--c-warning-text);
   font-weight: 600;
 }
 
@@ -1315,25 +1315,25 @@
 .ns-dmenu-btn {
   display: inline-flex; align-items: center; gap: 4px;
   height: 22px; padding: 0 8px;
-  border: 1px solid #93c5fd; border-radius: 4px;
-  background: #fff; color: #1e40af; cursor: pointer;
+  border: 1px solid var(--c-primary-border); border-radius: 4px;
+  background: var(--c-surface); color: var(--c-primary-dark); cursor: pointer;
 }
-.ns-dmenu-btn:hover { background: #eff6ff; }
+.ns-dmenu-btn:hover { background: var(--c-primary-soft); }
 .ns-dmenu-list {
   position: absolute; top: calc(100% + 4px); left: 50%;
   transform: translateX(-50%); z-index: 50;
   min-width: 130px; padding: 4px;
-  background: #fff; border: 1px solid var(--line);
+  background: var(--c-surface); border: 1px solid var(--line);
   border-radius: 6px; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
 }
 .ns-dmenu-list button {
   display: flex; align-items: center; gap: 8px; width: 100%;
   padding: 6px 8px; border: 0; border-radius: 4px;
-  background: transparent; color: #0f172a;
+  background: transparent; color: var(--c-text);
   font-size: 12px; text-align: left; cursor: pointer;
 }
-.ns-dmenu-list button:hover { background: #f3f4f6; }
-.ns-dmenu-list button.active { background: #eff6ff; color: #1d4ed8; font-weight: 600; }
+.ns-dmenu-list button:hover { background: var(--c-border-soft); }
+.ns-dmenu-list button.active { background: var(--c-primary-soft); color: var(--c-primary-dark); font-weight: 600; }
 /* "Discount  [% v]" on one line */
 .ns-disc-head {
   display: inline-flex;
@@ -1383,13 +1383,13 @@
 
 /* highlight "New Party / Customer" in the dropdown */
 .ns-options .ns-new-opt {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+  border: 1px solid var(--c-primary-border);
   margin-bottom: 4px;
 }
 .ns-options .ns-new-opt:hover {
-  background: #dbeafe;
+  background: var(--c-primary-soft);
 }
 .ns-results .ns-add-item-opt {
   display: flex;
@@ -1398,26 +1398,26 @@
   width: calc(100% - 8px);
   margin: 4px;
   padding: 8px 10px;
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--c-primary-border);
   border-radius: 6px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
   font-weight: 600;
   cursor: pointer;
 }
-.ns-results .ns-add-item-opt:hover:not(:disabled) { background: #dbeafe; }
+.ns-results .ns-add-item-opt:hover:not(:disabled) { background: var(--c-primary-soft); }
 .ns-results .ns-add-item-opt:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Middle Section Prominent Grand Total */
 .ns-overall.ns-middle-grand-total {
-  background: #f0fdf4;
-  border: 1.5px solid #86efac;
+  background: var(--c-success-bg);
+  border: 1.5px solid var(--c-success-border);
   border-radius: 8px;
   padding: 8px 14px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 .ns-middle-grand-total label {
-  color: #166534;
+  color: var(--c-success-text);
   font-size: 14px;
   font-weight: 700;
   text-transform: uppercase;
@@ -1426,7 +1426,7 @@
 .ns-middle-grand-total .ns-grand-display strong {
   font-size: 20px;
   font-weight: 800;
-  color: #15803d;
+  color: var(--c-success-text);
   display: inline-block;
 }
 .ns-balance-due-display {
@@ -1434,39 +1434,39 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #b91c1c;
+  color: var(--c-danger-text);
   font-weight: 700;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  background: var(--c-danger-bg);
+  border: 1px solid var(--c-danger-border);
   padding: 4px 10px;
   border-radius: 6px;
 }
 
 /* Highlighted Calculated Cells & Headers */
 .ns-calc-cell {
-  background-color: #f8fafc;
-  color: #1e293b;
+  background-color: var(--c-bg-soft);
+  color: var(--c-text);
   font-weight: 600;
 }
 .ns-calc-total {
-  color: #0f172a;
+  color: var(--c-text);
   font-weight: 700;
 }
 .ns-table thead th {
-  background: #f5f9ff;
-  color: #374151;
+  background: var(--c-primary-soft);
+  color: var(--c-text-soft);
   font-size: 11px;
   font-weight: 600;
   padding: 4px 6px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--c-border);
 }
 .ns-th-select {
   height: 22px;
-  background: #fff;
-  border: 1px solid #93c5fd;
+  background: var(--c-surface);
+  border: 1px solid var(--c-primary-border);
   border-radius: 4px;
   padding: 0 18px 0 6px;
   font-weight: 500;
-  color: #1e40af;
+  color: var(--c-primary-dark);
   cursor: pointer;
 }

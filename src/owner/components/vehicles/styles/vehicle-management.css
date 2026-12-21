@@ -24,11 +24,11 @@
   --vm-primary-softer: var(--c-bg-soft);
 
   /* ---------- Status ---------- */
-  --vm-success:        var(--c-success);
+  --vm-success:        var(--c-success-text);
   --vm-success-bg:     var(--c-success-bg);
-  --vm-warning:        var(--c-accent);
+  --vm-warning:        var(--c-accent-text);
   --vm-warning-bg:     var(--c-accent-soft);
-  --vm-danger:         var(--c-danger);
+  --vm-danger:         var(--c-danger-text);
   --vm-danger-bg:      var(--c-danger-bg);
   --vm-purple:         var(--c-primary);
   --vm-purple-bg:      var(--c-primary-soft);
@@ -282,7 +282,7 @@
   --kpi-accent: var(--c-primary); --kpi-accent-soft: var(--c-primary-soft); --kpi-accent-ink: var(--c-primary);
 }
 .vm-stats-row .vm-stat-card:nth-child(2) {
-  --kpi-accent: var(--c-success); --kpi-accent-soft: var(--c-success-bg); --kpi-accent-ink: var(--c-success);
+  --kpi-accent: var(--c-success); --kpi-accent-soft: var(--c-success-bg); --kpi-accent-ink: var(--c-success-text);
 }
 .vm-stats-row .vm-stat-card:nth-child(3) {
   --kpi-accent: var(--c-text-faint); --kpi-accent-soft: var(--c-border-soft); --kpi-accent-ink: var(--c-text-muted);
@@ -492,7 +492,7 @@
   border-color: var(--vm-danger);
 }
 .vm-btn-danger:hover:not(:disabled) {
-  background: var(--c-danger);
+  background: var(--c-danger-strong);
   border-color: var(--c-danger);
 }
 
@@ -528,8 +528,8 @@
   margin: 8px 14px 0;
   line-height: 1.5;
 }
-.vm-alert-success { background: var(--vm-success-bg); color: var(--c-success); }
-.vm-alert-error   { background: var(--vm-danger-bg);  color: var(--c-danger); }
+.vm-alert-success { background: var(--vm-success-bg); color: var(--c-success-text); }
+.vm-alert-error   { background: var(--vm-danger-bg);  color: var(--c-danger-text); }
 
 .vm-alert-icon {
   width: 16px;
@@ -670,7 +670,7 @@
 }
 .vm-icon-btn-danger:hover {
   background: var(--c-danger-bg);
-  color: var(--c-danger);
+  color: var(--c-danger-text);
   border-color: var(--c-danger-bg);
 }
 
@@ -692,9 +692,9 @@
   white-space: nowrap;
 }
 .vm-badge-blue  { background: var(--c-primary-soft); color: var(--c-primary); }
-.vm-badge-green { background: var(--c-success-bg); color: var(--c-success); }
+.vm-badge-green { background: var(--c-success-bg); color: var(--c-success-text); }
 .vm-badge-amber { background: var(--c-accent-soft); color: var(--c-accent-text); }
-.vm-badge-red   { background: var(--c-danger-bg); color: var(--c-danger); }
+.vm-badge-red   { background: var(--c-danger-bg); color: var(--c-danger-text); }
 .vm-badge-gray  { background: var(--c-border-soft); color: var(--c-text-soft); }
 
 /* Chip (make name) */
@@ -1329,7 +1329,7 @@ html body div.vm-drawer .vm-label {
   margin: 0 !important;
   transition: color 0.15s ease !important;
 }
-html body div.vm-drawer .vm-req { color: var(--c-danger) !important; margin-left: 2px !important; }
+html body div.vm-drawer .vm-req { color: var(--c-danger-text) !important; margin-left: 2px !important; }
 html body div.vm-drawer .vm-field:focus-within .vm-label { color: var(--c-primary) !important; }
 
 html body div.vm-drawer .vm-input,
@@ -1438,8 +1438,8 @@ html body div.vm-drawer .vm-divider::after {
   flex-shrink: 0;
   border-radius: 50%;
 }
-.vm-toast-success .vm-toast-icon { color: var(--c-success); background: var(--c-success-bg); }
-.vm-toast-error   .vm-toast-icon { color: var(--c-danger); background: var(--c-danger-bg); }
+.vm-toast-success .vm-toast-icon { color: var(--c-success-text); background: var(--c-success-bg); }
+.vm-toast-error   .vm-toast-icon { color: var(--c-danger-text); background: var(--c-danger-bg); }
 
 .vm-toast-text {
   flex: 1 1 auto;
@@ -1547,7 +1547,7 @@ html body div.vm-drawer.vm-drawer--compact .vm-drawer-desc {
   border-radius: 8px;
   border: 1px solid var(--c-danger-bg);
   background: var(--c-surface);
-  color: var(--c-danger);
+  color: var(--c-danger-text);
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -1558,7 +1558,7 @@ html body div.vm-drawer.vm-drawer--compact .vm-drawer-desc {
 .vm-drawer-close-pill:hover {
   background: var(--c-danger-bg);
   border-color: var(--c-danger);
-  color: var(--c-danger);
+  color: var(--c-danger-text);
 }
 .vm-drawer-close-pill svg { color: currentColor; }
 

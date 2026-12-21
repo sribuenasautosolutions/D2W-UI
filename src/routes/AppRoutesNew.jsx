@@ -11,6 +11,7 @@ import PublicRoute from "../auth/PublicRoute";
 
 import ProtectedRoute from "../auth/ProtectedRoute";
 const UnauthorizedPage = lazy(() => import("../pages/UnauthorizedPage"));
+const ChooseStorePage = lazy(() => import("../pages/ChooseStorePage"));
 
 function AppRoutesNew() {
   return (
@@ -34,6 +35,10 @@ function AppRoutesNew() {
         path="/unauthorized"
         element={<UnauthorizedPage />}
       />
+      <Route
+        path="/choose-store"
+        element={<ChooseStorePage />}
+      />
 
       <Route
         path="/owner/*"
@@ -48,7 +53,10 @@ function AppRoutesNew() {
               "CATALOGUE.CREATE", "CATALOGUE.UPDATE", "LOCAL_PRODUCTS.APPROVE",
               "PROFORMA.VIEW", "PROFORMA.CREATE", "VENDORS.VIEW", "SALES.CREATE", "SALES.PAYMENT",
               "EMPLOYEES.CREATE", "EMPLOYEES.UPDATE", "ROLES.ASSIGN", "STORE_ACCESS.MANAGE",
-              "PERMISSIONS.MANAGE"
+              "PERMISSIONS.MANAGE",
+              // Organization Admins: organization pages only; each child still has its own guard.
+              "ORG_STORES.VIEW", "ORG_STORES.CREATE", "ORG_STORES.UPDATE", "ORG_MEMBERS.VIEW", "ORG_MEMBERS.MANAGE",
+              "ORG_STORE_ACCESS.MANAGE", "ORG_ROLES.VIEW", "ORG_ROLES.MANAGE", "ORG_ROLES.ASSIGN", "ORG_REPORTS.VIEW", "ORG_ACTIVITY.VIEW"
             ]}
             // Let an active Organization Primary Admin and an appointment-delegated Platform Admin
             // reach OwnerRoutes; every child route keeps its own guard and opts into these
@@ -71,7 +79,7 @@ function AppRoutesNew() {
               "ROLES.VIEW", "PERMISSIONS.VIEW",
               // Every permission some child route accepts; each child still has its own guard.
               "DASHBOARD.VIEW", "LEADS.CREATE", "PROFORMA.VIEW", "PROFORMA.CREATE",
-              "SALES.CREATE", "SALES.PAYMENT", "VENDORS.VIEW", "WHATSAPP.VIEW"
+              "SALES.CREATE", "SALES.PAYMENT", "VENDORS.VIEW", "WHATSAPP.VIEW", "ORG_ROLES.VIEW"
             ]}
           >
             <StoreRoutes />

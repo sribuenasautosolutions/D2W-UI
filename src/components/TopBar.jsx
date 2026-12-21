@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Menu, Search, Store as StoreIcon } from "lucide-react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAuth } from "../auth/AuthContext";
 import { filterStoreGroups, groupStoresByOrganization } from "../utils/storeGroups";
-import { useOwnerOrganizations } from "../utils/ownerWorkspace";
+import { isPlatformPath, useOwnerOrganizations, useOwnerStoreSwitch } from "../utils/ownerWorkspace";
 import "./TopBar.css";
 
 // Plain names for the Platform pages, shown where non-owners see the store picker.
@@ -15,11 +15,11 @@ const PLATFORM_TITLES = [
     ["/owner/products", "Catalogue"],
     ["/owner/vehicles", "Catalogue"],
     ["/owner/product-approval", "Catalogue"],
+    ["/owner/platform-team/roles", "Platform roles"],
     ["/owner/platform-team", "Platform team"],
     ["/owner/activity", "Activity & support"],
     ["/owner/settings", "Settings"],
-    ["/owner/users", "People"],
-    ["/owner/roles", "Platform roles"],
+    ["/owner/users", "Users"],
 ];
 
 const openMenu = () => window.dispatchEvent(new Event("sidebar:toggle"));
@@ -35,6 +35,7 @@ export default function TopBar() {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState("");
     const ownerOrganizations = useOwnerOrganizations();
+    const { openStore } = useOwnerStoreSwitch();
     const location = useLocation();
     const rootRef = useRef(null);
 
@@ -75,6 +76,10 @@ export default function TopBar() {
         setOpen(false);
         setSearch("");
         if (Number(storeId) === Number(activeStoreId)) return;
+        if (isPlatformOwner) {
+            openStore(storeId);
+            return;
+        }
         Promise.resolve(switchActiveStore(Number(storeId))).catch(() => {
             toast.error("Could not load your permissions for that store.");
         });
@@ -91,8 +96,9 @@ export default function TopBar() {
     );
 
     // Platform mode: the owner opens a store from Organizations or Home, not from this bar.
-    if (isPlatformOwner && !currentStore && !storesLoading) {
-        const title = PLATFORM_TITLES.find(([path]) => location.pathname === path || location.pathname.startsWith(`${path}/`))?.[1];
+    if (isPlatformOwner && (isPlatformPath(location.pathname) || (!currentStore && !storesLoading))) {
+        const [path, title] =
+            PLATFORM_TITLES.find(([p]) => location.pathname === p || location.pathname.startsWith(`${p}/`)) || [];
         return (
             <header className="topbar">
                 {menuButton}
@@ -101,7 +107,7 @@ export default function TopBar() {
                     {title && (
                         <>
                             <span aria-hidden="true">/</span>
-                            <strong>{title}</strong>
+                            <strong>{location.pathname === path ? title : <Link to={path}>{title}</Link>}</strong>
                         </>
                     )}
                 </nav>

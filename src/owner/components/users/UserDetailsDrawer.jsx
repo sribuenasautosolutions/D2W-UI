@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import Button from "../../../components/ui/Button";
 import SlideOverDrawer from "../../../components/ui/SlideOverDrawer";
@@ -8,9 +7,9 @@ import ConfirmDialog from "../platformAdmins/ConfirmDialog";
 import StatusBadge from "../platformAdmins/StatusBadge";
 import { formatDateTime } from "../platformAdmins/formatDateTime";
 import { formatRoleName } from "../platformAdmins/formatRoleName";
+import ResetPasswordDialog from "./ResetPasswordDialog";
 import UserProfileForm from "./UserProfileForm";
-import StoreAccessPanel from "./StoreAccessPanel";
-import RoleAssignmentsPanel from "./RoleAssignmentsPanel";
+import StoreRoleAccessPanel from "./StoreRoleAccessPanel";
 import PlatformAccessPanel from "./PlatformAccessPanel";
 import { buildUserProfileUpdatePayload } from "./userFormHelpers";
 import {
@@ -38,7 +37,6 @@ function UserDetailsDrawer({
     canUpdateUser = false,
     canManageStoreAccess = false,
     canAssignRoles = false,
-    classicPagePath = null,
     scopedStores = [],
     scopedOrganizations = [],
     administeredOrganizations = [],
@@ -50,12 +48,12 @@ function UserDetailsDrawer({
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [activeTab, setActiveTab] = useState("profile");
-    const [showAdvanced, setShowAdvanced] = useState(false);
 
     const [profileBusy, setProfileBusy] = useState(false);
     const [profileError, setProfileError] = useState("");
     const [profileFieldErrors, setProfileFieldErrors] = useState({});
     const [confirmStatusToggle, setConfirmStatusToggle] = useState(false);
+    const [resettingPassword, setResettingPassword] = useState(false);
 
     const [selectedOrgIdToAdd, setSelectedOrgIdToAdd] = useState("");
     const [orgBusy, setOrgBusy] = useState(false);
@@ -98,12 +96,12 @@ function UserDetailsDrawer({
 
     useEffect(() => {
         setActiveTab("profile");
-        setShowAdvanced(false);
         setProfileError("");
         setProfileFieldErrors({});
         setOrgError("");
         setSelectedOrgIdToAdd("");
         setConfirmStatusToggle(false);
+        setResettingPassword(false);
         setConfirmMembershipAction(null);
         loadDetail({ resetDetail: true });
     }, [loadDetail]);
@@ -127,6 +125,7 @@ function UserDetailsDrawer({
     const targetIsActivePrimaryAdmin = Boolean(
         detail?.organizationMemberships?.some((m) => m.primaryAdmin && m.status === "ACTIVE")
     );
+    // The server uses the same rule for the account's status and its password.
     const canToggleAccountStatus =
         canUpdateUser &&
         !isSelf &&
@@ -192,25 +191,12 @@ function UserDetailsDrawer({
                 label: `Organizations (${detail.organizationMemberships?.length || 0})`,
             });
         }
-        if ((detail.storeAccesses && detail.storeAccesses.length > 0) || canManageStoreAccess) {
-            list.push({
-                id: "stores",
-                label: `Store Access (${detail.storeAccesses?.filter((s) => s.active).length || 0})`,
-            });
-        }
-        if ((detail.roleAssignments && detail.roleAssignments.length > 0) || canAssignRoles) {
-            list.push({
-                id: "roles",
-                label: `Role assignments (${detail.roleAssignments?.filter((r) => r.active).length || 0})`,
-            });
+        if (detail.storeAccesses?.length > 0 || detail.roleAssignments?.length > 0 || canManageStoreAccess || canAssignRoles) {
+            // Second, right after Profile: it is what this window is opened for most.
+            list.splice(1, 0, { id: "access", label: "Store & role access" });
         }
         return list;
     }, [detail, isPlatformOwner, targetIsPlatformOwner, targetIsPlatformAdmin, scopedRoles, canManageAnyOrgMembership, canManageStoreAccess, canAssignRoles]);
-
-    // Day to day, a person is set up with "Add staff"; changing access part by part is opt-in.
-    const advancedIds = targetIsPlatformAdmin ? ["stores", "roles"] : ["platform", "stores", "roles"];
-    const shownTabs = showAdvanced ? tabs : tabs.filter((t) => !advancedIds.includes(t.id));
-    const hasHiddenTabs = shownTabs.length < tabs.length;
 
     const handleProfileSave = async (values) => {
         if (!canEditProfile || !detail || profileBusy) return;
@@ -285,12 +271,6 @@ function UserDetailsDrawer({
         }
     };
 
-    const classicPageLink = classicPagePath && (
-        <p className="text-xs text-slate-500">
-            To reset a password, use the <Link className="font-medium text-blue-700 underline" to={classicPagePath}>previous users page</Link>
-        </p>
-    );
-
     return (
         <>
             <SlideOverDrawer
@@ -304,7 +284,7 @@ function UserDetailsDrawer({
                         </>
                     )
                 }
-                tabs={detail ? shownTabs : []}
+                tabs={detail ? tabs : []}
                 activeTab={activeTab}
                 onTabChange={setActiveTab}
                 onClose={onClose}
@@ -334,6 +314,17 @@ function UserDetailsDrawer({
                                     </Button>
                                 </div>
                             )}
+                            {canToggleAccountStatus && (
+                                <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                                    <div>
+                                        <p className="text-xs font-semibold text-slate-900">Password</p>
+                                        <p className="text-xs text-slate-500">Set a new password for this person</p>
+                                    </div>
+                                    <Button small variant="secondary" disabled={profileBusy} onClick={() => setResettingPassword(true)}>
+                                        Reset password
+                                    </Button>
+                                </div>
+                            )}
 
                             <UserProfileForm
                                 key={`${detail.id}-${detail.email}-${detail.name}-${detail.phone}`}
@@ -345,12 +336,6 @@ function UserDetailsDrawer({
                                 serverFieldErrors={profileFieldErrors}
                                 onSubmit={handleProfileSave}
                             />
-                            {classicPageLink}
-                            {hasHiddenTabs && (
-                                <Button small variant="secondary" onClick={() => setShowAdvanced(true)}>
-                                    Show advanced access settings
-                                </Button>
-                            )}
                         </div>
                     ) : detail && activeTab === "platform" && isPlatformOwner ? (
                         <PlatformAccessPanel
@@ -498,31 +483,16 @@ function UserDetailsDrawer({
                                 </div>
                             )}
                         </div>
-                    ) : detail && activeTab === "stores" ? (
-                        <StoreAccessPanel
-                            userId={detail.id}
-                            userName={detail.name}
-                            stores={scopedStores}
-                            canManage={canManageStoreAccess}
-                            initialRecords={detail.storeAccesses}
-                            onChanged={async () => {
-                                await loadDetail();
-                                onUserChanged?.();
-                            }}
-                        />
-                    ) : detail && activeTab === "roles" ? (
-                        <RoleAssignmentsPanel
-                            userId={detail.id}
-                            userName={detail.name}
+                    ) : detail && activeTab === "access" ? (
+                        <StoreRoleAccessPanel
+                            person={detail}
                             stores={scopedStores}
                             organizations={scopedOrganizations}
-                            isPlatformOwner={isPlatformOwner}
-                            canAssign={canAssignRoles}
-                            administeredOrganizationIds={administeredOrganizations.map((o) => o.id)}
-                            targetOrgAdminOrganizationIds={targetOrgAdminOrgIds}
-                            initialAssignments={detail.roleAssignments}
-                            initialStoreAccesses={detail.storeAccesses}
-                            initialRoles={scopedRoles}
+                            roles={scopedRoles}
+                            canManageStoreAccess={canManageStoreAccess}
+                            canAssignRoles={canAssignRoles}
+                            canManageOrganization={canManageOrganization}
+                            organizationAdminOf={targetOrgAdminOrgIds}
                             onChanged={async () => {
                                 await loadDetail();
                                 onUserChanged?.();
@@ -530,6 +500,8 @@ function UserDetailsDrawer({
                         />
                     ) : null}
             </SlideOverDrawer>
+
+            {resettingPassword && detail && <ResetPasswordDialog person={detail} onClose={() => setResettingPassword(false)} />}
 
             {confirmStatusToggle && detail && (
                 <ConfirmDialog

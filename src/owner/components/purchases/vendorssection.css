@@ -3,16 +3,16 @@
    ========================================================================== */
 
 .vs-section {
-    --vs-border: #CBD5E1;
-    --vs-border-soft: #E2E8F0;
-    --vs-ink: #0F172A;
-    --vs-text: #334155;
-    --vs-muted: #64748B;
-    --vs-faint: #94A3B8;
-    --vs-primary: #3158D4;
-    --vs-primary-dark: #2748B4;
-    --vs-surface: #FFFFFF;
-    --vs-canvas: #F8FAFC;
+    --vs-border: var(--c-border-strong);
+    --vs-border-soft: var(--c-border);
+    --vs-ink: var(--c-text);
+    --vs-text: var(--c-text-soft);
+    --vs-muted: var(--c-text-muted);
+    --vs-faint: var(--c-text-faint);
+    --vs-primary: var(--c-primary);
+    --vs-primary-dark: var(--c-primary-dark);
+    --vs-surface: var(--c-surface);
+    --vs-canvas: var(--c-bg-soft);
     --vs-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
     --vs-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
 
@@ -66,12 +66,12 @@
     place-items: center;
     border-radius: 8px;
     background: var(--vs-accent, var(--vs-primary));
-    color: #FFFFFF;
+    color: var(--c-on-primary);
 }
 
 .vs-summary small {
     display: block;
-    color: #475569;
+    color: var(--c-text-soft);
     font-size: 12px;
     font-weight: 700;
     line-height: 1.2;
@@ -105,7 +105,7 @@
     border: 1px solid var(--vs-border-soft);
     border-radius: 999px;
     background: var(--vs-canvas);
-    color: #475569;
+    color: var(--c-text-soft);
     font-size: 11px;
     font-weight: 700;
     white-space: nowrap;
@@ -151,7 +151,7 @@
 
 .vs-search:focus-within {
     border-color: var(--vs-primary);
-    box-shadow: 0 0 0 2px rgba(49, 88, 212, 0.18);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-primary) 18%, transparent);
 }
 
 .vs-search-input {
@@ -192,7 +192,7 @@
 .vs-btn-primary {
     border: 1px solid var(--vs-primary);
     background: var(--vs-primary);
-    color: #FFFFFF;
+    color: var(--c-on-primary);
     font-weight: 700;
     box-shadow: var(--vs-shadow-sm);
 }
@@ -231,7 +231,7 @@
     border: 1px solid var(--vs-border);
     border-radius: 6px;
     background: var(--vs-surface);
-    color: #475569;
+    color: var(--c-text-soft);
     cursor: pointer;
     box-shadow: var(--vs-shadow-sm);
 }
@@ -361,7 +361,7 @@
 }
 
 .vs-table tbody tr:hover {
-    background: #EEF4FF;
+    background: var(--c-primary-soft);
 }
 
 .vs-table td strong,
@@ -397,15 +397,15 @@
 }
 
 .vs-status--active {
-    color: #15803D;
-    background: #DCFCE7;
-    border-color: #BBF7D0;
+    color: var(--c-success-text);
+    background: var(--c-success-bg);
+    border-color: var(--c-success-border);
 }
 
 .vs-status--inactive {
-    color: #B45309;
-    background: #FEF3C7;
-    border-color: #FDE68A;
+    color: var(--c-warning-text);
+    background: var(--c-warning-bg);
+    border-color: var(--c-warning-border);
 }
 
 .vs-table th.vs-col-action,
@@ -431,21 +431,21 @@
 }
 
 .vs-row-action--deactivate {
-    color: #B91C1C;
-    border-color: #FECACA;
+    color: var(--c-danger-text);
+    border-color: var(--c-danger-border);
 }
 
 .vs-row-action--deactivate:hover {
-    background: #FEF2F2;
+    background: var(--c-danger-bg);
 }
 
 .vs-row-action--activate {
-    color: #15803D;
-    border-color: #BBF7D0;
+    color: var(--c-success-text);
+    border-color: var(--c-success-border);
 }
 
 .vs-row-action--activate:hover {
-    background: #F0FDF4;
+    background: var(--c-success-bg);
 }
 
 .vs-table-footer {
@@ -480,15 +480,15 @@
 }
 
 .vs-message--success {
-    color: #166534;
-    background: #DCFCE7;
-    border-color: #BBF7D0;
+    color: var(--c-success-text);
+    background: var(--c-success-bg);
+    border-color: var(--c-success-border);
 }
 
 .vs-message--error {
-    color: #B91C1C;
-    background: #FEE2E2;
-    border-color: #FECACA;
+    color: var(--c-danger-text);
+    background: var(--c-danger-bg);
+    border-color: var(--c-danger-border);
 }
 
 .vs-message button {
@@ -598,7 +598,7 @@
 .vs-input:focus,
 .vs-textarea:focus {
     border-color: var(--vs-primary);
-    box-shadow: 0 0 0 2px rgba(49, 88, 212, 0.18);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-primary) 18%, transparent);
 }
 
 .vs-modal-actions {

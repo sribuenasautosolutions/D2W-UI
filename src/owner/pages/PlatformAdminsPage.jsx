@@ -9,6 +9,8 @@ import {
     listPlatformAdmins,
 } from "../../services/platformAdminService";
 import { createUser, extractFieldErrors } from "../../services/userManagementService";
+import { count } from "../../utils/count";
+import PlatformTeamTabs from "../components/platformAdmins/PlatformTeamTabs";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
 import Button from "../../components/ui/Button";
 import DataTable from "../../components/ui/DataTable";
@@ -271,7 +273,7 @@ function PlatformAdminsPage() {
             render: (row) =>
                 row.organizationScopeCount || row.storeScopeCount ? (
                     <span className="ui-num">
-                        {row.organizationScopeCount} organizations · {row.storeScopeCount} stores
+                        {count(row.organizationScopeCount, "organization")} · {count(row.storeScopeCount, "store")}
                     </span>
                 ) : (
                     <span className="org-attention">No scope: no customer data</span>
@@ -293,7 +295,7 @@ function PlatformAdminsPage() {
     const footer = data && data.totalPages > 1 && (
         <>
             <span className="ui-num">
-                Page {data.number + 1} of {data.totalPages} · {data.totalElements} people
+                Page {data.number + 1} of {data.totalPages} · {count(data.totalElements, "person", "people")}
             </span>
             <span className="org-actions">
                 <Button small variant="secondary" disabled={page === 0 || loading} onClick={() => setPage((p) => p - 1)}>Previous</Button>
@@ -313,6 +315,7 @@ function PlatformAdminsPage() {
                     </Button>
                 }
             />
+            <PlatformTeamTabs />
 
             <FilterBar
                 search={{
@@ -357,10 +360,6 @@ function PlatformAdminsPage() {
                     footer={footer}
                 />
             )}
-
-            <p className="org-muted">
-                Platform roles are managed on <Link to="/owner/roles">Platform roles</Link>.
-            </p>
 
             {dialogOpen && <AddPlatformAdminDialog initialUser={initialUser} onClose={() => setDialogOpen(false)} onAuthorized={load} />}
         </div>

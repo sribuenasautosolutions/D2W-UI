@@ -11,11 +11,11 @@ import {
 import { formatRoleName } from "../platformAdmins/formatRoleName";
 
 /**
- * "Add staff" form. Sending a store and a job (STORE role) in one POST /users makes the backend add
+ * "Add staff" form. Sending a store and a STORE role in one POST /users makes the backend add
  * the organization membership, the store access and the role assignment together.
  * - Platform Owner may instead create a platform team member: a storeless account with no access
  *   until Platform access is given in the User Details Drawer.
- * - Everyone else needs EMPLOYEES.CREATE and must choose an authorized store and job.
+ * - Everyone else needs EMPLOYEES.CREATE and must choose an authorized store and role.
  */
 function CreateUserModal({
     isPlatformOwner = false,
@@ -71,7 +71,7 @@ function CreateUserModal({
         setFieldErrors({});
 
         if (isStaff && (!selectedStoreId || !selectedRoleId)) {
-            setServerError("Select a store and a job.");
+            setServerError("Select a store and a role.");
             return;
         }
 
@@ -85,7 +85,7 @@ function CreateUserModal({
         setBusy(true);
         try {
             const created = await createUser(payload);
-            toast.success(isStaff ? "Staff added with store and job." : "Account created. Now give platform access.");
+            toast.success(isStaff ? "Staff added with store and role." : "Account created. Now give platform access.");
             onCreated?.(created);
         } catch (err) {
             setServerError(extractApiError(err, "Unable to create user"));
@@ -112,7 +112,7 @@ function CreateUserModal({
                         </h2>
                         <p className="text-xs text-slate-500 mt-0.5">
                             {isStaff
-                                ? "One step: the person gets this store and job"
+                                ? "One step: the person gets this store and role"
                                 : "Creates an account only. Give it Platform access next"}
                         </p>
                     </div>
@@ -172,15 +172,15 @@ function CreateUserModal({
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="new-user-job">Job *</label>
+                                    <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="new-user-role">Role *</label>
                                     <select
-                                        id="new-user-job"
+                                        id="new-user-role"
                                         value={selectedRoleId}
                                         disabled={busy || !selectedStoreId}
                                         onChange={(e) => setSelectedRoleId(e.target.value)}
                                         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
                                     >
-                                        <option value="">Select job…</option>
+                                        <option value="">Select role…</option>
                                         {storeRoles.map((r) => (
                                             <option key={r.id} value={r.id}>
                                                 {formatRoleName(r.name)}
@@ -191,7 +191,7 @@ function CreateUserModal({
                             </div>
                             {selectedStoreId && storeRoles.length === 0 && (
                                 <p className="mt-2 text-xs text-amber-700">
-                                    This store has no job yet. Create one in Roles &amp; Permissions with scope Store.
+                                    This store has no role yet. Create one in the store's roles first.
                                 </p>
                             )}
                         </div>

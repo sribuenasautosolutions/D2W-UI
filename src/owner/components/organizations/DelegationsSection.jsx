@@ -17,15 +17,17 @@ import useLoad from "./useLoad";
  *   PUT  /access-control/organizations/{id}/admin-grants/{grantId}/revoke
  * The backend decides who may view, grant and revoke (self-grants, scope and store checks).
  */
+// `retired`: the server refuses new ones (roles are given through Organization roles instead). The
+// label stays so that older delegations can still be read and revoked.
 const AUTHORITIES = [
     { value: "MEMBERS_MANAGE", label: "Manage members" },
     { value: "STORES_ACCESS_MANAGE", label: "Manage store access" },
-    { value: "ROLES_MANAGE", label: "Manage roles" },
-    { value: "ROLES_CREATE", label: "Create roles" },
+    { value: "ROLES_MANAGE", label: "Manage roles", retired: true },
+    { value: "ROLES_CREATE", label: "Create roles", retired: true },
     { value: "MEMBERS_VIEW", label: "View members" },
-    { value: "DELEGATION_VIEW", label: "View delegations" },
-    { value: "DELEGATION_CREATE", label: "Create delegations" },
-    { value: "DELEGATION_REVOKE", label: "Revoke delegations" },
+    { value: "DELEGATION_VIEW", label: "View extra admin access" },
+    { value: "DELEGATION_CREATE", label: "Give extra admin access" },
+    { value: "DELEGATION_REVOKE", label: "Remove extra admin access" },
 ];
 const labelOf = (code) => AUTHORITIES.find((a) => a.value === code)?.label || code;
 const EMPTY = { delegateUserId: "", authority: "", storeId: "", expiresAt: "" };
@@ -52,22 +54,22 @@ function GrantDialog({ organizationId, members, stores, onClose, onSaved }) {
                 storeId: scope === "STORE" ? Number(form.storeId) : null,
                 expiresAt: form.expiresAt || null,
             });
-            toast.success("Delegation added");
+            toast.success("Extra access added");
             onSaved();
         } catch (requestError) {
-            setError(apiError(requestError, "Unable to add the delegation"));
+            setError(apiError(requestError, "Unable to add extra access"));
             setBusy(false);
         }
     };
 
     return (
         <Dialog
-            title="Add delegation"
+            title="Give extra admin access"
             onClose={busy ? undefined : onClose}
             footer={
                 <>
                     <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
-                    <Button type="submit" form="org-grant-form" loading={busy}>Add delegation</Button>
+                    <Button type="submit" form="org-grant-form" loading={busy}>Give access</Button>
                 </>
             }
         >
@@ -78,9 +80,9 @@ function GrantDialog({ organizationId, members, stores, onClose, onSaved }) {
                         <option key={m.userId} value={String(m.userId)}>{m.userName || `User #${m.userId}`}</option>
                     ))}
                 </FormField>
-                <FormField label="Authority" as="select" value={form.authority} onChange={set("authority")}>
-                    <option value="">Choose an authority</option>
-                    {AUTHORITIES.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+                <FormField label="Permission" as="select" value={form.authority} onChange={set("authority")}>
+                    <option value="">Choose a permission</option>
+                    {AUTHORITIES.filter((a) => !a.retired).map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
                 </FormField>
                 {scope === "STORE" && (
                     <FormField label="Store" as="select" value={form.storeId} onChange={set("storeId")}>
@@ -122,16 +124,16 @@ export default function DelegationsSection({ organization }) {
         if (!yes) return;
         try {
             await api.put(`/access-control/organizations/${organization.id}/admin-grants/${grant.id}/revoke`);
-            toast.success("Delegation revoked");
+            toast.success("Extra access removed");
             reload();
         } catch (requestError) {
-            toast.error(apiError(requestError, "Unable to revoke the delegation"));
+            toast.error(apiError(requestError, "Unable to remove extra access"));
         }
     };
 
     const columns = [
         { key: "delegate", header: "Person", render: (g) => nameOf(g.delegateId) },
-        { key: "authority", header: "Authority", render: (g) => labelOf(g.authority) },
+        { key: "authority", header: "Extra permission", render: (g) => labelOf(g.authority) },
         { key: "where", header: "Where", render: (g) => (g.storeId ? storeOf(g.storeId) : "Whole organization") },
         { key: "expires", header: "Ends", render: (g) => (g.expiresAt ? new Date(g.expiresAt).toLocaleDateString() : "No end date") },
         {
@@ -151,23 +153,23 @@ export default function DelegationsSection({ organization }) {
         <section className="org-stack" aria-labelledby="org-delegations-title">
             <div className="org-bar">
                 <span>
-                    <h2 className="org-section-title" id="org-delegations-title">Delegations</h2>
-                    <span className="org-muted">Extra administrative authority given to a member of this organization.</span>
+                    <h2 className="org-section-title" id="org-delegations-title">Extra admin access (old method)</h2>
+                    <span className="org-muted">One-time admin powers given directly to a member. Use Organization roles above for normal setup.</span>
                 </span>
                 {organization.isActive !== false && (
                     <Button variant="secondary" onClick={() => setAdding(true)} disabled={loading || Boolean(error)}>
-                        Add delegation
+                        Give extra access
                     </Button>
                 )}
             </div>
             <DataTable
-                label={`Delegations in ${organization.name}`}
+                label={`Extra admin access in ${organization.name}`}
                 columns={columns}
                 rows={grants}
                 loading={loading}
                 error={error}
                 onRetry={reload}
-                emptyMessage="No delegations yet."
+                emptyMessage="No extra access given yet."
             />
             {adding && (
                 <GrantDialog

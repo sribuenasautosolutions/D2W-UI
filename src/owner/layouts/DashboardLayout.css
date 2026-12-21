@@ -8,7 +8,7 @@ html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background: var(--c-bg-soft);
+  background: var(--c-canvas);
   color: var(--c-text);
 }
 .dashboard-content-wrap {
@@ -26,8 +26,51 @@ html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
   margin: 0;
   padding: var(--sp-6) var(--sp-7);
   overflow: auto;
+  --c-text-muted: var(--c-text-muted-canvas);
 }
+/* Inside white cards the normal muted grey is readable. */
+.dashboard-main :is(.ui-panel, .ui-table-wrap, .ui-block, .role-card, .org-card, .org-kpi) { --c-text-muted: var(--c-text-muted); }
 
+/* Platform Owner inside a store: the way back, on every screen size. */
+.store-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-1) var(--sp-6);
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-primary-soft);
+  font-family: var(--app-font);
+  font-size: var(--fs-14);
+}
+.store-bar__back {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-primary-dark);
+  font-weight: var(--fw-600);
+  cursor: pointer;
+}
+.store-bar__back:hover { text-decoration: underline; }
+.store-bar__name { min-width: 0; padding-left: var(--sp-3); border-left: 1px solid var(--c-border-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.store-roles { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; border: 0; }
+.store-roles__item { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-3); border: 1px solid var(--c-border); border-radius: var(--r-md); cursor: pointer; }
+.store-roles__item small { display: block; color: var(--c-text-muted); font-size: var(--fs-12); }
+.store-roles__item--off { background: var(--c-bg-soft); color: var(--c-text-muted); cursor: default; }
+
+@media print {
+  .store-bar { display: none; }
+}
+@media (max-width: 768px) {
+  .store-bar { padding: var(--sp-1) var(--sp-3); }
+  .store-bar__back { min-height: var(--touch-min); }
+}
 @media (max-width: 1023px) {
   .dashboard-main { padding: var(--sp-5) var(--sp-4); }
 }

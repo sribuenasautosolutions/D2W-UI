@@ -240,11 +240,57 @@ export default function OverviewTab({ organization, quota, access, onChanged, on
         );
     }
 
+    const storeUsed = quota.data?.usedStores;
+    const storeMax = quota.data?.maxStores;
+    const storePct = storeMax > 0 ? Math.min(100, Math.round((storeUsed / storeMax) * 100)) : 0;
+    const memberUsed = quota.data?.usedMembers;
+    const memberMax = quota.data?.maxMembers;
+    const memberPct = memberMax > 0 ? Math.min(100, Math.round((memberUsed / memberMax) * 100)) : 0;
+
     return (
         <div className="org-stack">
+            {/* Compact Themed KPI Row */}
+            <div className="org-kpi-row">
+                <div className="org-stat org-stat--blue">
+                    <span className="org-stat__label">Stores used</span>
+                    <div className="org-stat__value-row">
+                        <strong className="org-stat__value ui-num">{quotaBlock ? "…" : `${storeUsed ?? "—"} / ${storeMax ?? "—"}`}</strong>
+                        {storeMax > 0 && <span className="org-stat__pill org-stat__pill--blue">{storePct}%</span>}
+                    </div>
+                </div>
+                <div className="org-stat org-stat--green">
+                    <span className="org-stat__label">Members used</span>
+                    <div className="org-stat__value-row">
+                        <strong className="org-stat__value ui-num">{quotaBlock ? "…" : `${memberUsed ?? "—"} / ${memberMax ?? "—"}`}</strong>
+                        {memberMax > 0 && <span className="org-stat__pill org-stat__pill--green">{memberPct}%</span>}
+                    </div>
+                </div>
+                <div className="org-stat org-stat--indigo">
+                    <span className="org-stat__label">Primary Admin</span>
+                    <div className="org-stat__value-row">
+                        <strong className="org-stat__value org-stat__value--text">
+                            {primaryAdmin === undefined ? "…" : primaryAdmin || "None yet"}
+                        </strong>
+                    </div>
+                </div>
+                <div className="org-stat org-stat--violet">
+                    <span className="org-stat__label">Organization status</span>
+                    <div className="org-stat__value-row">
+                        <strong className="org-stat__value org-stat__value--text">{active ? "Active" : "Inactive"}</strong>
+                        <span className={`org-stat__pill ${active ? "org-stat__pill--green" : "org-stat__pill--amber"}`}>
+                            {active ? "Live" : "Paused"}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            {/* Balanced Capacity & Details Card */}
             <section className="ui-panel org-stack">
                 <div className="org-bar">
-                    <h2 className="org-section-title">Details</h2>
+                    <div>
+                        <h2 className="org-section-title">Capacity &amp; details</h2>
+                        <p className="org-muted">Live store and member usage for {organization.name}</p>
+                    </div>
                     {access.canEditOrganization && (
                         <span className="org-actions">
                             <Button variant="secondary" onClick={() => setDialog("rename")}>Rename</Button>
@@ -254,22 +300,31 @@ export default function OverviewTab({ organization, quota, access, onChanged, on
                         </span>
                     )}
                 </div>
-                <dl className="ui-dl">
-                    <dt>Name</dt>
-                    <dd>{organization.name}</dd>
-                    <dt>Status</dt>
-                    <dd>{active ? "Active" : "Inactive"}</dd>
-                    {primaryAdmin !== undefined && (
-                        <>
-                            <dt>Primary Admin</dt>
-                            <dd>{primaryAdmin || <span className="org-attention">None yet</span>}</dd>
-                        </>
-                    )}
-                    <dt>Stores</dt>
-                    <dd className="ui-num">{quotaBlock ? "…" : usageText(quota.data, "usedStores", "maxStores")}</dd>
-                    <dt>Members</dt>
-                    <dd className="ui-num">{quotaBlock ? "…" : usageText(quota.data, "usedMembers", "maxMembers")}</dd>
-                </dl>
+
+                <div className="org-overview-grid">
+                    <div className="org-cap-card">
+                        <div className="org-cap-card__top">
+                            <span>Stores</span>
+                            <strong className="ui-num">{quotaBlock ? "…" : usageText(quota.data, "usedStores", "maxStores")}</strong>
+                        </div>
+                        <div className="org-cap-bar" aria-hidden="true">
+                            <span className="org-cap-bar__fill org-cap-bar__fill--blue" style={{ width: `${storePct}%` }} />
+                        </div>
+                        <span className="org-muted">{quota.data ? STATUS_TEXT[quota.data.storeQuotaStatus] || quota.data.storeQuotaStatus : "—"}</span>
+                    </div>
+
+                    <div className="org-cap-card">
+                        <div className="org-cap-card__top">
+                            <span>Members</span>
+                            <strong className="ui-num">{quotaBlock ? "…" : usageText(quota.data, "usedMembers", "maxMembers")}</strong>
+                        </div>
+                        <div className="org-cap-bar" aria-hidden="true">
+                            <span className="org-cap-bar__fill org-cap-bar__fill--green" style={{ width: `${memberPct}%` }} />
+                        </div>
+                        <span className="org-muted">{quota.data ? STATUS_TEXT[quota.data.memberQuotaStatus] || quota.data.memberQuotaStatus : "—"}</span>
+                    </div>
+                </div>
+
                 {quota.data?.storeQuotaStatus === "NOT_CONFIGURED" || quota.data?.memberQuotaStatus === "NOT_CONFIGURED" ? (
                     <p className="ui-note ui-note--attention">A limit is not set yet, so new stores or members cannot be added. Set it under Limits.</p>
                 ) : null}

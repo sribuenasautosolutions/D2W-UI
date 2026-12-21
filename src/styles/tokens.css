@@ -25,7 +25,7 @@
      ============================================================ */
   --r-sm: 6px;
   --r-md: 8px;
-  --r-lg: 12px;
+  --r-lg: 16px;
   --r-xl: 16px;
   --r-full: 999px;
 
@@ -61,57 +61,71 @@
 
   /* ============================================================
      COLOR PALETTE
-     Three muted families only:
-       1. neutral slate (text, borders, surfaces)
-       2. brand steel blue (primary actions, links, selection, focus)
-       3. amber accent (rare: "needs attention")
-     Green / red are for status meaning only.
+     Warm off-white canvas, white cards, one cobalt accent:
+       1. warm neutrals (canvas, borders) with ink text
+       2. brand cobalt (primary actions, links, selection, focus)
+       3. emerald / amber / coral for status meaning only.
+     The bright status colours are for dots, icons and fills. Text in a status colour uses the
+     darker --c-*-text shade, which stays readable on white and on its tint.
      ============================================================ */
-  /* Neutral slate */
-  --c-text: #0F172A;
-  --c-text-soft: #475569;
-  --c-text-muted: #64748B;
-  --c-text-faint: #94A3B8;
-  --c-border: #E2E8F0;
-  --c-border-strong: #CBD5E1;
-  --c-border-soft: #F1F5F9;
+  /* Page background. Cards, tables and panels sit on it with --c-surface. */
+  --c-canvas: #F5F4F0;
+
+  /* Ink text and warm neutrals */
+  --c-text: #151515;
+  --c-text-soft: #4B5563;
+  --c-text-muted: #6B7280;
+  --c-text-faint: #9CA3AF;
+  /* Muted text placed directly on the canvas needs a slightly darker grey. */
+  --c-text-muted-canvas: #5F6673;
+  --c-border: #E8E6E0;
+  --c-border-strong: #D5D2C9;
+  --c-border-soft: #F1EFEA;
   --c-bg: #FFFFFF;
-  --c-bg-soft: #F8FAFC;
+  --c-bg-soft: #FAF9F6;
   --c-surface: #FFFFFF;
-  --c-surface-hover: #F1F5F9;
+  --c-surface-hover: #F5F4F0;
 
-  /* Brand: muted steel blue */
-  --c-primary: #1E4D6B;
-  --c-primary-dark: #173D55;
-  --c-primary-soft: #E8F0F5;
+  /* Brand: cobalt */
+  --c-primary: #365CF5;
+  --c-primary-dark: #2746D0;
+  --c-primary-soft: #EEF2FF;
   --c-on-primary: #FFFFFF;
-  --c-focus: #1E4D6B;
+  --c-focus: #365CF5;
 
-  /* Accent: muted amber (needs attention) */
-  --c-accent: #B7791F;
-  --c-accent-soft: #FBF3E4;
-  --c-accent-text: #8A5A14;
+  /* Accent: amber (needs attention) */
+  --c-accent: #F59E0B;
+  --c-accent-soft: #FFFBEB;
+  --c-accent-text: #B45309;
 
   /* Status (meaning only) */
-  --c-success: #2F6F4F;
-  --c-success-bg: #EAF2ED;
-  --c-success-text: #2F6F4F;
-  --c-warning: #B7791F;
-  --c-warning-bg: #FBF3E4;
-  --c-warning-text: #8A5A14;
-  --c-danger: #A23B3B;
-  --c-danger-bg: #F7ECEC;
-  --c-danger-dark: #862F2F;
+  --c-success: #10B981;
+  --c-success-bg: #ECFDF5;
+  --c-success-text: #047857;
+  --c-warning: #F59E0B;
+  --c-warning-bg: #FFFBEB;
+  --c-warning-text: #B45309;
+  --c-danger: #EF4444;
+  --c-danger-bg: #FEF2F2;
+  --c-danger-text: #B91C1C;
+  --c-danger-strong: #DC2626; /* fill behind white text (delete buttons) */
+  --c-danger-dark: #B91C1C;
 
-  --c-overlay: rgba(15, 23, 42, 0.45);
-  --c-scrollbar: #CBD5E1;
-  --c-scrollbar-hover: #94A3B8;
+  /* Borders of tinted boxes and badges */
+  --c-primary-border: #C3CFFC;
+  --c-success-border: #A7E3CB;
+  --c-warning-border: #FCD9A0;
+  --c-danger-border: #F9C2C2;
 
-  /* Legacy "tile" tokens, mapped onto the three families (no violet). */
+  --c-overlay: rgba(21, 21, 21, 0.40);
+  --c-scrollbar: #D5D2C9;
+  --c-scrollbar-hover: #A8A49A;
+
+  /* Legacy "tile" tokens, mapped onto the families above (no violet). */
   --tile-violet-bg: var(--c-primary-soft);
   --tile-violet: var(--c-primary);
   --tile-green-bg: var(--c-success-bg);
-  --tile-green: var(--c-success);
+  --tile-green: var(--c-success-text);
   --tile-blue-bg: var(--c-primary-soft);
   --tile-blue: var(--c-primary);
   --tile-amber-bg: var(--c-accent-soft);
@@ -136,8 +150,9 @@
      SHARED UI PARTS (src/components/ui)
      ============================================================ */
   --touch-min: 44px;
-  --shadow-dialog: 0 12px 32px rgba(15, 23, 42, 0.16);
-  --shadow-panel: 0 -4px 16px rgba(15, 23, 42, 0.10);
+  --shadow-card: 0 1px 2px rgba(21, 21, 21, 0.04), 0 4px 16px rgba(21, 21, 21, 0.04);
+  --shadow-dialog: 0 16px 40px rgba(21, 21, 21, 0.14);
+  --shadow-panel: 0 -4px 16px rgba(21, 21, 21, 0.08);
   --z-sheet: 1200;
   --z-dialog: 100000;
   --z-toast: 100001;
@@ -180,9 +195,14 @@ body {
   font-size: 14px;
   line-height: 1.5;
   color: var(--c-text);
-  background: var(--c-bg);
+  background: var(--c-canvas);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Paper stays white. */
+@media print {
+  body { background: #FFFFFF; }
 }
 
 h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd {

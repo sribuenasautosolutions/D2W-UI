@@ -451,7 +451,7 @@
 
 .items-failed-box li {
     font-size: 13px;
-    color: var(--c-danger);
+    color: var(--c-danger-text);
 }
 
 /* ---------- TOAST ---------- */
@@ -476,13 +476,13 @@
 
 .items-toast-success {
     background: var(--c-success-bg);
-    color: var(--c-success);
+    color: var(--c-success-text);
     border: 1px solid var(--c-success);
 }
 
 .items-toast-error {
     background: var(--c-danger-bg);
-    color: var(--c-danger);
+    color: var(--c-danger-text);
     border: 1px solid var(--c-danger-bg);
 }
 

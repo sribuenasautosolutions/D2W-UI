@@ -1,33 +1,44 @@
 import { useCallback, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import toast from "react-hot-toast";
+import { useAuth } from "../../../auth/AuthContext";
 import Button from "../../../components/ui/Button";
 import DataTable from "../../../components/ui/DataTable";
+import useConfirm from "../../../components/ui/useConfirm";
 import { listStoreRoles, setUpStore } from "../../../services/peopleSetupService";
 import api from "../../../services/api";
-import { getUserAssignments, getUserDirectory } from "../../../services/userManagementService";
+import {
+    extractApiError,
+    getUserAssignments,
+    getUserDirectory,
+    revokeUserStoreAccess,
+} from "../../../services/userManagementService";
 import AddPersonWizard from "./AddPersonWizard";
+import { removeStoreAccessQuestion } from "./storeAccessQuestion";
 import useBatch from "./useBatch";
 import useLoad from "./useLoad";
 
 /**
- * The people of one store ("Employees"), and the shared Add person wizard with this store preselected.
- * "Job in this store" comes from each person's ACTIVE role assignments for THIS store
+ * The people of one store ("Staff"), and the shared Add person wizard with this store preselected.
+ * "Role in this store" comes from each person's ACTIVE role assignments for THIS store
  * (GET /access-control/users/{id}/assignments), the same records the Roles tab counts. The user
  * directory's single roleName can come from another store, so it is not used for this column.
  */
-export default function StoreStaff({ organization, store, isPlatformOwner, canAdd, onBack, onChanged }) {
+export default function StoreStaff({ organization, store, isPlatformOwner, canAdd, canRemove = false, onBack, onChanged }) {
+    const { user } = useAuth();
     const [adding, setAdding] = useState(false);
+    const [confirm, confirmDialog] = useConfirm();
 
-    // The Platform Owner's visit also creates the Manager and Employee jobs if the store lacks them.
+    // The Platform Owner's visit also creates the Manager and Employee roles if the store lacks them.
     const loadJobs = useCallback(async () => {
         try {
             const roles = await (isPlatformOwner ? setUpStore(organization.id, store.id) : listStoreRoles(store.id));
             return { roles, problem: "" };
         } catch (e) {
-            return { roles: [], problem: e.setupMessage || e.response?.data?.message || "Unable to load jobs" };
+            return { roles: [], problem: e.setupMessage || e.response?.data?.message || "Unable to load roles" };
         }
     }, [isPlatformOwner, organization.id, store.id]);
-    const jobs = useLoad(loadJobs, "Unable to load jobs");
+    const jobs = useLoad(loadJobs, "Unable to load roles");
 
     const loadPeople = useCallback(
         async () => (await getUserDirectory({ storeId: store.id, size: 100 })).content || [],
@@ -59,7 +70,7 @@ export default function StoreStaff({ organization, store, isPlatformOwner, canAd
         if (!value.here.length) {
             return (
                 <span className="org-attention">
-                    No job in this store{value.elsewhere ? ` (has a job in another store)` : ""}
+                    No role in this store{value.elsewhere ? ` (has a role in another store)` : ""}
                 </span>
             );
         }
@@ -72,14 +83,26 @@ export default function StoreStaff({ organization, store, isPlatformOwner, canAd
             .join(", ");
     };
 
+    const remove = async (person) => {
+        if (!(await confirm(removeStoreAccessQuestion(person.name, store.storeName)))) return;
+        try {
+            await revokeUserStoreAccess(person.id, store.id);
+            toast.success("Store access removed.");
+            people.reload();
+            onChanged();
+        } catch (e) {
+            toast.error(extractApiError(e, "The access was not removed"));
+        }
+    };
+
     const roles = jobs.data?.roles || [];
-    const problem = jobs.data && (jobs.data.problem || (!roles.length && "This store has no job yet."));
+    const problem = jobs.data && (jobs.data.problem || (!roles.length && "This store has no role yet."));
     return (
         <div className="org-stack">
             <div className="org-bar">
                 <span className="org-actions">
                     <Button small variant="secondary" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Stores</Button>
-                    <strong>{store.storeName}: employees</strong>
+                    <strong>{store.storeName}: staff</strong>
                 </span>
                 {canAdd && roles.length > 0 && <Button onClick={() => setAdding(true)}>Add person</Button>}
             </div>
@@ -92,8 +115,17 @@ export default function StoreStaff({ organization, store, isPlatformOwner, canAd
                     { key: "name", header: "Name" },
                     { key: "email", header: "Email" },
                     { key: "phone", header: "Phone" },
-                    { key: "job", header: "Job in this store", render: jobOf },
-                ]}
+                    { key: "job", header: "Role in this store", render: jobOf },
+                    canRemove && {
+                        key: "actions",
+                        header: "",
+                        align: "right",
+                        render: (person) =>
+                            String(person.id) !== String(user?.userId) && (
+                                <Button small variant="secondary" onClick={() => remove(person)}>Remove from store</Button>
+                            ),
+                    },
+                ].filter(Boolean)}
                 rows={people.data || []}
                 loading={people.loading}
                 error={people.error}
@@ -101,6 +133,7 @@ export default function StoreStaff({ organization, store, isPlatformOwner, canAd
                 emptyMessage="No staff yet."
             />
 
+            {confirmDialog}
             {adding && (
                 <AddPersonWizard
                     organization={organization}

@@ -276,7 +276,7 @@ export const NAVIGATION_SECTIONS = [
                 icon: UserRound,
                 to: "/owner/users",
                 visibility: {
-                    allPermissions: ["EMPLOYEES.VIEW"],
+                    anyPermissions: ["EMPLOYEES.VIEW", "ORG_MEMBERS.VIEW", "ORG_MEMBERS.MANAGE"],
                     // Matches the /owner/users route guard.
                     allowPlatformOwner: true,
                     allowPrimaryAdmin: true,
@@ -295,9 +295,9 @@ export const NAVIGATION_SECTIONS = [
             {
                 id: "system-roles",
                 type: "link",
-                label: "Roles & Permissions",
+                label: "Platform roles",
                 icon: ShieldCheck,
-                to: "/owner/roles",
+                to: "/owner/platform-team/roles",
                 visibility: {
                     systemRoleManagement: true,
                 },
@@ -311,12 +311,13 @@ export const NAVIGATION_SECTIONS = [
             {
                 id: "store-roles",
                 type: "link",
-                label: "Roles & Permissions",
+                label: "Store roles",
                 icon: ShieldCheck,
                 to: "/store/roles",
+                // The page shows the roles of the open store.
                 visibility: {
-                    nonSystemTeamOnly: true,
-                    anyPermissions: ["ROLES.VIEW", "PERMISSIONS.VIEW"],
+                    requiresOperationalStore: true,
+                    anyPermissions: ["ROLES.VIEW", "ORG_ROLES.VIEW"],
                 },
             },
         ],
@@ -336,12 +337,17 @@ export const OWNER_PLATFORM_SECTIONS = [
             { id: "owner-home", type: "link", label: "Home", icon: House, to: "/owner/platform-dashboard", visibility: { platformOwnerOnly: true } },
             { id: "owner-organizations", type: "link", label: "Organizations", icon: Building2, to: "/owner/organizations", visibility: { platformOwnerOnly: true, organizationWorkspaceOnly: true } },
             { id: "owner-catalogue", type: "link", label: "Catalogue", icon: Boxes, to: "/owner/catalogue", visibility: { platformOwnerOnly: true } },
-            { id: "owner-platform-team", type: "link", label: "Platform team", icon: UserCog, to: "/owner/platform-team", visibility: { platformOwnerOnly: true } },
+            { id: "owner-platform-team", type: "link", label: "Platform team", icon: UserCog, to: "/owner/platform-team", activeExcept: "/owner/platform-team/roles", visibility: { platformOwnerOnly: true } },
+            { id: "owner-platform-roles", type: "link", label: "Platform roles", icon: ShieldCheck, to: "/owner/platform-team/roles", visibility: { platformOwnerOnly: true } },
+            { id: "owner-all-users", type: "link", label: "Users", icon: UsersRound, to: "/owner/users", visibility: { platformOwnerOnly: true } },
             { id: "owner-activity", type: "link", label: "Activity & support", icon: LifeBuoy, to: "/owner/activity", visibility: { platformOwnerOnly: true } },
             { id: "owner-settings", type: "link", label: "Settings", icon: Settings, to: "/owner/settings", visibility: { platformOwnerOnly: true } },
         ],
     },
 ];
 
+/** The store items that are daily work, as opposed to managing the store. */
+export const DAILY_WORK_ITEM_IDS = ["operational-dashboard", "inventory", "purchases", "sales", "customers", "reports"];
+
 /** Items of NAVIGATION_SECTIONS the Platform Owner sees inside an open store (same visibility rules). */
-export const STORE_MODE_ITEM_IDS = ["operational-dashboard", "inventory", "purchases", "sales", "customers", "reports"];
+export const STORE_MODE_ITEM_IDS = [...DAILY_WORK_ITEM_IDS, "store-roles"];

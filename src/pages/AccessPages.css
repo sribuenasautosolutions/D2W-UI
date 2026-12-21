@@ -1,0 +1,53 @@
+/* Shared by the full-screen "Choose a store" and "Access denied" pages. */
+.access-page {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100vh;
+  padding: 12vh var(--sp-4) var(--sp-6);
+  box-sizing: border-box;
+  background: var(--c-bg-soft);
+  color: var(--c-text);
+  font-family: var(--app-font);
+}
+.access-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  width: 100%;
+  max-width: 480px;
+  padding: var(--sp-6);
+  box-sizing: border-box;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+.access-card__title { margin: 0; font-size: var(--fs-20); font-weight: var(--fw-600); }
+.access-card__text { margin: var(--sp-1) 0 0; color: var(--c-text-muted); font-size: var(--fs-14); }
+.access-card__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+
+.access-stores { display: flex; flex-direction: column; gap: var(--sp-4); max-height: 50vh; overflow-y: auto; }
+.access-stores__group { margin: 0 0 var(--sp-2); color: var(--c-text-muted); font-size: var(--fs-12); font-weight: var(--fw-600); }
+.access-stores__option {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 52px;
+  margin-bottom: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-14);
+  text-align: left;
+  cursor: pointer;
+}
+.access-stores__option:hover:not(:disabled) { border-color: var(--c-primary); background: var(--c-primary-soft); }
+.access-stores__option:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.access-stores__option:disabled { cursor: default; opacity: 0.6; }
+.access-stores__option svg { flex-shrink: 0; color: var(--c-primary); }
+.access-stores__name { display: flex; flex: 1; flex-direction: column; min-width: 0; font-weight: var(--fw-500); }
+.access-stores__option small { color: var(--c-text-muted); font-size: var(--fs-12); font-weight: var(--fw-400); }
