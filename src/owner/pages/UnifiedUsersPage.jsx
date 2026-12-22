@@ -3,7 +3,8 @@ import { useAuth } from "../../auth/AuthContext";
 import { resolveAuthContextFlags } from "../../utils/navigationResolver";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
 import { ChevronRight, Plus } from "lucide-react";
-import { initials } from "../components/simple/initials";
+const initials = (name) =>
+    String(name || "?").trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
 import Button from "../../components/ui/Button";
 import DataTable from "../../components/ui/DataTable";
 import FilterBar from "../../components/ui/FilterBar";
