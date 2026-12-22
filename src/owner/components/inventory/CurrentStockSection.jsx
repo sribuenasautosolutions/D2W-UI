@@ -907,7 +907,7 @@ export default function CurrentStockSection() {
                   {tab === "fitment" && (
                     <div className="stock-tab-content flex flex-col gap-3" style={{ overflowY: "auto" }}>
                       {/* Boodmo fetch: only for global products, which the backend can match; it checks the permission too. */}
-                      {current?.productId && hasPermission("VEHICLES.MANAGE") && (
+                      {current?.productId && (hasPermission("VEHICLES.MANAGE") || hasPermission("INVENTORY.UPDATE") || hasPermission("CATALOGUE.UPDATE")) && (
                         <FetchCompatibilityPanel
                           storeId={storeId || current?.storeId}
                           productItemId={current.productId}
@@ -916,7 +916,7 @@ export default function CurrentStockSection() {
                         />
                       )}
                       {/* Boodmo review: same condition as the fetch. The backend decides who may approve or reject. */}
-                      {current?.productId && hasPermission("VEHICLES.MANAGE") && (
+                      {current?.productId && (hasPermission("VEHICLES.MANAGE") || hasPermission("INVENTORY.UPDATE") || hasPermission("CATALOGUE.UPDATE")) && (
                         <>
                           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Vehicle fitment views">
                             {[
@@ -946,9 +946,12 @@ export default function CurrentStockSection() {
                           />
                         </>
                       )}
-                      {(fitmentView === "fitments" || !(current?.productId && hasPermission("VEHICLES.MANAGE"))) && (
+                      {(fitmentView === "fitments" || !(current?.productId && (hasPermission("VEHICLES.MANAGE") || hasPermission("INVENTORY.UPDATE") || hasPermission("CATALOGUE.UPDATE")))) && (
                         <div className="min-h-0 flex-1">
-                          <VehicleFitmentTable fitments={vehicleFitment} />
+                          <VehicleFitmentTable
+                            fitments={vehicleFitment}
+                            onManageFitment={hasPermission("VEHICLES.VIEW") ? () => navigate("/owner/vehicles") : undefined}
+                          />
                         </div>
                       )}
                     </div>
@@ -1101,7 +1104,7 @@ function SaleHistoryTable({ sales }) {
   );
 }
 
-function VehicleFitmentTable({ fitments }) {
+function VehicleFitmentTable({ fitments, onManageFitment }) {
   return (
     <div className="stock-inner-table-wrapper">
       <table className="stock-inner-table">
@@ -1115,7 +1118,20 @@ function VehicleFitmentTable({ fitments }) {
               <td>{fitment.year || fitment.toYear ? `${fitment.year || "-"} - ${fitment.year || "-"}` : "-"}</td>
             </tr>
           ))}
-          {!fitments.length && <tr><td colSpan={4} className="stock-table-empty">No vehicle fitment found.</td></tr>}
+          {!fitments.length && (
+            <tr>
+              <td colSpan={4} className="stock-table-empty">
+                <div className="flex flex-col items-center justify-center gap-2 py-2">
+                  <span>No vehicle fitment found.</span>
+                  {onManageFitment && (
+                    <button type="button" className={TOOLBAR_BUTTON} onClick={onManageFitment}>
+                      <Car className="h-3.5 w-3.5" /> Manage Vehicle Fitment
+                    </button>
+                  )}
+                </div>
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>

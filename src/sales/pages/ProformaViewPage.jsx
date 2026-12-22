@@ -170,14 +170,13 @@ export default function ProformaViewPage() {
         <div><h1>Proforma Invoice</h1><span>{displayNumber(record)}</span></div>
       </div>
       <div className="proforma-view-actions">
-        {record.sourceLeadId && <button onClick={() => navigate(`${base}/proforma/${record.id}/lead`)}>Customer decision and sales</button>}
         <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
           <input type="checkbox" checked={maskPartNos} onChange={(event) => setMaskPartNos(event.target.checked)} />
           Mask part numbers
         </label>
         <button className="quiet" onClick={() => printCleanDocument()}><Printer size={15}/> PDF / Print</button>
-        {canEditProforma && !record.sourceLeadId && record.status === "SAVED" && <button className="quiet" onClick={() => navigate(`${base}/proforma/${record.id}/edit`)}><Pencil size={15}/> Edit</button>}
-        {canConvertProforma && !record.sourceLeadId && record.status === "SAVED" && <button onClick={convert}>Convert to Sale</button>}
+        {canEditProforma && record.status === "SAVED" && <button className="quiet" onClick={() => navigate(`${base}/proforma/${record.id}/edit`)}><Pencil size={15}/> Edit</button>}
+        {canConvertProforma && record.status === "SAVED" && <button onClick={convert}>Convert to Sale</button>}
       </div>
     </header>
 

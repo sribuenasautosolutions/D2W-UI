@@ -11,15 +11,15 @@ import "./TopBar.css";
 const PLATFORM_TITLES = [
     ["/owner/platform-dashboard", "Home"],
     ["/owner/organizations", "Organizations"],
-    ["/owner/catalogue", "Catalogue"],
-    ["/owner/products", "Catalogue"],
-    ["/owner/vehicles", "Catalogue"],
-    ["/owner/product-approval", "Catalogue"],
+    ["/owner/catalogue", "Products"],
+    ["/owner/products", "Products"],
+    ["/owner/vehicles", "Products"],
+    ["/owner/product-approval", "Products"],
     ["/owner/platform-team/roles", "Platform roles"],
-    ["/owner/platform-team", "Platform team"],
-    ["/owner/activity", "Activity & support"],
+    ["/owner/platform-team", "My team"],
+    ["/owner/activity", "Activity"],
     ["/owner/settings", "Settings"],
-    ["/owner/users", "Users"],
+    ["/owner/users", "All people"],
 ];
 
 const openMenu = () => window.dispatchEvent(new Event("sidebar:toggle"));
@@ -100,16 +100,11 @@ export default function TopBar() {
         const [path, title] =
             PLATFORM_TITLES.find(([p]) => location.pathname === p || location.pathname.startsWith(`${p}/`)) || [];
         return (
-            <header className="topbar">
+            // Phones only: it carries the menu button. On a computer the side menu already shows the page.
+            <header className="topbar topbar--phone">
                 {menuButton}
-                <nav className="topbar__crumbs" aria-label="Breadcrumb">
-                    <span>Platform</span>
-                    {title && (
-                        <>
-                            <span aria-hidden="true">/</span>
-                            <strong>{location.pathname === path ? title : <Link to={path}>{title}</Link>}</strong>
-                        </>
-                    )}
+                <nav className="topbar__crumbs" aria-label="Current page">
+                    <strong>{!title || location.pathname === path ? title || "Platform" : <Link to={path}>{title}</Link>}</strong>
                 </nav>
             </header>
         );

@@ -1,6 +1,4 @@
 import { useCallback, useState } from "react";
-import { Link } from "react-router-dom";
-import FormField from "../../components/ui/FormField";
 import PageHeader from "../../components/ui/PageHeader";
 import { ErrorState } from "../../components/ui/StateViews";
 import { listAllOrganizations } from "../../services/organizationService";
@@ -17,39 +15,19 @@ export default function ActivitySupportPage() {
 
     return (
         <div className="ui-page">
-            <PageHeader title="Activity & support" subtitle="Who changed roles, access, members and limits" />
+            <PageHeader
+                title="Activity"
+                subtitle="Who changed what, and when"
+                actions={
+                    <select className="ui-input" aria-label="Organization" value={organization ? String(organization.id) : ""} disabled={loading || !organizations.length} onChange={(e) => setChosen(e.target.value)}>
+                        {!organization && <option value="">{loading ? "Loading…" : "No organizations yet"}</option>}
+                        {organizations.map((o) => <option key={o.id} value={String(o.id)}>{o.name}</option>)}
+                    </select>
+                }
+            />
             {error ? (
                 <ErrorState message={error} onRetry={reload} />
-            ) : (
-                <>
-                    <div className="ui-inline-form">
-                        <FormField
-                            label="Organization"
-                            as="select"
-                            value={organization ? String(organization.id) : ""}
-                            disabled={loading || !organizations.length}
-                            onChange={(e) => setChosen(e.target.value)}
-                        >
-                            {!organization && <option value="">{loading ? "Loading…" : "No organizations yet"}</option>}
-                            {organizations.map((o) => <option key={o.id} value={String(o.id)}>{o.name}</option>)}
-                        </FormField>
-                    </div>
-                    {organization && <OrganizationActivity key={organization.id} organizationId={organization.id} organizationName={organization.name} />}
-                </>
-            )}
-            <section className="ui-panel">
-                <h2 className="ui-panel__title">Looking for something else?</h2>
-                <ul className="ui-rows">
-                    <li>
-                        <Link to="/owner/platform-team">Platform team</Link>
-                        <span className="org-muted">Each platform admin's page shows who added them and their last status change.</span>
-                    </li>
-                    <li>
-                        <Link to="/owner/platform-dashboard">Home</Link>
-                        <span className="org-muted">Organizations that are at a limit or have no Primary Admin.</span>
-                    </li>
-                </ul>
-            </section>
+            ) : organization && <OrganizationActivity key={organization.id} organizationId={organization.id} organizationName={organization.name} />}
         </div>
     );
 }

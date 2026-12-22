@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import toast from "react-hot-toast";
+import { useAuth } from "../../../auth/AuthContext";
 import api from "../../../services/api";
 import { apiError, listPermissionCatalogue } from "../../../services/organizationService";
 import { listRoles } from "../../../services/userManagementService";
@@ -47,10 +48,10 @@ export default function RolesPanel({
     roleActions,
     version = 0,
 }) {
+    const { refreshPermissions } = useAuth();
     const [confirm, confirmDialog] = useConfirm();
     const [selectedId, setSelectedId] = useState(null);
     const [search, setSearch] = useState("");
-    const [showCodes, setShowCodes] = useState(false);
     const [form, setForm] = useState(null); // { role? }
     const [busy, setBusy] = useState(false);
 
@@ -205,11 +206,7 @@ export default function RolesPanel({
                                 </span>
                             </div>
                             {lockedReason && <p className="ui-note">{lockedReason}</p>}
-                            <label className="ui-check">
-                                <input type="checkbox" checked={showCodes} onChange={(e) => setShowCodes(e.target.checked)} />
-                                Technical details
-                            </label>
-                            <PermissionGrid key={selected.id} permissions={shownFor(selected)} selected={selected.permissions || []} showCodes={showCodes} />
+                            <PermissionGrid key={selected.id} permissions={shownFor(selected)} selected={selected.permissions || []} showCodes={false} />
                         </section>
                     )}
                 </div>
@@ -228,6 +225,7 @@ export default function RolesPanel({
                     onSaved={() => {
                         setForm(null);
                         reload();
+                        refreshPermissions?.().catch(() => {});
                     }}
                 />
             )}
