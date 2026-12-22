@@ -3,11 +3,23 @@
 export const SCOPE_LABELS = { SYSTEM: "Platform", ORGANIZATION: "Organization", STORE: "Store" };
 
 const MODULE_LABELS = {
+    CATALOGUE: "Product catalogue",
+    DASHBOARD: "Dashboard",
     EMPLOYEES: "Staff",
     PURCHASE_ORDERS: "Purchases",
     LOCAL_PRODUCTS: "Store products",
     GOODS_RECEIPTS: "Goods receipts",
-    STORE_PERMISSIONS: "Store permission limits",
+    PERMISSIONS: "Access settings",
+    ROLES: "Roles",
+    SALES: "Sales",
+    INVENTORY: "Inventory",
+    LEADS: "Leads",
+    CUSTOMERS: "Customers",
+    REPORTS: "Reports",
+    STORES: "Stores",
+    STORE_ACCESS: "Store access",
+    STORE_PERMISSIONS: "Store limits",
+    VEHICLES: "Vehicles & fitment",
     WHATSAPP: "WhatsApp",
     ADMIN: "Permanent deletion",
     ORG_STORES: "Stores",
@@ -17,11 +29,25 @@ const MODULE_LABELS = {
     ORG_REPORTS: "Reports",
     ORG_ACTIVITY: "Activity history",
 };
-// The catalogue description is the label; these are the ones that read badly or repeat each other.
+// Plain-English labels for permissions so non-technical users can understand them easily.
 const PERMISSION_LABELS = {
     INVOICE_PERMANENT_DELETE: "Permanently delete invoices",
     "EMPLOYEES.VIEW": "View staff",
-    "CATALOGUE.VIEW": "View the product catalogue",
+    "EMPLOYEES.CREATE": "Add staff",
+    "EMPLOYEES.UPDATE": "Edit staff",
+    "CATALOGUE.VIEW": "View product catalogue",
+    "CATALOGUE.CREATE": "Add catalogue products",
+    "CATALOGUE.UPDATE": "Edit catalogue products",
+    "LOCAL_PRODUCTS.APPROVE": "Approve store products",
+    "PERMISSIONS.VIEW": "View access options",
+    "PERMISSIONS.MANAGE": "Turn access options on or off",
+    "STORE_ACCESS.MANAGE": "Give or remove store access",
+    "STORE_PERMISSIONS.DELEGATE": "Set what stores are allowed to do",
+    "STORES.VIEW": "View stores",
+    "STORES.CREATE": "Create stores",
+    "STORES.UPDATE": "Edit store settings & status",
+    "VEHICLES.VIEW": "View vehicles & fitment",
+    "VEHICLES.MANAGE": "Add or edit vehicle fitment",
     "REPORTS.VIEW": "View reports",
     "PURCHASE_ORDERS.PAYMENT_VERIFY": "Verify purchase order payments",
     "SALESPERSONS.MANAGE": "Add salespersons",
@@ -40,7 +66,7 @@ const KINDS = [["VIEW", "View"], ["CREATE", "Create"], ["CHANGE", "Change"]];
 const STANDARD_ROLES = {
     SYSTEM: ["super administrator"],
     ORGANIZATION: ["organization admin"],
-    STORE: ["manager", "employee"],
+    STORE: ["manager", "employee", "store manager", "store cashier", "store salesperson", "procurement specialist"],
 };
 export const isStandardRole = (role) =>
     (STANDARD_ROLES[role?.scope] || []).includes(String(role?.name || "").trim().toLowerCase());
@@ -61,7 +87,26 @@ const actionKey = (p) => String(p.action || p.code.split(".").pop()).toUpperCase
 const kindOf = (p) => KIND_BY_ACTION[actionKey(p)] || "CHANGE";
 const rank = (order, key) => (order.includes(key) ? order.indexOf(key) : order.length);
 
-export const permissionLabel = (p) => PERMISSION_LABELS[p.code] || p.description?.trim() || words(p.code);
+const ACTION_LABELS = {
+    VIEW: "view",
+    CREATE: "create",
+    UPDATE: "edit",
+    EDIT: "edit",
+    MANAGE: "manage",
+    APPROVE: "approve",
+    DELETE: "delete",
+    PERMANENT_DELETE: "delete",
+    ASSIGN: "assign",
+    DELEGATE: "manage",
+    REVOKE: "revoke",
+    PAYMENT_VERIFY: "verify payment",
+};
+
+export const permissionLabel = (p) => {
+    const action = actionKey(p);
+    if (ACTION_LABELS[action]) return ACTION_LABELS[action];
+    return action.toLowerCase().replace(/_/g, " ");
+};
 
 /** Permissions by module, everyday modules first; inside a module by View / Create / Change. */
 export function groupByModule(permissions) {

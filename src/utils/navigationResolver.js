@@ -107,7 +107,12 @@ export function resolveAuthContextFlags({
     const canManageSystemRoles =
         isPlatformOwner ||
         (isPlatformAdmin &&
-            hasAnyPermissionInList(permissions, ["ROLES.VIEW", "ROLES.CREATE", "PERMISSIONS.VIEW", "PERMISSIONS.MANAGE"]));
+            hasAnyPermissionInList(permissions, [
+                "PERMISSIONS.VIEW",
+                "PERMISSIONS.MANAGE",
+                "STORES.VIEW",
+                "STORE_ACCESS.MANAGE",
+            ]));
 
     // Same rule as the backend user directory for Platform Admins: explicit scope plus one of these.
     const canViewPlatformUserDirectory =
@@ -207,6 +212,35 @@ function resolveWithoutWorkspace(auth, flags) {
     return mustChooseStore ? "/choose-store" : "/unauthorized";
 }
 
+/** First store page these permissions open: the Dashboard, else the page of the person's job. Null when none. */
+function resolveStoreHome(permissions, canEnterStorePrefix) {
+    if (canEnterStorePrefix && hasPermissionInList(permissions, "DASHBOARD.VIEW")) {
+        return "/store/dashboard";
+    }
+    // Store RBAC F1: only land on /pos or /store/sales when their route guards (SALES.CREATE /
+    // SALES.VIEW) are met; SALES.PAYMENT alone opens neither and would loop via /unauthorized.
+    if (hasAnyPermissionInList(permissions, ["SALES.VIEW", "SALES.CREATE"])) {
+        // /pos requires SALES.CREATE (it builds a sale); SALES.PAYMENT without it lands on /store/sales.
+        if (hasPermissionInList(permissions, "SALES.CREATE")) {
+            return "/pos";
+        }
+        return "/store/sales";
+    }
+    if (hasPermissionInList(permissions, "LEADS.VIEW")) {
+        return "/store/sales/leads";
+    }
+    if (hasPermissionInList(permissions, "PURCHASE_ORDERS.VIEW")) {
+        return "/store/purchases";
+    }
+    if (hasPermissionInList(permissions, "INVENTORY.VIEW")) {
+        return "/store/inventory";
+    }
+    if (hasPermissionInList(permissions, "REPORTS.VIEW")) {
+        return "/store/reports";
+    }
+    return null;
+}
+
 /**
  * Resolves the post-login / home workspace path using backend permissions and scopes only.
  * Every returned destination satisfies its ProtectedRoute / PlatformOwnerRoute guard.
@@ -232,7 +266,7 @@ export function resolveWorkspaceHome(auth = {}) {
         if (hasPermissionInList(permissions, "EMPLOYEES.VIEW") || flags.canViewPlatformUserDirectory) {
             return "/owner/users";
         }
-        if (hasAnyPermissionInList(permissions, ["ROLES.VIEW", "PERMISSIONS.VIEW"])) {
+        if (flags.canManageSystemRoles) {
             return "/owner/platform-team/roles";
         }
         if (flags.selectedPlatformStoreInScope) {
@@ -251,14 +285,13 @@ export function resolveWorkspaceHome(auth = {}) {
     // Store / Organization Admin users: /store/* requires AppRoutesNew's store prefix gate.
     const canEnterStorePrefix = hasAnyPermissionInList(permissions, STORE_ROUTE_PREFIX_PERMISSIONS);
 
+    // Someone with a job in the open store starts in that store, also when they are the organization's
+    // Primary Admin. Store permissions come only from a role in that store.
+    const storeHome = flags.hasValidSelectedStore ? resolveStoreHome(permissions, canEnterStorePrefix) : null;
+    if (storeHome) return storeHome;
+
     if (flags.hasActiveOrgAdminMembership) {
-        // An active Organization Primary Admin works from the Organization Admin workspace.
-        if (flags.isActivePrimaryAdmin) {
-            return "/owner/organizations";
-        }
-        if (flags.hasValidSelectedStore && canEnterStorePrefix && hasPermissionInList(permissions, "DASHBOARD.VIEW")) {
-            return "/store/dashboard";
-        }
+        // Without a job in the open store, organization administrators start in the organization.
         if (flags.canViewOrganizationWorkspace) {
             return "/owner/organizations";
         }
@@ -270,30 +303,8 @@ export function resolveWorkspaceHome(auth = {}) {
         }
     }
 
-    if (canEnterStorePrefix && hasPermissionInList(permissions, "DASHBOARD.VIEW")) {
-        return "/store/dashboard";
-    }
-    // Store RBAC F1: only land on /pos or /store/sales when their route guards (SALES.CREATE /
-    // SALES.VIEW) are met; SALES.PAYMENT alone opens neither and would loop via /unauthorized.
-    if (hasAnyPermissionInList(permissions, ["SALES.VIEW", "SALES.CREATE"])) {
-        // /pos requires SALES.CREATE (it builds a sale); SALES.PAYMENT without it lands on /store/sales.
-        if (hasPermissionInList(permissions, "SALES.CREATE")) {
-            return "/pos";
-        }
-        return "/store/sales";
-    }
-    if (hasPermissionInList(permissions, "LEADS.VIEW")) {
-        return "/store/sales/leads";
-    }
-    if (hasPermissionInList(permissions, "PURCHASE_ORDERS.VIEW")) {
-        return "/store/purchases";
-    }
-    if (hasPermissionInList(permissions, "INVENTORY.VIEW")) {
-        return "/store/inventory";
-    }
-    if (hasPermissionInList(permissions, "REPORTS.VIEW")) {
-        return "/store/reports";
-    }
+    const operationalHome = resolveStoreHome(permissions, canEnterStorePrefix);
+    if (operationalHome) return operationalHome;
     if (hasPermissionInList(permissions, "EMPLOYEES.VIEW")) {
         return "/owner/users";
     }

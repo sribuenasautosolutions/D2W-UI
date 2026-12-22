@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { resolveAuthContextFlags } from "../../utils/navigationResolver";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
-import Avatar from "../../components/ui/Avatar";
+import { ChevronRight, Plus } from "lucide-react";
+import { initials } from "../components/simple/initials";
 import Button from "../../components/ui/Button";
 import DataTable from "../../components/ui/DataTable";
 import FilterBar from "../../components/ui/FilterBar";
@@ -27,7 +28,7 @@ const ACCESS_LABELS = {
     STORE: "Store",
 };
 
-const count = (n, word) => `${n || 0} ${word}${n === 1 ? "" : "s"}`;
+const count = (n, one, many = `${one}s`) => `${n || 0} ${n === 1 ? one : many}`;
 
 /**
  * Unified User Management Workspace.
@@ -75,6 +76,7 @@ function UnifiedUsersPage() {
     const [contextFilter, setContextFilter] = useState("ALL");
     const [organizationFilter, setOrganizationFilter] = useState("");
     const [storeFilter, setStoreFilter] = useState("");
+    const [roleFilter, setRoleFilter] = useState("");
     const [page, setPage] = useState(0);
 
     // Directory data
@@ -237,6 +239,18 @@ function UnifiedUsersPage() {
         setter(value);
     };
 
+    const roleOptions = useMemo(() => {
+        const names = new Set();
+        scopedRoles.forEach((r) => {
+            if (r?.name) names.add(formatRoleName(r.name));
+        });
+        directory.content.forEach((u) => {
+            if (u?.roleName) names.add(formatRoleName(u.roleName));
+            if (Array.isArray(u?.roleNames)) u.roleNames.forEach((n) => n && names.add(formatRoleName(n)));
+        });
+        return [{ value: "", label: "All roles" }, ...[...names].sort().map((n) => ({ value: n, label: n }))];
+    }, [scopedRoles, directory.content]);
+
     const filters = [
         {
             key: "status",
@@ -249,9 +263,18 @@ function UnifiedUsersPage() {
                 { value: "INACTIVE", label: "Inactive" },
             ],
         },
-        { key: "context", label: "Access type", value: contextFilter, onChange: filterBy(setContextFilter), options: contextOptions },
+        roleOptions.length > 1 && {
+            key: "role",
+            more: true,
+            label: "Role",
+            value: roleFilter,
+            onChange: filterBy(setRoleFilter),
+            options: roleOptions,
+        },
+        { key: "context", more: true, label: "Access type", value: contextFilter, onChange: filterBy(setContextFilter), options: contextOptions },
         scopedStores.length > 0 && {
             key: "store",
+            more: true,
             label: "Store",
             value: storeFilter,
             onChange: filterBy(setStoreFilter),
@@ -266,46 +289,81 @@ function UnifiedUsersPage() {
         },
     ].filter(Boolean);
 
-    const filtered = Boolean(searchInput || statusFilter || contextFilter !== "ALL" || organizationFilter || storeFilter);
+    const filtered = Boolean(searchInput || statusFilter || roleFilter || contextFilter !== "ALL" || organizationFilter || storeFilter);
     const resetFilters = () => {
         setPage(0);
         setSearchInput("");
         setSearchQuery("");
         setStatusFilter("");
+        setRoleFilter("");
         setContextFilter("ALL");
         setOrganizationFilter("");
         setStoreFilter("");
     };
 
+    const getUserRoleLabels = (u) => {
+        const list = [];
+        if (Array.isArray(u.roleNames) && u.roleNames.length) {
+            u.roleNames.forEach((n) => n && list.push(formatRoleName(n)));
+        } else if (Array.isArray(u.roles) && u.roles.length) {
+            u.roles.forEach((r) => {
+                const name = typeof r === "string" ? r : r?.name || r?.roleName;
+                if (name) list.push(formatRoleName(name));
+            });
+        } else if (u.roleName) {
+            list.push(formatRoleName(u.roleName));
+        }
+        return [...new Set(list)];
+    };
+
+    const visibleRows = useMemo(() => {
+        if (!roleFilter) return directory.content;
+        return directory.content.filter((u) => getUserRoleLabels(u).includes(roleFilter));
+    }, [directory.content, roleFilter]);
+
     const columns = [
         {
             key: "name",
-            header: "User",
-            render: (u) => (
-                <span className="ui-row">
-                    <Avatar name={u.name} />
-                    <span>
-                        <strong>{u.name}</strong>
-                        <span className="ui-table__sub">{[u.email, u.phone].filter(Boolean).join(" · ")}</span>
+            header: "Person",
+            render: (u) => {
+                return (
+                    <span className="who">
+                        <i className="mono tint--blue" aria-hidden="true">{initials(u.name)}</i>
+                        <span><b>{u.name}</b><small>{u.email || u.phone}</small></span>
                     </span>
-                </span>
-            ),
+                );
+            },
+        },
+        {
+            key: "store",
+            header: "Works at",
+            render: (u) => {
+                const more = Number(u.storeCount || 0) - 1;
+                return u.storeName ? <>{u.storeName}{more > 0 && <span className="ui-table__sub">and {count(more, "more store")}</span>}</> : <span className="org-muted">No store</span>;
+            },
         },
         {
             key: "access",
-            header: "Access",
-            render: (u) => (
-                <>
+            header: "Role",
+            render: (u) => {
+                const roleLabels = getUserRoleLabels(u);
+                if (roleLabels.length > 0) {
+                    return (
+                        <span className="ui-chips">
+                            {roleLabels.map((role) => (
+                                <span key={role} className="ui-badge ui-badge--neutral">{role}</span>
+                            ))}
+                        </span>
+                    );
+                }
+                return (
                     <span className="ui-chips">
                         {(u.contexts || []).length
                             ? u.contexts.map((c) => <span key={c} className="ui-badge ui-badge--neutral">{ACCESS_LABELS[c] || c}</span>)
                             : <span className="ui-table__sub">None</span>}
                     </span>
-                    {u.roleName && (
-                        <span className="ui-table__sub">{[formatRoleName(u.roleName), u.storeName].filter(Boolean).join(" · ")}</span>
-                    )}
-                </>
-            ),
+                );
+            },
         },
         { key: "active", header: "Status", render: (u) => <StatusBadge status={u.active ? "ACTIVE" : "INACTIVE"} /> },
         {
@@ -313,16 +371,17 @@ function UnifiedUsersPage() {
             header: "",
             align: "right",
             render: (u) => (
-                <Button
-                    small
-                    variant="secondary"
+                <button
+                    type="button"
+                    className="row-go"
+                    aria-label={`Open ${u.name}`}
                     onClick={(event) => {
                         event.stopPropagation();
                         setSelectedUserId(u.id);
                     }}
                 >
-                    Manage
-                </Button>
+                    <ChevronRight size={18} aria-hidden="true" />
+                </button>
             ),
         },
     ];
@@ -330,7 +389,7 @@ function UnifiedUsersPage() {
     const pager = directory.totalElements > 0 && (
         <>
             <span>
-                Page {directory.number + 1} of {Math.max(1, directory.totalPages)} · {count(directory.totalElements, "user")}
+                Page {directory.number + 1} of {Math.max(1, directory.totalPages)} · {count(directory.totalElements, "person", "people")}
             </span>
             <span className="ui-page-header__actions">
                 <Button small variant="secondary" disabled={loading || directory.number <= 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
@@ -344,15 +403,12 @@ function UnifiedUsersPage() {
     );
 
     return (
-        <section className="mx-auto flex max-w-7xl flex-col gap-4">
+        <section className="ui-page">
             <PageHeader
-                title="Users"
-                subtitle={isPlatformOwner ? "Everyone across organizations and stores" : "People in the organizations and stores you manage"}
+                title="All people"
+                subtitle={isPlatformOwner ? "Everyone in every organization and store" : "People in the organizations and stores you manage"}
                 actions={
-                    <>
-                        <Button variant="secondary" onClick={() => loadDirectory(page)} disabled={loading}>Refresh</Button>
-                        {canCreateUser && <Button onClick={() => setCreateOpen(true)}>Add staff</Button>}
-                    </>
+                    canCreateUser && <Button onClick={() => setCreateOpen(true)}><Plus size={16} aria-hidden="true" /> Add person</Button>
                 }
             />
 
@@ -364,14 +420,15 @@ function UnifiedUsersPage() {
             />
 
             <DataTable
-                label="Users"
+                label="People"
+                stack
                 columns={columns}
-                rows={directory.content}
+                rows={visibleRows}
                 loading={loading}
                 keepRows
                 error={error}
                 onRetry={() => loadDirectory(page)}
-                emptyMessage={filtered ? "No users match these filters" : "No users yet"}
+                emptyMessage={filtered ? "No one matches your search" : "No people yet"}
                 onRowClick={(u) => setSelectedUserId(u.id)}
                 footer={pager}
             />

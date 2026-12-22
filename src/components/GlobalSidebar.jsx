@@ -162,7 +162,13 @@ function GlobalSidebar() {
             .map((part) => part[0].toUpperCase())
             .join("") || "DU";
     // Descriptive label only: never used for authorization or routing.
-    const roleLabel = flags.isPlatformOwner ? "Platform Owner" : user?.role || "User";
+    const roleLabel = flags.isPlatformOwner
+        ? "Platform Owner"
+        : flags.isPlatformAdmin
+        ? "Platform Admin"
+        : flags.isActivePrimaryAdmin
+        ? "Organization Admin"
+        : user?.role || "User";
 
     const hasDailyWork = sections.some((section) => section.items.some((item) => DAILY_WORK_ITEM_IDS.includes(item.id)));
     let menuNotice = "";

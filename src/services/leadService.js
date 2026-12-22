@@ -188,8 +188,14 @@ export const reopenLeadProcurement = async (
     leadId
 ) => {
 
-    const response = await api.post(
-        `/api/leads/${leadId}/reopen-procurement`
+    const response = await api.put(
+        `/api/leads/${leadId}/status`,
+        null,
+        {
+            params: {
+                status: "NEW",
+            },
+        }
     );
 
     return response.data;
@@ -197,7 +203,7 @@ export const reopenLeadProcurement = async (
 
 
 /* ============================================================
-   LEGACY MARK LOST
+   MARK LOST
    ============================================================ */
 
 export const markLeadLost = async (
@@ -205,10 +211,14 @@ export const markLeadLost = async (
     reason
 ) => {
 
-    const response = await api.post(
-        `/api/leads/${leadId}/lost`,
+    const response = await api.put(
+        `/api/leads/${leadId}/status`,
+        null,
         {
-            reason,
+            params: {
+                status: "LOST",
+                lostReason: reason,
+            },
         }
     );
 

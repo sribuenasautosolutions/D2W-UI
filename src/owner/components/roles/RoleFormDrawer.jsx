@@ -26,7 +26,6 @@ export default function RoleFormDrawer({ role, scope, organizationId = null, sto
     const dropped = useMemo(() => (role?.permissions || []).filter((code) => !offered.has(code)), [role, offered]);
     const [chosen, setChosen] = useState(() => new Set((role?.permissions || []).filter((code) => offered.has(code))));
     const [search, setSearch] = useState("");
-    const [showCodes, setShowCodes] = useState(false);
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
 
@@ -86,7 +85,7 @@ export default function RoleFormDrawer({ role, scope, organizationId = null, sto
             if (editing) await api.put(`/access-control/roles/${role.id}`, payload);
             else await api.post("/access-control/roles", payload);
             toast.success(editing ? "Role updated" : "Role created");
-            onSaved();
+            await onSaved();
         } catch (requestError) {
             setError(apiError(requestError, "Unable to save this role."));
             setSaving(false);
@@ -133,10 +132,6 @@ export default function RoleFormDrawer({ role, scope, organizationId = null, sto
                         )}
                     </div>
                     <div className="ui-row">
-                        <label className="ui-check ui-row__grow">
-                            <input type="checkbox" checked={showCodes} onChange={(e) => setShowCodes(e.target.checked)} />
-                            Technical details
-                        </label>
                         {!query && (
                             <>
                                 <Button small variant="secondary" onClick={() => setPermissions(permissions.map((p) => p.code), true)}>Select all</Button>
@@ -150,7 +145,7 @@ export default function RoleFormDrawer({ role, scope, organizationId = null, sto
                             selected={[...chosen]}
                             onToggle={(code) => setPermissions([code], !chosen.has(code))}
                             onToggleModule={setPermissions}
-                            showCodes={showCodes}
+                            showCodes={false}
                             expandAll={Boolean(query)}
                         />
                     ) : (

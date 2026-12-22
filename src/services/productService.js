@@ -97,7 +97,7 @@ export const getCompatibleVehicles =
 */
 
 export const getProductBatches =
-    async (productId, storeId) => {
+    async (inventoryId, storeId) => {
 
         const response =
            await api.get(
@@ -105,7 +105,7 @@ export const getProductBatches =
             {
                 params: {
                     storeId,
-                    productId
+                    inventoryId
                 }
             }
         );

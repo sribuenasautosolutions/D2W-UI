@@ -49,24 +49,6 @@ export const getTopVehicles = async (storeId) => {
 };
 
 /* ===========================
-   INVENTORY REPORT
-=========================== */
-
-export const getInventoryReport = async (storeId) => {
-  const response = await api.get(
-    `/reports/inventory?storeId=${storeId}`
-  );
-  return response.data;
-};
- 
-export const getInventoryItems = async (storeId) => {
-  const response = await api.get(
-    `/reports/inventory/items?storeId=${storeId}`
-  );
-  return response.data;
-};
-
-/* ===========================
    LOW STOCK REPORT
 =========================== */
 

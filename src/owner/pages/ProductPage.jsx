@@ -171,9 +171,6 @@ function ProductPage() {
 
                 {activeTab === "items" && (
                     <div className="flex flex-none flex-wrap items-center gap-2 py-2 min-[901px]:py-[5px]">
-                        <button className={PM_BTN_SECONDARY} onClick={() => bumpItems("export")}>
-                            <Download size={15} /> <span>Export</span>
-                        </button>
                         {canCreate && (
                             <>
                                 <button className={PM_BTN_SECONDARY} onClick={() => bumpItems("bulk")}>
