@@ -1,9 +1,12 @@
+import { formatDateTime } from "../../utils/formatDate";
+import { Package, ReceiptText } from "lucide-react";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { getInvoice } from "../../services/orderService";
 import { calculatePayment, addPayment, previewPosPayment, checkoutPosPayment } from "../../services/paymentService";
 import { useCart } from "../context/CartContext";
+import { saleKeyErrorMessage } from "../../utils/saleKey";
 import { readHeldPayments, writeHeldPayments } from "../utils/heldPayments";
 import toast from "react-hot-toast";
 import useConfirm from "../../components/ui/useConfirm";
@@ -35,18 +38,6 @@ const ITEMS_PER_PAGE = 5;
 
 const money = (value) => `₹${Number(value ?? 0).toFixed(2)}`;
 
-const formatDateTime = (dateStr) => {
-  if (!dateStr) return "—";
-  const d = new Date(dateStr);
-  if (isNaN(d)) return dateStr;
-  return d.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
 
 const extractError = (error) => {
   const data = error?.response?.data;
@@ -101,7 +92,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
     : location.pathname.startsWith("/store/") ? "/store/sales" : null;
   const invoicePath = `${salesBase || "/pos"}/invoice/${orderId}`;
   const newSalePath = salesBase ? `${salesBase}/new` : "/pos";
-  const { clearCart } = useCart();
+  const { clearCart, getSaleKey, completeSale, closeIfSold } = useCart();
   const { user: authUser, hasPermission, activeStoreId } = useAuth();
   const canRecordPayment = hasPermission?.("SALES.PAYMENT");
   const user = getUser();
@@ -376,11 +367,15 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
       return;
     }
 
+    if (checkoutDraft && closeIfSold()) return;
+
     saveInProgressRef.current = true;
     setSaving(true);
     try {
+      // The key of the bill being paid, even if the cart changes while the request is on its way.
+      const saleKey = checkoutDraft ? checkoutDraft.saleKey || getSaleKey() : null;
       const response = checkoutDraft && !createdOrderId
-        ? await checkoutPosPayment({ order: checkoutDraft.order, collectedBy: collectedBy.trim(), payments })
+        ? await checkoutPosPayment({ order: checkoutDraft.order, collectedBy: collectedBy.trim(), payments }, saleKey)
         : await addPayment({ orderId, collectedBy: collectedBy.trim(), payments });
       const completedOrderId = response.orderId || orderId;
       if (checkoutDraft) setCreatedOrderId(completedOrderId);
@@ -406,7 +401,8 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
       // this is the correct moment to clear the cart, not before (Checkout
       // still needs it) and not deferred to a separate "New Sale" click
       // (which left the cart re-billable if the cashier hit Back instead).
-      if (!salesBase) clearCart();
+      if (saleKey) completeSale(saleKey);
+      else if (!salesBase) clearCart();
       if (embedded && nextAction === "INVOICE" && onInvoice) {
         onInvoice(completedOrderId);
         return;
@@ -422,7 +418,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
         });
       }
     } catch (error) {
-      toast.error(extractError(error));
+      toast.error(saleKeyErrorMessage(error) || extractError(error));
     } finally {
       saveInProgressRef.current = false;
       setSaving(false);
@@ -539,7 +535,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
       {!compact && <div style={mainGridStyle}>
         {/* -------- LEFT: INVOICE SUMMARY -------- */}
         <div style={cardStyle}>
-          <SectionHeader icon="🧾" title="Invoice Summary" subtitle="From server" />
+          <SectionHeader icon={<ReceiptText size={18} />} title="Invoice Summary" subtitle="From server" />
 
           <SummaryLine label="Invoice Date" value={formatDateTime(invoice?.orderDate)} />
           <div style={statusRowStyle}>
@@ -564,13 +560,13 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
           <Divider />
           <div style={{ fontSize: "12px", color: "#64748b", lineHeight: 1.8 }}>
             <div><b style={{ color: "#0f172a" }}>{invoice?.customerName}</b></div>
-            <div>📞 {invoice?.phone}</div>
+            <div>{invoice?.phone}</div>
           </div>
         </div>
 
         {/* -------- RIGHT: ORDER ITEMS (paginated) -------- */}
         <div style={cardStyle}>
-          <SectionHeader icon="📦" title="Order Items" subtitle={`${items.length} item${items.length === 1 ? "" : "s"}`} />
+          <SectionHeader icon={<Package size={18} />} title="Order Items" subtitle={`${items.length} item${items.length === 1 ? "" : "s"}`} />
 
           {items.length === 0 ? (
             <div style={{ fontSize: "12px", color: "#94a3b8", padding: "12px 0" }}>No items found for this order.</div>

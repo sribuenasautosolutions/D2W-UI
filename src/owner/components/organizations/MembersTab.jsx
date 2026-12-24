@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import Button from "../../../components/ui/Button";
 import DataTable from "../../../components/ui/DataTable";
@@ -21,6 +22,7 @@ import MemberAccessDialog from "./MemberAccessDialog";
 import { addOrganizationAdmin } from "../../../services/peopleSetupService";
 import AddPersonDialog from "./AddPersonDialog";
 import AddPersonWizard from "./AddPersonWizard";
+import { words } from "../roles/roleLabels";
 import useLoad from "./useLoad";
 
 const STATUS_ACTIONS = {
@@ -97,6 +99,17 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
     const { data: members = [], loading, error, reload } = useLoad(load, "Unable to load members");
     const primary = members.find((m) => m.isPrimaryAdmin);
 
+    // ?add=1 (from Home or "Add staff") opens the right form once the people are loaded.
+    const [params, setParams] = useSearchParams();
+    const askedToAdd = params.get("add") === "1" && !loading && !error && organization.isActive !== false;
+    const hasPrimary = Boolean(primary);
+    useEffect(() => {
+        if (!askedToAdd) return;
+        setParams({}, { replace: true });
+        if (hasPrimary && canAddPeople) setWizard(true);
+        else if (!hasPrimary && access.canAppointPrimaryAdmin) setAddingAdmin(true);
+    }, [askedToAdd, hasPrimary, canAddPeople, access.canAppointPrimaryAdmin, setParams]);
+
     const changed = () => {
         reload();
         onChanged();
@@ -146,7 +159,18 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
     const canMakePrimary = primary ? access.canTransferPrimaryAdmin : access.canAppointPrimaryAdmin;
 
     const columns = [
-        { key: "userName", header: "Name" },
+        {
+            key: "userName",
+            header: "Name",
+            render: (m) => (
+                <span>
+                    {m.userName}
+                    {m.email && <span className="ui-table__sub" style={{ display: "block", overflowWrap: "anywhere" }}>{m.email}</span>}
+                </span>
+            ),
+        },
+        { key: "roles", header: "Role", render: (m) => (m.roles?.length ? m.roles.map(words).join(", ") : m.isPrimaryAdmin ? "Primary Admin" : "None") },
+        { key: "stores", header: "Stores", render: (m) => (m.isPrimaryAdmin ? "All stores" : m.stores?.length ? m.stores.join(", ") : "None") },
         {
             key: "status",
             header: "Status",
@@ -190,19 +214,18 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
     return (
         <>
             <div className="org-bar">
-                <p className="org-muted">
-                    {primary ? `Primary Admin: ${primary.userName}` : loading ? "" : "No Primary Admin yet."}
-                </p>
+                <h2 className="org-title">People</h2>
                 <span className="org-actions">
                     {/* One main button: "Add admin" while the organization has no Primary Admin, else "Add person". */}
                     {access.canAddMember && orgActive && (
-                        <Button variant="secondary" onClick={() => setAdding(true)}>Add existing user</Button>
+                        <Button variant="secondary" onClick={() => setAdding(true)}>Add existing person</Button>
                     )}
-                    {needsAdmin && <Button onClick={() => setAddingAdmin(true)}>Add admin</Button>}
+                    {needsAdmin && <Button onClick={() => setAddingAdmin(true)}>Add Organization Admin</Button>}
                     {!needsAdmin && canAddPeople && orgActive && <Button onClick={() => setWizard(true)}>Add person</Button>}
                 </span>
             </div>
             <DataTable
+                stack
                 label={`Members of ${organization.name}`}
                 columns={columns}
                 rows={members}
@@ -224,15 +247,15 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
             )}
             {addingAdmin && (
                 <AddPersonDialog
-                    title={`Who is the admin of ${organization.name}?`}
-                    submitLabel="Add admin"
+                    title={`Who is the Organization Admin of ${organization.name}?`}
+                    submitLabel="Add Organization Admin"
                     onClose={() => {
                         setAddingAdmin(false);
                         changed();
                     }}
                     onSubmit={async (values) => {
                         const { failedStores } = await addOrganizationAdmin(organization.id, values);
-                        toast.success("Admin added");
+                        toast.success("Organization Admin added");
                         if (failedStores.length) toast.error(`Not set up yet: ${failedStores.join(", ")}`);
                         setAddingAdmin(false);
                         changed();

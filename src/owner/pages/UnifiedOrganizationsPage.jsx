@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import Button from "../../components/ui/Button";
 import DataTable from "../../components/ui/DataTable";
 import FilterBar from "../../components/ui/FilterBar";
@@ -9,6 +9,8 @@ import { EmptyState, ErrorState, TableSkeleton } from "../../components/ui/State
 import { apiError, getAppointmentOverview, getOrganization, getQuota, listMembers, listOrganizationPage } from "../../services/organizationService";
 import CreateOrganizationDialog from "../components/organizations/CreateOrganizationDialog";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
+import { initials } from "../components/simple/initials";
+import Meter from "../components/simple/Meter";
 import useBatch from "../components/organizations/useBatch";
 import useOrganizationDirectory from "../components/organizations/useOrganizationDirectory";
 import "../components/organizations/organizations.css";
@@ -27,13 +29,7 @@ function useDebounced(value, delay = 300) {
 function Usage({ quota, used, max }) {
     if (quota === undefined) return <span className="org-muted">…</span>;
     if (quota === null) return <span className="org-muted">—</span>;
-    const limit = quota[max];
-    const full = limit != null && Number(quota[used]) >= Number(limit);
-    return (
-        <span className={`ui-num${full ? " org-attention" : ""}`}>
-            {quota[used]} / {limit ?? "not set"}
-        </span>
-    );
+    return quota[max] == null ? <span className="org-attention">No limit set</span> : <Meter used={Number(quota[used]) || 0} max={Number(quota[max])} />;
 }
 
 /**
@@ -160,16 +156,21 @@ export default function UnifiedOrganizationsPage() {
         const admin = admins[o.id];
         if (admin === undefined) return <span className="org-muted">…</span>;
         if (admin === null) return <span className="org-muted">Not visible</span>;
-        if (!admin.name) return <span className="org-attention">{isPlatformAdmin ? "None visible" : "None yet"}</span>;
+        if (!admin.name) return <span className="org-attention">{isPlatformAdmin ? "None visible" : "No Organization Admin yet"}</span>;
         return admin.name;
     };
 
     const columns = [
-        { key: "name", header: "Organization", render: (o) => <Link to={pathOf(o)} onClick={(e) => e.stopPropagation()}>{o.name}</Link> },
+        { key: "name", header: "Organization", render: (o) => (
+            <span className="who">
+                <i className="mono tint--blue" aria-hidden="true">{initials(o.name)}</i>
+                <span><Link to={pathOf(o)} onClick={(e) => e.stopPropagation()}>{o.name}</Link><small>{adminOf(o)}</small></span>
+            </span>
+        ) },
+        { key: "stores", header: "Stores", render: (o) => <Usage quota={stats[o.id]} used="usedStores" max="maxStores" /> },
+        { key: "members", header: "People", render: (o) => <Usage quota={stats[o.id]} used="usedMembers" max="maxMembers" /> },
         { key: "status", header: "Status", render: (o) => (statusOf(o) ? <StatusBadge status={statusOf(o)} /> : <span className="org-muted">…</span>) },
-        { key: "admin", header: "Primary Admin", render: adminOf },
-        { key: "stores", header: "Stores", align: "right", render: (o) => <Usage quota={stats[o.id]} used="usedStores" max="maxStores" /> },
-        { key: "members", header: "Members", align: "right", render: (o) => <Usage quota={stats[o.id]} used="usedMembers" max="maxMembers" /> },
+        { key: "go", header: "", align: "right", render: () => <ChevronRight size={18} className="row-go" aria-hidden="true" /> },
     ];
 
     const footer = total > PAGE_SIZE && (
@@ -193,13 +194,13 @@ export default function UnifiedOrganizationsPage() {
                     isPlatformOwner
                         ? filtering && usingServer
                             ? `${total} matching organizations`
-                            : `${usingServer ? total : organizations.length} customer companies on the platform`
+                            : loading ? "Your customers" : `${usingServer ? total : organizations.length} customer organizations`
                         : "Organizations you can manage"
                 }
                 actions={
                     canCreate && (
-                        <Button onClick={() => setCreating(true)}>
-                            <Plus size={16} aria-hidden="true" /> Add organization
+                        <Button onClick={() => navigate("/owner/organizations/new")}>
+                            <Plus size={16} aria-hidden="true" /> New organization
                         </Button>
                     )
                 }
@@ -212,9 +213,9 @@ export default function UnifiedOrganizationsPage() {
             ) : hasNone ? (
                 <EmptyState
                     title="No organizations yet"
-                    message={canCreate ? "Add the first customer company to start." : "No organization is assigned to your account."}
+                    message={canCreate ? "Add the first customer organization to start." : "No organization is assigned to your account."}
                 >
-                    {canCreate && <Button onClick={() => setCreating(true)}>Add organization</Button>}
+                    {canCreate && <Button onClick={() => navigate("/owner/organizations/new")}>New organization</Button>}
                 </EmptyState>
             ) : (
                 <>
@@ -256,6 +257,7 @@ export default function UnifiedOrganizationsPage() {
                     />
                     <DataTable
                         label="Organizations"
+                        stack
                         columns={columns}
                         rows={rows}
                         emptyMessage="No organization matches your search."

@@ -1,3 +1,4 @@
+import { formatDateTime as formatDate } from "../../utils/formatDate";
 import { useState, useEffect } from "react";
 import InvoiceHistory from "./InvoiceHistory";
 import { Eye, Download, Pencil, History, Trash2, MoreVertical } from "lucide-react";
@@ -9,24 +10,6 @@ const formatMoney = (value) => {
     })}`;
 };
 
-const formatDate = (value) => {
-    if (!value) return "-";
-
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-        return "-";
-    }
-
-    return date.toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-    });
-};
 
 const formatPaymentMethod = (value) => {
     if (!value) return "-";
@@ -128,7 +111,11 @@ export default function SalesInvoiceTable({
                             <td>
                                 <span className="sales-payment-text">
                                     {formatPaymentMethod(
-                                        sale.orderStatus === "DRAFT" ? "DRAFT" : sale.paymentMethod
+                                        sale.orderStatus === "DRAFT"
+                                            ? "DRAFT"
+                                            : sale.orderStatus === "PENDING_PAYMENT"
+                                                ? "PENDING"
+                                                : sale.paymentMethod
                                     )}
                                 </span>
                             </td>

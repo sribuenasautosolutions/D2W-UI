@@ -1,3 +1,4 @@
+import { formatDate } from "../../../utils/formatDate";
 import {
     Pencil,
     User,
@@ -187,7 +188,7 @@ export default function LeadKanbanCard({
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                         <Calendar size={11} /> Next:
                     </span>
-                    <strong>{new Date(nextFollowUpAt).toLocaleDateString()}</strong>
+                    <strong>{formatDate(nextFollowUpAt)}</strong>
                 </div>
             )}
 

@@ -3,6 +3,11 @@ import { getPendingApprovalRequests } from "../../../services/localProductServic
 import "./styles/vehicle-management.css";
 import "./styles/product-approval.css";
 import { Inbox } from "lucide-react";
+import Button from "../../../components/ui/Button";
+import FilterBar from "../../../components/ui/FilterBar";
+import { ALL, NO_FILTERS, KINDS, matchesFilters, valuesOf } from "./approvalFilters";
+import BulkApproveDialog from "./BulkApproveDialog";
+import RejectProductsDialog from "./RejectProductsDialog";
 
 
 const PA_PAGE_SIZE = 25;
@@ -11,10 +16,15 @@ function PendingApprovalSection({
     setSelectedApproval,
     refreshSignal,
     query = "",
+    onProcessed,
 }) {
     const [pendingProducts, setPendingProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [pageNumber, setPageNumber] = useState(1);
+    const [filters, setFilters] = useState(NO_FILTERS);
+    const [selectedIds, setSelectedIds] = useState(() => new Set());
+    const [rejecting, setRejecting] = useState(null);
+    const [bulkApproving, setBulkApproving] = useState(null);
 
     useEffect(() => {
     setPageNumber(1);
@@ -38,6 +48,7 @@ function PendingApprovalSection({
 
     /* Filter using the parent's navbar search */
     const filteredProducts = pendingProducts.filter((product) => {
+        if (!matchesFilters(product, filters)) return false;
         const q = String(query || "").trim().toLowerCase();
         if (!q) return true;
         return (
@@ -46,12 +57,36 @@ function PendingApprovalSection({
             (product.brand || "").toLowerCase().includes(q)
         );
     });
+    const setFilter = (key) => (value) => {
+        setFilters((old) => ({ ...old, [key]: value }));
+        setPageNumber(1);
+    };
+    const choices = (key, all) => [{ value: ALL, label: all }, ...valuesOf(pendingProducts, key)];
+    const filtering = Object.values(filters).some((value) => value !== ALL);
     const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PA_PAGE_SIZE));
 const currentPage = Math.min(pageNumber, totalPages);
 const pagedProducts = filteredProducts.slice(
     (currentPage - 1) * PA_PAGE_SIZE,
     currentPage * PA_PAGE_SIZE
 );
+    // Only ticked rows that are on screen count, so nothing hidden is approved or rejected.
+    const selectedProducts = pagedProducts.filter((product) => selectedIds.has(product.approvalRequestId));
+    const allOnPageSelected = pagedProducts.length > 0 && selectedProducts.length === pagedProducts.length;
+    const toggleOne = (id) => setSelectedIds((before) => {
+        const next = new Set(before);
+        if (!next.delete(id)) next.add(id);
+        return next;
+    });
+    const toggleAll = () => setSelectedIds(
+        allOnPageSelected ? new Set() : new Set(pagedProducts.map((product) => product.approvalRequestId))
+    );
+    const finish = (count, verb) => {
+        setRejecting(null);
+        setBulkApproving(null);
+        setSelectedIds(new Set());
+        onProcessed?.(`${count} product${count === 1 ? "" : "s"} ${verb}.`);
+    };
+
     const statusTone = (status) => {
         const normalized = (status || "").toLowerCase();
         if (normalized.includes("approve")) return "green";
@@ -75,6 +110,18 @@ const pagedProducts = filteredProducts.slice(
                 </div>
             </div>
 
+            {!loading && pendingProducts.length > 0 && (
+                <FilterBar
+                    filters={[
+                        { key: "brand", label: "Brand", value: filters.brand, onChange: setFilter("brand"), options: choices("brand", "All brands") },
+                        { key: "category", label: "Category", value: filters.category, onChange: setFilter("category"), options: choices("category", "All categories") },
+                        { key: "kind", label: "Kind", value: filters.kind, onChange: setFilter("kind"), options: KINDS },
+                    ]}
+                    canReset={filtering}
+                    onReset={() => { setFilters(NO_FILTERS); setPageNumber(1); }}
+                />
+            )}
+
             {/* Table */}
             <div className="pa-panel">
                 {loading ? (
@@ -93,22 +140,36 @@ const pagedProducts = filteredProducts.slice(
                         <div>
                             {pendingProducts.length === 0
                                 ? "New submissions will show up here for review."
-                                : "Try a different search term."}
+                                : "Try a different search or filter."}
                         </div>
                     </div>
                 ) : (
                     <>
+                        <div className="pa-bulk-bar">
+                            <strong>{selectedProducts.length} selected</strong>
+                            <Button small disabled={selectedProducts.length === 0} onClick={() => setBulkApproving(selectedProducts)}>Approve selected</Button>
+                            <Button small variant="secondary" disabled={selectedProducts.length === 0} onClick={() => setRejecting(selectedProducts)}>Reject selected</Button>
+                        </div>
                         <div className="pa-table-scroll">
                             <table className="pa-table">
                                 <colgroup>
-                                    <col style={{ width: "30%" }} />
-                                    <col style={{ width: "18%" }} />
-                                    <col style={{ width: "18%" }} />
+                                    <col style={{ width: "48px" }} />
+                                    <col style={{ width: "26%" }} />
                                     <col style={{ width: "18%" }} />
                                     <col style={{ width: "16%" }} />
+                                    <col style={{ width: "14%" }} />
+                                    <col />
                                 </colgroup>
                                 <thead>
                                     <tr>
+                                        <th className="pa-th pa-check">
+                                            <input
+                                                type="checkbox"
+                                                aria-label="Select all on this page"
+                                                checked={allOnPageSelected}
+                                                onChange={toggleAll}
+                                            />
+                                        </th>
                                         <th className="pa-th">Product</th>
                                         <th className="pa-th">Part Number</th>
                                         <th className="pa-th">Brand</th>
@@ -127,6 +188,14 @@ const pagedProducts = filteredProducts.slice(
                                                     : "")
                                             }
                                         >
+                                            <td className="pa-td pa-check">
+                                                <input
+                                                    type="checkbox"
+                                                    aria-label={`Select ${product.productName}`}
+                                                    checked={selectedIds.has(product.approvalRequestId)}
+                                                    onChange={() => toggleOne(product.approvalRequestId)}
+                                                />
+                                            </td>
                                             <td className="pa-td-strong">
                                                 {product.productName}
                                             </td>
@@ -144,15 +213,20 @@ const pagedProducts = filteredProducts.slice(
                                                 </span>
                                             </td>
                                             <td className="pa-td pa-td-center">
-                                                <button
-                                                    type="button"
-                                                    className="pa-approve-btn"
-                                                    onClick={() =>
-                                                        setSelectedApproval(product)
-                                                    }
-                                                >
-                                                    Approve
-                                                </button>
+                                                <div className="pa-row-actions">
+                                                    <button
+                                                        type="button"
+                                                        className="pa-approve-btn"
+                                                        onClick={() =>
+                                                            setSelectedApproval(product)
+                                                        }
+                                                    >
+                                                        Approve
+                                                    </button>
+                                                    <Button small variant="secondary" onClick={() => setRejecting([product])}>
+                                                        Reject
+                                                    </Button>
+                                                </div>
                                             </td>
                                         </tr>
                                     ))}
@@ -172,6 +246,21 @@ const pagedProducts = filteredProducts.slice(
                     </>
                 )}
             </div>
+
+            {bulkApproving && (
+                <BulkApproveDialog
+                    products={bulkApproving}
+                    onClose={() => setBulkApproving(null)}
+                    onDone={(count) => finish(count, "approved and added to catalogue")}
+                />
+            )}
+            {rejecting && (
+                <RejectProductsDialog
+                    products={rejecting}
+                    onClose={() => setRejecting(null)}
+                    onDone={(count) => finish(count, "rejected")}
+                />
+            )}
         </div>
     );
 }

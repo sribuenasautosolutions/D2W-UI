@@ -346,7 +346,7 @@ function VehicleGenerationsSection() {
                                         </td>
                                         <td>{generation.modelName || "—"}</td>
                                         <td>
-                                            <span className="vm-cell-strong">{generation.generationName}</span>
+                                            <span className="vm-cell-strong">{generation.generationName || "—"}</span>
                                             {generation.facelift && (
                                                 <span className="vm-badge vm-badge-amber" style={{ marginLeft: 8 }}>
                                                     Facelift

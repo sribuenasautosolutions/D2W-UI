@@ -348,6 +348,19 @@ export function AuthProvider({ children }) {
         return () => { cancelled = true; };
     }, [user, refreshPermissions]);
 
+    // After a store is added or switched on or off, so it can be opened without signing in again.
+    // A Platform Admin's stores come from their scope instead.
+    const reloadAccessibleStores = useCallback(async () => {
+        if (platformScope?.authorized === true) return;
+        const currentRequest = ++storesRequestId.current;
+        try {
+            const response = await api.get("/access-control/stores");
+            if (storesRequestId.current === currentRequest && Array.isArray(response.data)) setAccessibleStores(response.data);
+        } catch {
+            // Keep the stores already known; the server still checks every request.
+        }
+    }, [platformScope]);
+
     const hasPlatformStoreReach = (platformScope?.stores?.length || 0) > 0;
 
     const value = useMemo(
@@ -368,6 +381,7 @@ export function AuthProvider({ children }) {
             logoutSession,
             refreshPermissions,
             switchActiveStore,
+            reloadAccessibleStores,
         }),
         [
             user,
@@ -386,6 +400,7 @@ export function AuthProvider({ children }) {
             logoutSession,
             refreshPermissions,
             switchActiveStore,
+            reloadAccessibleStores,
         ]
     );
 

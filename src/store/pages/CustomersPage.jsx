@@ -5,12 +5,14 @@ import SelectStoreNotice from "../../components/SelectStoreNotice";
 import Button from "../../components/ui/Button";
 import DataTable from "../../components/ui/DataTable";
 import FormField from "../../components/ui/FormField";
-import { searchCustomersByStore } from "../../services/customerService";
+import { getCustomerDues, searchCustomersByStore } from "../../services/customerService";
+import EditCustomerDialog from "../components/EditCustomerDialog";
+import { rupees } from "../components/reportFormat";
 import "./CustomersPage.css";
 
 const PAGE_SIZE = 20;
 
-/** Read-only list of the active store's customers (GET /customers/search, needs CUSTOMERS.VIEW). */
+/** The active store's customers with their dues (needs CUSTOMERS.VIEW); editing needs CUSTOMERS.UPDATE. */
 export default function CustomersPage() {
     const navigate = useNavigate();
     const location = useLocation();
@@ -18,6 +20,8 @@ export default function CustomersPage() {
 
     const [search, setSearch] = useState("");
     const [customers, setCustomers] = useState([]);
+    const [dues, setDues] = useState(null); // null: not loaded, so no amount is claimed
+    const [editing, setEditing] = useState(null);
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
@@ -33,9 +37,10 @@ export default function CustomersPage() {
         setLoading(true);
         setError("");
         try {
-            const data = await searchCustomersByStore(activeStoreId, search.trim());
+            const [data, owed] = await Promise.all([searchCustomersByStore(activeStoreId, search.trim()), getCustomerDues(activeStoreId).catch(() => null)]);
             if (request !== latestRequest.current) return;
             setCustomers(Array.isArray(data) ? data : []);
+            setDues(owed);
             setPage(1);
         } catch (requestError) {
             if (request !== latestRequest.current) return;
@@ -49,6 +54,8 @@ export default function CustomersPage() {
     // Never show one store's customers under another store.
     useEffect(() => {
         setCustomers([]);
+        setDues(null);
+        setEditing(null);
         setLoading(Boolean(activeStoreId));
     }, [activeStoreId]);
 
@@ -77,13 +84,26 @@ export default function CustomersPage() {
             />
 
             <DataTable
+                stack
                 label="Customers"
                 columns={[
                     { key: "customerName", header: "Name" },
                     { key: "mobileNumber", header: "Phone" },
+                    { key: "dues", header: "Dues", align: "right", render: (row) => (dues ? rupees(dues[row.id]) : "—") },
                     { key: "customerType", header: "Type" },
                     { key: "gstin", header: "GSTIN", render: (row) => row.gstin || "—" },
                     { key: "state", header: "State", render: (row) => row.state || "—" },
+                    ...(hasPermission("CUSTOMERS.UPDATE")
+                        ? [{
+                              key: "edit",
+                              header: "",
+                              render: (row) => (
+                                  <span onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                                      <Button variant="secondary" small aria-label={`Edit ${row.customerName}`} onClick={() => setEditing(row)}>Edit</Button>
+                                  </span>
+                              ),
+                          }]
+                        : []),
                 ]}
                 rows={rows}
                 loading={loading}
@@ -112,6 +132,17 @@ export default function CustomersPage() {
                         Next
                     </Button>
                 </div>
+            )}
+            {editing && (
+                <EditCustomerDialog
+                    customer={editing}
+                    storeId={activeStoreId}
+                    onClose={() => setEditing(null)}
+                    onSaved={() => {
+                        setEditing(null);
+                        load();
+                    }}
+                />
             )}
         </div>
     );

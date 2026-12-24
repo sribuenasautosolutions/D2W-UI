@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import api from "../../../services/api";
+import { stockPriceError } from "../../../utils/mrpLimit";
 import { useAuth } from "../../../auth/AuthContext";
 import {
   getProductDetails,
@@ -170,9 +171,20 @@ const ProductManagePage = () => {
 
   const handleSaveChanges = async () => {
     if (isSaving) return;
-    setIsSaving(true);
     setSaveMessage("");
     setSaveError("");
+
+    // Checked before anything is saved; prices that were not changed are left alone.
+    const priceChanged = Number(formData.sellingPrice) !== Number(product.sellingPrice)
+      || Number(formData.mrp) !== Number(product.mrp)
+      || Number(formData.gst || 0) !== Number(product.gst ?? product.gstPercentage ?? 0);
+    const priceError = priceChanged
+      ? stockPriceError(formData.sellingPrice, formData.gst, formData.mrp) : "";
+    if (priceError) {
+      setSaveError(priceError);
+      return;
+    }
+    setIsSaving(true);
 
     try {
       if (canEditBasic) {

@@ -103,7 +103,7 @@ export default function RoleFormDrawer({ role, scope, organizationId = null, sto
                     <>
                         <span className="ui-row__grow role-muted">{chosen.size} / {permissions.length} permissions</span>
                         <Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
-                        <Button type="submit" form="role-form" loading={saving}>{editing ? "Save changes" : "Create role"}</Button>
+                        <Button type="submit" form="role-form" loading={saving} disabled={!editing && chosen.size === 0}>{editing ? "Save changes" : "Create role"}</Button>
                     </>
                 }
             >

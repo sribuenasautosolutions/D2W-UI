@@ -6,6 +6,7 @@ import VehicleStatCard from "./VehicleStatCard";
 import { showToast } from "./VehicleToast";
 import VariantReviewDialog from "./VariantReviewDialog";
 import { EMISSION_STANDARDS, getVariantReviewCandidates } from "../../../services/vehicleService";
+import { findOrCreateUnnamedGeneration } from "../../../services/unnamedGeneration";
 import "./styles/vehicle-management.css";
 import { useAuth } from "../../../auth/AuthContext";
 
@@ -25,6 +26,8 @@ const FUEL_TYPES = ["Petrol", "Diesel", "CNG", "Electric", "Hybrid", "LPG"];
 const TRANSMISSIONS = ["Manual", "Automatic", "AMT", "CVT", "DCT", "iMT"];
 const DOOR_OPTIONS = [2, 3, 4, 5];
 const REGIONS = ["India", "Global", "Europe", "Middle East", "USA"];
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const MIN_YEAR = 1900;
 const MAX_YEAR = 2099;
@@ -46,7 +49,10 @@ function VehicleVariantsSection() {
     const [variantStartYear, setVariantStartYear] = useState("");
     const [variantEndYear, setVariantEndYear] = useState("");
     const [doors, setDoors] = useState("");
-    const [engineType, setEngineType] = useState("");
+    const [variantType, setVariantType] = useState("");
+    const [startMonth, setStartMonth] = useState("");
+    const [endMonth, setEndMonth] = useState("");
+    const [enginePowerHp, setEnginePowerHp] = useState("");
     const [engineCode, setEngineCode] = useState("");
     const [engineCapacity, setEngineCapacity] = useState("");
     const [emissionStandard, setEmissionStandard] = useState("");
@@ -132,7 +138,10 @@ function VehicleVariantsSection() {
         setVariantStartYear("");
         setVariantEndYear("");
         setDoors("");
-        setEngineType("");
+        setVariantType("");
+        setStartMonth("");
+        setEndMonth("");
+        setEnginePowerHp("");
         setEngineCode("");
         setEngineCapacity("");
         setEmissionStandard("");
@@ -148,59 +157,42 @@ function VehicleVariantsSection() {
 
     const saveVariant = async () => {
 
-        if (!selectedGenerationId) {
-            showToast("Please select Make → Model → Generation", "error");
+        if (!selectedModelId) {
+            showToast("Please select the make and the model", "error");
             return;
         }
-        if (!variantName.trim()) {
-            showToast("Variant name is required", "error");
+        if (endMonth && !variantEndYear) {
+            showToast("Enter the end year for the end month", "error");
             return;
         }
-        if (!variantStartYear) {
-            showToast("Variant start year is required", "error");
+        if (variantEndYear && Boolean(startMonth) !== Boolean(endMonth)) {
+            showToast("Choose both the start and the end month, or neither", "error");
             return;
         }
-        if (!variantEndYear) {
-            showToast("Variant end year is required", "error");
-            return;
-        }
-        if (Number(variantStartYear) > Number(variantEndYear)) {
+        if (variantStartYear && variantEndYear && Number(variantStartYear) > Number(variantEndYear)) {
             showToast("Start year cannot be greater than end year", "error");
             return;
         }
-        if (!fuelType) {
-            showToast("Please select fuel type", "error");
-            return;
-        }
-        if (!transmission) {
-            showToast("Please select transmission", "error");
-            return;
-        }
-        if (!engineCapacity.trim()) {
-            showToast("Engine capacity is required", "error");
-            return;
-        }
-        if (!region) {
-            showToast("Please select region", "error");
-            return;
-        }
 const payload = {
-        variantName: variantName,
-        variantStartYear: variantStartYear,
-        variantEndYear: variantEndYear,
+        variantName: variantName.trim() || null,
+        variantStartYear: variantStartYear || null,
+        variantEndYear: variantEndYear || null,
+        variantType: variantType.trim() || null,
+        variantStartMonth: startMonth || null,
+        variantEndMonth: endMonth || null,
+        enginePowerHp: enginePowerHp || null,
         doors: doors || null,
-        engineType: engineType,
         engineCode: engineCode || null,
-        engineCapacity: engineCapacity,
+        engineCapacity: engineCapacity.trim() || null,
         emissionStandard: emissionStandard || null,
-        fuelType: fuelType,
-        transmission: transmission,
+        fuelType: fuelType || null,
+        transmission: transmission || null,
         chassisCode: chassisCode,
         vinPrefix: vinPrefix,
-        region: region,
-        vehicleGeneration: { id: selectedGenerationId }
+        region: region || null,
 };
 try {
+    payload.vehicleGeneration = { id: selectedGenerationId || await findOrCreateUnnamedGeneration(selectedModelId) };
     finishSave(await api.post("/vehicle-variants", payload));
 } catch (error) {
     const candidates = getVariantReviewCandidates(error);
@@ -366,7 +358,7 @@ try {
                             <option value="">All generations</option>
                             {generations.map((gen) => (
                                 <option key={gen.id} value={gen.id}>
-                                    {gen.generationName} ({getGenerationStartYear(gen) ?? "—"}–{getGenerationEndYear(gen) ?? "—"})
+                                    {gen.generationName || "No name"} ({getGenerationStartYear(gen) ?? "—"}–{getGenerationEndYear(gen) ?? "—"})
                                 </option>
                             ))}
                         </select>
@@ -410,14 +402,14 @@ try {
                                                 <span className="vm-chip-sep">→</span>
                                                 <span>{variant.modelName}</span>
                                                 <span className="vm-chip-sep">→</span>
-                                                <span>{variant.generationName}</span>
+                                                <span>{variant.generationName || "—"}</span>
                                             </span>
                                         </td>
-                                        <td className="vm-cell-strong">{variant.variantName}</td>
+                                        <td className="vm-cell-strong">{variant.variantName || "—"}</td>
                                         <td>
-                                            <span className="vm-badge vm-badge-blue">{variant.fuelType}</span>
+                                            <span className="vm-badge vm-badge-blue">{variant.fuelType || "—"}</span>
                                             {" "}
-                                            <span className="vm-badge vm-badge-gray">{variant.transmission}</span>
+                                            <span className="vm-badge vm-badge-gray">{variant.transmission || "—"}</span>
                                         </td>
                                         <td className="vm-cell-mono">
                                             {variant.engineCode || "—"}
@@ -425,9 +417,9 @@ try {
                                         </td>
                                         <td className="vm-cell-mono">
                                             {variant.variantStartYear}
-                                            {getVariantEndYear(variant) ? `–${getVariantEndYear(variant)}` : "–present"}
+                                            {variant.variantStartYear ? (getVariantEndYear(variant) ? `–${getVariantEndYear(variant)}` : "–present") : "—"}
                                         </td>
-                                        <td>{variant.region}</td>
+                                        <td>{variant.region || "—"}</td>
                                         <td>
                                             <span className={`vm-badge ${variant.isActive !== false ? "vm-badge-green" : "vm-badge-gray"}`}>
                                                 {variant.isActive !== false ? "Active" : "Inactive"}
@@ -542,7 +534,7 @@ try {
 
                     <div className="vm-field vm-span-2">
                         <label className="vm-label">
-                            Generation <span className="vm-req">*</span>
+                            Generation
                         </label>
                         <select
                             className="vm-select"
@@ -553,10 +545,10 @@ try {
                                 loadVariantsByGeneration(e.target.value);
                             }}
                         >
-                            <option value="">Select generation</option>
+                            <option value="">Not known</option>
                             {generations.map((gen) => (
                                 <option key={gen.id} value={gen.id}>
-                                    {gen.generationName} ({getGenerationStartYear(gen) ?? "—"}–{getGenerationEndYear(gen) ?? "—"})
+                                    {gen.generationName || "No name"} ({getGenerationStartYear(gen) ?? "—"}–{getGenerationEndYear(gen) ?? "—"})
                                 </option>
                             ))}
                         </select>
@@ -570,7 +562,7 @@ try {
 
                     <div className="vm-field">
                         <label className="vm-label">
-                            Variant name <span className="vm-req">*</span>
+                            Variant name
                         </label>
                         <input
                             type="text"
@@ -594,7 +586,7 @@ try {
 
                         <div className="vm-field">
                             <label className="vm-label">
-                                Start year <span className="vm-req">*</span>
+                                Start year
                             </label>
                             <input
                                 type="number"
@@ -611,8 +603,30 @@ try {
 
                     <div className="vm-grid-2">
                         <div className="vm-field">
+                            <label className="vm-label" htmlFor="variant-start-month">Start month</label>
+                            <select id="variant-start-month" className="vm-select" value={startMonth} onChange={(e) => setStartMonth(e.target.value)}>
+                                <option value="">Select</option>
+                                {MONTHS.map((name, index) => (
+                                    <option key={name} value={index + 1}>{name}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="vm-field">
+                            <label className="vm-label" htmlFor="variant-end-month">End month</label>
+                            <select id="variant-end-month" className="vm-select" value={endMonth} onChange={(e) => setEndMonth(e.target.value)}>
+                                <option value="">Select</option>
+                                {MONTHS.map((name, index) => (
+                                    <option key={name} value={index + 1}>{name}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div className="vm-grid-2">
+                        <div className="vm-field">
                             <label className="vm-label">
-                                End year <span className="vm-req">*</span>
+                                End year
                             </label>
                             <input
                                 type="number"
@@ -628,7 +642,7 @@ try {
 
                         <div className="vm-field">
                             <label className="vm-label">
-                                Fuel type <span className="vm-req">*</span>
+                                Fuel type
                             </label>
                             <select className="vm-select" value={fuelType} onChange={(e) => setFuelType(e.target.value)}>
                                 <option value="">Select</option>
@@ -642,7 +656,7 @@ try {
                     <div className="vm-grid-2">
                         <div className="vm-field">
                             <label className="vm-label">
-                                Transmission <span className="vm-req">*</span>
+                                Transmission
                             </label>
                             <select className="vm-select" value={transmission} onChange={(e) => setTransmission(e.target.value)}>
                                 <option value="">Select</option>
@@ -653,13 +667,15 @@ try {
                         </div>
 
                         <div className="vm-field">
-                            <label className="vm-label">Engine type</label>
+                            <label className="vm-label" htmlFor="variant-type">Variant type</label>
                             <input
+                                id="variant-type"
                                 type="text"
+                                maxLength={50}
                                 className="vm-input"
-                                placeholder="e.g. K-Series"
-                                value={engineType}
-                                onChange={(e) => setEngineType(e.target.value)}
+                                placeholder="e.g. TYPE 1"
+                                value={variantType}
+                                onChange={(e) => setVariantType(e.target.value)}
                             />
                         </div>
                     </div>
@@ -678,7 +694,7 @@ try {
 
                         <div className="vm-field">
                             <label className="vm-label">
-                                Engine capacity <span className="vm-req">*</span>
+                                Engine capacity
                             </label>
                             <input
                                 type="text"
@@ -724,11 +740,25 @@ try {
                                 onChange={(e) => setVinPrefix(e.target.value)}
                             />
                         </div>
+
+                        <div className="vm-field">
+                            <label className="vm-label" htmlFor="variant-power">Engine power (HP)</label>
+                            <input
+                                id="variant-power"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                className="vm-input vm-mono"
+                                placeholder="e.g. 74"
+                                value={enginePowerHp}
+                                onChange={(e) => setEnginePowerHp(e.target.value)}
+                            />
+                        </div>
                     </div>
 
                     <div className="vm-field">
                         <label className="vm-label">
-                            Region <span className="vm-req">*</span>
+                            Region
                         </label>
                         <select className="vm-select" value={region} onChange={(e) => setRegion(e.target.value)}>
                             <option value="">Select</option>

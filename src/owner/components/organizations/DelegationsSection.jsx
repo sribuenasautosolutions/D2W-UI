@@ -1,3 +1,4 @@
+import { formatDate } from "../../../utils/formatDate";
 import { useCallback, useState } from "react";
 import toast from "react-hot-toast";
 import api from "../../../services/api";
@@ -135,7 +136,7 @@ export default function DelegationsSection({ organization }) {
         { key: "delegate", header: "Person", render: (g) => nameOf(g.delegateId) },
         { key: "authority", header: "Extra permission", render: (g) => labelOf(g.authority) },
         { key: "where", header: "Where", render: (g) => (g.storeId ? storeOf(g.storeId) : "Whole organization") },
-        { key: "expires", header: "Ends", render: (g) => (g.expiresAt ? new Date(g.expiresAt).toLocaleDateString() : "No end date") },
+        { key: "expires", header: "Ends", render: (g) => formatDate(g.expiresAt, "No end date") },
         {
             key: "status",
             header: "Status",

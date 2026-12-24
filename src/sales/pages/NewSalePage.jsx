@@ -54,6 +54,7 @@ import {
 
 import "./NewSalePage.css";
 import { saleCalculationRows } from "../utils/saleCalculationRows";
+import { newSaleKey, saleKeyErrorMessage } from "../../utils/saleKey";
 
 /* =========================================================
    HELPERS
@@ -65,6 +66,33 @@ const readUser = () => {
   } catch {
     return null;
   }
+};
+
+/*
+ * Same rule and wording as the server (MrpLimit). MRP includes GST and the unit price does not, so
+ * the final unit price (after discounts, with GST) is compared with the MRP.
+ * A unit price equal to the MRP is allowed: GST is taken out of it, never added on top.
+ * A missing or zero MRP sets no limit.
+ */
+const findMrpError = (items, billDiscountPercent, isInvoiceEdit) => {
+  const round = (value) => Math.round((value + 1e-9) * 100) / 100;
+  for (const item of items) {
+    const mrp = Number(item.mrp);
+    const price = round(Number(item.sellingPrice) || 0);
+    if (!item.inventoryId || !(Number(item.quantity) > 0) || !(mrp > 0)) continue;
+    const savedLine = isInvoiceEdit && item.orderItemId;
+    if (price === mrp && !savedLine) continue;
+    const gst = item.gstType === "NONE" ? 0 : Number(item.gstPercentage || 0);
+    const withGst = price * (1 + gst / 100);
+    const shown = round(
+      withGst *
+        (1 - effectiveDiscountPct(item) / 100) *
+        (1 - normalizePercentage(billDiscountPercent) / 100),
+    );
+    if (shown > round(mrp + 0.01))
+      return `${item.partNumber || "Item"}: unit price ₹${shown.toFixed(2)} including GST cannot be more than the MRP ₹${mrp.toFixed(2)}`;
+  }
+  return "";
 };
 
 const invoiceItemsForEdit = (source) =>
@@ -168,6 +196,19 @@ const toBackendGstType = (gstType, gstPercentage) => {
 
   return "NONE";
 };
+
+/* Saved proforma lines use the backend GST type; the form uses its own. */
+const withFormGst = (item) => {
+  const gstPercentage = Number(item.gstPercentage || 0);
+  let gstType = "CGST_SGST";
+  if (item.gstType === "NONE" || (!item.gstType && gstPercentage === 0)) {
+    gstType = "NONE";
+  } else if (item.gstType?.startsWith("IGST")) {
+    gstType = "IGST";
+  }
+  return { ...item, gstType, gstPercentage };
+};
+
 function defaultValidatePrices(row, errors) {
   (row.enteredPriceFields || []).forEach((field) => {
     if (!Number.isFinite(Number(row[field])) || Number(row[field]) <= 0)
@@ -214,9 +255,11 @@ export default function NewSalePage({ documentMode = "SALE" }) {
   const [paymentReference, setPaymentReference] = useState("");
   const [receivedAmount, setReceivedAmount] = useState("");
   const amendmentBusy = useRef(false);
+  // One key per bill: created at the first Save, kept until the sale is saved or the form is reset.
+  const saleKey = useRef(null);
 
   const user = useMemo(() => readUser(), []);
-  const { user: authUser, hasPlatformStoreReach, activeStoreId, accessibleStores, storesLoading } = useAuth();
+  const { user: authUser, hasPermission, hasPlatformStoreReach, activeStoreId, accessibleStores, storesLoading } = useAuth();
   const isPlatformSuperAdmin = authUser?.platformOwner === true || hasPlatformStoreReach;
 
   /* =====================================================
@@ -451,6 +494,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
   );
 
   const resetFormState = useCallback(() => {
+    saleKey.current = null;
     setItems([createEmptyItem()]);
     setSelectedCustomer(null);
     setCustomerSearch("");
@@ -482,6 +526,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     const newStoreId = event.target.value;
 
     setSelectedStoreId(newStoreId);
+    saleKey.current = null;
 
     /*
      * A bill belongs to one store.
@@ -776,6 +821,9 @@ export default function NewSalePage({ documentMode = "SALE" }) {
             paymentMethod,
             paymentReference,
             editReason,
+            saleKey: saleKey.current,
+            invoiceTime,
+            receivedAmount,
           },
         },
       },
@@ -899,7 +947,11 @@ export default function NewSalePage({ documentMode = "SALE" }) {
       defaultGstType === "NONE" ? 0 : Number(defaultGstPercentage);
     let calculatedMrp = rawMrp;
     let calculatedPrice = rawPrice;
-    if (calculatedMrp > 0 && calculatedPrice === 0) {
+    // A saved price equal to the MRP already includes GST, so GST is taken out of it.
+    if (
+      calculatedMrp > 0 &&
+      (calculatedPrice === 0 || calculatedPrice === calculatedMrp)
+    ) {
       calculatedPrice = calculateRateFromMrp(calculatedMrp, gstPct);
     } else if (calculatedPrice > 0 && calculatedMrp === 0) {
       calculatedMrp = calculateMrpFromRate(calculatedPrice, gstPct);
@@ -1152,6 +1204,13 @@ const handleItemCreated = async (result, submitted) => {
     return Math.round((numRate * (1 + gst / 100)) * 100) / 100;
   };
 
+  /* A unit price typed as the MRP already includes GST: show the rate before GST. */
+  const finishPriceEdit = (index) => {
+    const item = items[index];
+    if (!(Number(item?.mrp) > 0)) return;
+    if (Number(item.sellingPrice) === Number(item.mrp)) updateItemField(index, "mrp", item.mrp);
+  };
+
   /* MRP, unit price and item details are editable per line */
   const updateItemField = (index, field, value) => {
     setItems((current) =>
@@ -1267,6 +1326,7 @@ const handleItemCreated = async (result, submitted) => {
   const [calcLoading, setCalcLoading] = useState(false);
 
   const [calcError, setCalcError] = useState("");
+  const mrpError = findMrpError(items, billDiscountPercent, isInvoiceEdit);
 
   const debounceRef = useRef(null);
 
@@ -1309,6 +1369,10 @@ const handleItemCreated = async (result, submitted) => {
               : Number(item.discountPercentage ?? 0),
 
           gstType: toBackendGstType(item.gstType, item.gstPercentage),
+
+          // Same price the saved sale uses, so an edited or quoted price is what gets totalled.
+          sellingPrice: Number(item.sellingPrice ?? 0),
+          mrp: Number(item.mrp ?? 0),
         })),
       };
     },
@@ -1853,7 +1917,13 @@ const handleItemCreated = async (result, submitted) => {
         : await saveCustomer(payload);
       selectCustomer(saved);
       setCustomerModalOpen(false);
-      toast.success(editingCustomer ? "Customer updated." : "Customer added.");
+      toast.success(
+        editingCustomer
+          ? "Customer updated."
+          : saved?.alreadyExisted
+            ? `Existing customer selected: ${saved.customerName}. Saved details were not changed.`
+            : "Customer added.",
+      );
       await loadCustomerOptions("");
     } catch (error) {
       toast.error(
@@ -1889,11 +1959,20 @@ const handleItemCreated = async (result, submitted) => {
     setSelectedStoreId(String(source.storeId || ""));
     setSelectedCustomer(source.customer || null);
     setCustomerSearch(source.customer?.customerName || "");
-    setItems(Array.isArray(source.items) ? source.items : []);
+    setItems(Array.isArray(source.items) ? source.items.map(withFormGst) : []);
     setBillDiscountPercent(source.billDiscountPercent || 0);
     setDefaultGstType(source.defaultGstType || "CGST_SGST");
     setDefaultGstPercentage(source.defaultGstPercentage ?? 18);
-  }, [isProforma, location.state]);
+    setReceivedAmount(Number(source.advanceAmount) > 0 ? String(source.advanceAmount) : "");
+    const shortItems = (source.items || []).filter((item) => item.stockAvailable === false);
+    if (shortItems.length > 0) {
+      toast.warning(
+        `Check stock before saving: ${shortItems
+          .map((item) => `${item.partNumber || item.itemName} (${item.stockWarning || "not available"})`)
+          .join(", ")}`,
+      );
+    }
+  }, [isProforma, location.state, toast]);
 
   useEffect(() => {
     if (!isProforma || !proformaEditId) return;
@@ -1915,7 +1994,7 @@ const handleItemCreated = async (result, submitted) => {
         setCustomerSearch(source.customerName || "");
         setItems(
           (source.items || []).map((item) => ({
-            ...item,
+            ...withFormGst(item),
             quantity: Number(item.quantity),
             sellingPrice: Number(item.unitPrice),
             mrp: Number(item.mrp || 0),
@@ -1958,6 +2037,7 @@ const handleItemCreated = async (result, submitted) => {
   useEffect(() => {
     if (!isExistingInvoice) return;
     let live = true;
+    saleKey.current = null;
     setInvoiceLoading(true);
     setInvoiceEditError("");
     getInvoice(editOrderId)
@@ -2037,6 +2117,12 @@ const handleItemCreated = async (result, submitted) => {
     const bill = location.state?.bill;
     if (!bill || isProforma || handledBillKey.current === location.key) return;
     handledBillKey.current = location.key;
+    saleKey.current = bill.saleKey || null;
+    if (bill.saleKey) {
+      // Already tried once: the same bill must be sent exactly as before, or the server refuses its key.
+      setInvoiceTime(bill.invoiceTime);
+      setReceivedAmount(bill.receivedAmount);
+    }
 
     setSelectedStoreId(String(bill.storeId || ""));
     setSelectedCustomer(bill.customer || null);
@@ -2076,6 +2162,10 @@ const handleItemCreated = async (result, submitted) => {
         );
         return;
       }
+      if (mrpError) {
+        toast.error(mrpError);
+        return;
+      }
       if (calcLoading || calcError || !calculation) {
         setInvoiceEditError(
           calcError ||
@@ -2108,7 +2198,13 @@ const handleItemCreated = async (result, submitted) => {
       try {
         savedInvoice = await amendInvoice(editOrderId, {
           ...buildAmendmentRequest(items),
-          paymentStatus,
+          // "UNPAID" deletes collected payments, so a part-paid invoice left unpaid must not send it.
+          paymentStatus:
+            paymentStatus === "UNPAID" &&
+            Number(originalInvoice?.paidAmount) > 0 &&
+            Number(originalInvoice?.balanceAmount) > 0
+              ? null
+              : paymentStatus,
           receivedAmount: receivedAmount === "" ? null : Number(receivedAmount),
           ...(collectPayment
             ? {
@@ -2225,6 +2321,12 @@ const handleItemCreated = async (result, submitted) => {
     // every item actually included in the sale.
     if (customerLoading) {
       toast.info("Please wait for customer verification to finish.");
+
+      return;
+    }
+
+    if (mrpError) {
+      toast.error(mrpError);
 
       return;
     }
@@ -2438,8 +2540,9 @@ const handleItemCreated = async (result, submitted) => {
           ? await convertProforma(
               location.state.proforma.sourceProformaId,
               orderData,
+              (saleKey.current ??= newSaleKey()),
             )
-          : await placeOrder(orderData));
+          : await placeOrder(orderData, (saleKey.current ??= newSaleKey())));
 
       /*
        * Backend may return: number | { id } | { orderId }
@@ -2464,7 +2567,12 @@ const handleItemCreated = async (result, submitted) => {
       setCreatedOrderId(orderId);
       setCreatedOrderAmount(payableAmount);
 
-      if (paymentStatus === "PAID") {
+      // Conversion already records the proforma advance, so collect only what is left.
+      const amountToCollect = location.state?.proforma?.sourceProformaId
+        ? Number((await getInvoice(orderId)).balanceAmount)
+        : payableAmount;
+
+      if (paymentStatus === "PAID" && amountToCollect > 0) {
         await addPayment({
           orderId: Number(orderId),
           collectedBy: String(
@@ -2472,12 +2580,12 @@ const handleItemCreated = async (result, submitted) => {
           ),
           payments: [
             {
-              amount: payableAmount,
+              amount: amountToCollect,
               paymentMethod,
               transactionNumber:
                 paymentMethod === "CASH" ? null : paymentReference.trim(),
               remarks: null,
-              customerTendered: paymentMethod === "CASH" ? payableAmount : null,
+              customerTendered: paymentMethod === "CASH" ? amountToCollect : null,
               changeReturn: 0,
             },
           ],
@@ -2492,6 +2600,25 @@ const handleItemCreated = async (result, submitted) => {
     } catch (error) {
       console.error("Invoice creation failed:", error);
 
+      // The proforma was already converted (another tab, or a changed retry): open that sale.
+      const proformaId = location.state?.proforma?.sourceProformaId;
+      if (proformaId && !createdOrderId && error?.response?.status === 409) {
+        const existing = await getProforma(proformaId).catch(() => null);
+        if (existing?.convertedOrderId) {
+          const sale = await getInvoice(existing.convertedOrderId).catch(() => null);
+          const canCollect = sale?.orderStatus === "PENDING_PAYMENT" &&
+            Number(sale.balanceAmount) > 0 && hasPermission?.("SALES.PAYMENT");
+          toast.error(
+            `This proforma is already converted to a sale. Nothing new was saved.${canCollect ? " Collect the remaining balance here." : ""}`,
+          );
+          navigate(
+            `${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/${canCollect ? "payment" : "invoice"}/${existing.convertedOrderId}`,
+            { replace: true },
+          );
+          return;
+        }
+      }
+
       const backendMessage =
         (typeof error?.response?.data === "string"
           ? error.response.data
@@ -2502,7 +2629,7 @@ const handleItemCreated = async (result, submitted) => {
       const validationErrors = error?.response?.data?.errors;
 
       let message =
-        backendMessage || error?.message || "Unable to create invoice.";
+        saleKeyErrorMessage(error) || backendMessage || error?.message || "Unable to create invoice.";
 
       if (Array.isArray(validationErrors) && validationErrors.length > 0) {
         message = validationErrors.join("\n");
@@ -2578,7 +2705,7 @@ const handleItemCreated = async (result, submitted) => {
                 In Stock ({quantity})
               </span>
             ) : (
-              <span style={{ fontSize: "10px", padding: "1px 6px", background: "#ede9fe", color: "#6d28d9", borderRadius: "4px", fontWeight: 700 }}>
+              <span style={{ fontSize: "10px", padding: "1px 6px", background: "#e6f0fa", color: "#0b5794", borderRadius: "4px", fontWeight: 700 }}>
                 Global Product
               </span>
             )}
@@ -2647,7 +2774,7 @@ const handleItemCreated = async (result, submitted) => {
               <input
                 className="ns-input ns-has-icon"
                 readOnly
-                value={user?.storeName || "Current Store"}
+                value={stores.find((s) => String(s.id) === String(selectedStoreId))?.storeName || (storeLoading ? "Loading..." : "No store selected")}
                 aria-label="Store"
               />
             )}
@@ -3024,7 +3151,8 @@ const handleItemCreated = async (result, submitted) => {
 
                     return (
                       <tr
-                        key={`${item.inventoryId || "row"}-${line?.batchId ?? item.batchId ?? "pending"}-${itemIndex}-${allocationIndex}`}
+                        /* No batch in the key: it changes while the bill recalculates, and the box being typed in would lose focus. */
+                        key={`${item.inventoryId || "row"}-${itemIndex}-${allocationIndex}`}
                       >
                         <td>{index + 1}</td>
                         <td className="ns-cell-box ns-part">
@@ -3142,6 +3270,7 @@ const handleItemCreated = async (result, submitted) => {
                                 event.target.value,
                               )
                             }
+                            onBlur={() => finishPriceEdit(itemIndex)}
                             aria-label={`Unit price for ${item.partNumber || index + 1}`}
                           />
                         </td>
@@ -3253,7 +3382,7 @@ const handleItemCreated = async (result, submitted) => {
 
           <div className="ns-table-foot">
             <button type="button" className="ns-add-row" onClick={addNewItemRow}>
-              + ADD ROW
+              + Add row
             </button>
           </div>
         </section>
@@ -3486,7 +3615,11 @@ const handleItemCreated = async (result, submitted) => {
                   step="0.01"
                   value={receivedAmount}
                   onChange={(e) => setReceivedAmount(e.target.value)}
-                  disabled={creatingInvoice || Boolean(createdOrderId)}
+                  disabled={
+                    creatingInvoice ||
+                    Boolean(createdOrderId) ||
+                    Boolean(location.state?.proforma)
+                  }
                   placeholder="0.00"
                 />
               </div>
@@ -3545,7 +3678,7 @@ const handleItemCreated = async (result, submitted) => {
                   </strong>
                 </div>
                 <b className="ns-op">+</b>
-                <div className="ns-term" style={{ "--accent": "#7c3aed" }}>
+                <div className="ns-term" style={{ "--accent": "#465160" }}>
                   <span>SGST</span>
                   <strong>
                     {money(
@@ -3588,7 +3721,7 @@ const handleItemCreated = async (result, submitted) => {
           </div>
 
           {calcLoading && <em className="ns-foot-note">Calculating...</em>}
-          {calcError && <em className="ns-foot-note error">{calcError}</em>}
+          {(mrpError || calcError) && <em className="ns-foot-note error">{mrpError || calcError}</em>}
         </div>
 
         <div className="ns-foot-right">
@@ -3617,12 +3750,12 @@ const handleItemCreated = async (result, submitted) => {
               proformaEditId ? (
                 "Update Proforma"
               ) : (
-                "⚡ Save Proforma"
+                "Save Proforma"
               )
             ) : isDraft ? (
               "Complete Sale"
             ) : (
-              "⚡ Save Sale"
+              "Save Sale"
             )}
           </button>
         </div>

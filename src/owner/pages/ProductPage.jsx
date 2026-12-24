@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {Search, ChevronDown, ChevronRight,Upload, Download, Plus,Boxes, Tag, LayoutGrid, Layers, GitCompareArrows, Wrench, SlidersHorizontal,
 } from "lucide-react";
-import { useAuthState } from "../../auth/AuthContext";
+import { useAuth } from "../../auth/AuthContext";
 
 import ItemsSection from "../../owner/components/products/ItemsSection";
 
@@ -56,7 +57,12 @@ function ProductPage() {
         setSearchQuery("");
     };
 
-    const { user, hasPermission } = useAuthState();
+    const { user, hasPermission, logoutSession } = useAuth();
+    const navigate = useNavigate();
+    const signOut = () => {
+        logoutSession();
+        navigate("/login", { replace: true });
+    };
     const canCreate = hasPermission?.("CATALOGUE.CREATE");
     const canUpdate = hasPermission?.("CATALOGUE.UPDATE");
 
@@ -131,9 +137,9 @@ function ProductPage() {
 
                         {profileOpen && (
                             <div className="absolute top-[calc(100%+6px)] right-0 z-50 flex min-w-[180px] flex-col gap-0.5 rounded-[10px] border border-line bg-surface p-1 shadow-lg">
-                                <button type="button" className={PM_MENU_ITEM}>My profile</button>
-                                <button type="button" className={PM_MENU_ITEM}>Settings</button>
-                                <button type="button" className={`${PM_MENU_ITEM} text-red-600! hover:bg-red-50`}>Sign out</button>
+                                <button type="button" className={PM_MENU_ITEM} onClick={() => navigate("/owner/profile")}>My profile</button>
+                                <button type="button" className={PM_MENU_ITEM} onClick={() => navigate("/owner/settings")}>Settings</button>
+                                <button type="button" className={`${PM_MENU_ITEM} text-red-600! hover:bg-red-50`} onClick={signOut}>Sign out</button>
                             </div>
                         )}
                     </div>

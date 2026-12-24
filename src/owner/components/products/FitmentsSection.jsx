@@ -34,7 +34,8 @@ function triggerBlobDownload(blob, filename) {
 }
 
 function fitmentVehicleLabel(f) {
-  return f.vehicleVariant?.variantFullName || f.vehicleVariant?.vehicleFullName || "—";
+  // The server sends the names with this spelling.
+  return f.vehicleVariant?.veachilefullName || f.vehicleVariant?.variantfullname || "—";
 }
 
 function fitmentProductName(f) {

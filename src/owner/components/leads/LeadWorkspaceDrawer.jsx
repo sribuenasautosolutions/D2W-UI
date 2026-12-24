@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime } from "../../../utils/formatDate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Loader2, Pencil, X } from "lucide-react";
 import { useAuth } from "../../../auth/AuthContext";
@@ -39,8 +40,8 @@ const errorText = (err, fallback) =>
 const money = (v) =>
     v == null || v === "" ? "-" : `Rs. ${Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
-const dateTime = (v) => (v ? new Date(v).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "-");
-const dateOnly = (v) => (v ? new Date(v).toLocaleDateString([], { dateStyle: "medium" }) : "-");
+const dateTime = (v) => formatDateTime(v, "-");
+const dateOnly = (v) => formatDate(v, "-");
 const pretty = (v) => (v ? String(v).replaceAll("_", " ") : "-");
 
 /* ---------- parts table (read only) ---------- */

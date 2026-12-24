@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import {
     authorizePlatformAdmin,
@@ -11,6 +11,7 @@ import {
 import { createUser, extractFieldErrors } from "../../services/userManagementService";
 import { count } from "../../utils/count";
 import PlatformTeamTabs from "../components/platformAdmins/PlatformTeamTabs";
+import { initials } from "../components/simple/initials";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
 import Button from "../../components/ui/Button";
 import DataTable from "../../components/ui/DataTable";
@@ -19,7 +20,6 @@ import FilterBar from "../../components/ui/FilterBar";
 import FormField from "../../components/ui/FormField";
 import PageHeader from "../../components/ui/PageHeader";
 import { EmptyState } from "../../components/ui/StateViews";
-import { formatDateTime } from "../components/platformAdmins/formatDateTime";
 import { formatRoleName } from "../components/platformAdmins/formatRoleName";
 import { buildUserCreatePayload, validateUserProfileForm } from "../components/users/userFormHelpers";
 import "../components/organizations/organizations.css";
@@ -33,17 +33,17 @@ import "../components/organizations/organizations.css";
 const PAGE_SIZE = 20;
 
 const STATUS_OPTIONS = [
-    { value: "", label: "Active and suspended" },
+    { value: "", label: "Active and paused" },
     { value: "ACTIVE", label: "Active" },
-    { value: "SUSPENDED", label: "Suspended" },
-    { value: "REVOKED", label: "Revoked" },
+    { value: "SUSPENDED", label: "Paused" },
+    { value: "REVOKED", label: "Removed" },
     { value: "ALL", label: "All" },
 ];
 
 const EMPTY_PERSON = { name: "", email: "", phone: "", password: "" };
 
 /**
- * "Add platform admin": pick an existing account or create one (POST /users with no store and no
+ * "Add person": pick an existing account or create one (POST /users with no store and no
  * role, as the old Platform Users page did), then authorize it. Scopes and roles follow on the
  * person's page, so nobody gets customer data until a scope is given.
  */
@@ -131,14 +131,14 @@ function AddPlatformAdminDialog({ onClose, onAuthorized, initialUser = null }) {
 
     return (
         <Dialog
-            title="Add platform admin"
+            title="Add person"
             wide
             full
             onClose={submitting ? undefined : onClose}
             footer={
                 <>
                     <Button variant="secondary" onClick={onClose} disabled={submitting}>Cancel</Button>
-                    <Button onClick={submit} loading={submitting} loadingText="Adding…">Add platform admin</Button>
+                    <Button onClick={submit} loading={submitting} loadingText="Adding…">Add person</Button>
                 </>
             }
         >
@@ -255,41 +255,31 @@ function PlatformAdminsPage() {
             key: "user",
             header: "Person",
             render: (row) => (
-                <>
-                    <Link to={pathOf(row)} onClick={(e) => e.stopPropagation()}>{row.user?.name || "—"}</Link>
-                    <span className="ui-table__sub">{row.user?.email}</span>
-                </>
+                <span className="who">
+                    <i className="mono tint--blue" aria-hidden="true">{initials(row.user?.name)}</i>
+                    <span><Link to={pathOf(row)} onClick={(e) => e.stopPropagation()}>{row.user?.name || "—"}</Link><small>{row.user?.email}</small></span>
+                </span>
             ),
         },
-        { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
         {
             key: "roles",
-            header: "Platform roles",
+            header: "Roles",
             render: (row) => (row.systemRoles?.length ? row.systemRoles.map((r) => formatRoleName(r.name)).join(", ") : <span className="org-muted">None</span>),
         },
         {
             key: "scopes",
-            header: "Scope",
+            header: "Looks after",
             render: (row) =>
                 row.organizationScopeCount || row.storeScopeCount ? (
                     <span className="ui-num">
-                        {count(row.organizationScopeCount, "organization")} · {count(row.storeScopeCount, "store")}
+                        {[row.organizationScopeCount > 0 && count(row.organizationScopeCount, "organization", "organizations"), row.storeScopeCount > 0 && count(row.storeScopeCount, "store")].filter(Boolean).join(", ")}
                     </span>
                 ) : (
-                    <span className="org-attention">No scope: no customer data</span>
+                    <span className="org-attention">Nothing yet</span>
                 ),
         },
-        { key: "appoint", header: "Appoints admins", render: (row) => (row.canAppointOrgAdmins === true ? "Yes" : "No") },
-        {
-            key: "granted",
-            header: "Added",
-            render: (row) => (
-                <>
-                    {formatDateTime(row.grantedAt)}
-                    <span className="ui-table__sub">by {row.grantedBy?.name || "—"}</span>
-                </>
-            ),
-        },
+        { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} label={{ SUSPENDED: "Paused", REVOKED: "Removed" }[row.status]} /> },
+        { key: "go", header: "", align: "right", render: () => <ChevronRight size={18} className="row-go" aria-hidden="true" /> },
     ];
 
     const footer = data && data.totalPages > 1 && (
@@ -307,11 +297,11 @@ function PlatformAdminsPage() {
     return (
         <div className="ui-page">
             <PageHeader
-                title="Platform team"
-                subtitle="People who help run the platform, and the organizations and stores they cover"
+                title="My team"
+                subtitle="People who help you run the platform, and the organizations they look after"
                 actions={
                     <Button onClick={() => setDialogOpen(true)}>
-                        <Plus size={16} aria-hidden="true" /> Add platform admin
+                        <Plus size={16} aria-hidden="true" /> Add person
                     </Button>
                 }
             />
@@ -343,12 +333,13 @@ function PlatformAdminsPage() {
             />
 
             {!loading && !error && data && rows.length === 0 && !filtersActive ? (
-                <EmptyState title="Nobody is on the platform team yet" message="Add a platform admin, then give them a scope.">
-                    <Button onClick={() => setDialogOpen(true)}>Add platform admin</Button>
+                <EmptyState title="Nobody is on your team yet" message="Add a person, then choose the organizations they look after.">
+                    <Button onClick={() => setDialogOpen(true)}>Add person</Button>
                 </EmptyState>
             ) : (
                 <DataTable
-                    label="Platform team"
+                    label="My team"
+                    stack
                     columns={columns}
                     rows={rows}
                     loading={loading}

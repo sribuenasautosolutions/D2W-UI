@@ -10,3 +10,9 @@
   font-size: 13px;
   color: var(--c-text-muted);
 }
+
+.customers-page__form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+}

@@ -1,3 +1,4 @@
+import { formatDate } from "../../../utils/formatDate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getBatchReport } from "../../../services/inventoryService";
 import { useAuth } from "../../../auth/AuthContext";
@@ -19,26 +20,26 @@ const COLORS = {
     borderStrong: "#cbd5e1",
     headerBg: "#0f172a",
     headerBgAlt: "#1e293b",
-    primary: "#2563eb",
-    primaryDark: "#1d4ed8",
-    primaryTint: "#eff6ff",
+    primary: "#0b62a8",
+    primaryDark: "#0b62a8",
+    primaryTint: "#f0f2f5",
     textPrimary: "#0f172a",
     textSecondary: "#64748b",
     textMuted: "#94a3b8",
-    success: "#16a34a",
-    successBg: "#dcfce7",
-    successBorder: "#bbf7d0",
+    success: "#17693f",
+    successBg: "#e4f4ea",
+    successBorder: "#e4f4ea",
     gray: "#475569",
     grayBg: "#f1f5f9",
     grayBorder: "#e2e8f0",
-    warning: "#c2410c",
-    warningBg: "#ffedd5",
-    warningBorder: "#fed7aa",
+    warning: "#8a4b00",
+    warningBg: "#ffeedb",
+    warningBorder: "#ffeedb",
     danger: "#dc2626",
     dangerBg: "#fef2f2",
     dangerBorder: "#fecaca",
     rowStripe: "#f8fafc",
-    rowHover: "#eff6ff",
+    rowHover: "#f0f2f5",
 };
 
 const FONT_STACK =
@@ -51,9 +52,7 @@ const FONT_STACK =
 const S = {
     page: {
         fontFamily: FONT_STACK,
-        background: COLORS.bg,
-        minHeight: "100vh",
-        padding: "24px",
+        background: "transparent",
         color: COLORS.textPrimary,
         boxSizing: "border-box",
     },
@@ -65,21 +64,6 @@ const S = {
         gap: "12px",
         marginBottom: "20px",
     },
-    eyebrow: {
-        fontSize: "12px",
-        fontWeight: 600,
-        letterSpacing: "0.06em",
-        textTransform: "uppercase",
-        color: COLORS.textSecondary,
-        marginBottom: "4px",
-    },
-    title: {
-        fontSize: "24px",
-        fontWeight: 700,
-        margin: 0,
-        color: COLORS.textPrimary,
-        letterSpacing: "-0.01em",
-    },
     headerActions: {
         display: "flex",
         gap: "8px",
@@ -89,7 +73,7 @@ const S = {
     /* KPI cards */
     kpiGrid: {
         display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+        gridTemplateColumns: "repeat(auto-fit, minmax(165px, 1fr))",
         gap: "14px",
         marginBottom: "22px",
     },
@@ -150,7 +134,7 @@ const S = {
         color: COLORS.textSecondary,
         marginBottom: "5px",
         display: "block",
-        textTransform: "uppercase",
+        textTransform: "none",
         letterSpacing: "0.03em",
     },
     input: {
@@ -234,11 +218,11 @@ const S = {
     th: {
         position: "sticky",
         top: 0,
-        background: COLORS.headerBg,
-        color: "#e2e8f0",
-        fontWeight: 600,
-        fontSize: "11.5px",
-        textTransform: "uppercase",
+        background: "#f7f8fa",
+        color: "#586271",
+        fontWeight: 500,
+        fontSize: "13px",
+        textTransform: "none",
         letterSpacing: "0.04em",
         padding: "12px 14px",
         whiteSpace: "nowrap",
@@ -770,8 +754,6 @@ function BatchReportPage() {
             {/* Header */}
             <div style={S.headerRow}>
                 <div>
-                    <div style={S.eyebrow}>Inventory Management</div>
-                    <h1 style={S.title}>Batch Report</h1>
                 </div>
                 <div style={{ ...S.headerActions }} className="no-print">
                     {canSwitchStore && (
@@ -795,7 +777,7 @@ function BatchReportPage() {
             </div>
 
             {/* KPI Dashboard */}
-            <div style={S.kpiGrid}>
+            <div style={S.kpiGrid} className="batch-kpis">
                 <div style={S.kpiCard} className="kpi-card-hover">
                     <div style={S.kpiIconWrap(COLORS.primaryTint, COLORS.primary)}><Icon.Boxes /></div>
                     <div style={S.kpiValue}>{kpis.totalBatches}</div>
@@ -975,7 +957,7 @@ function BatchReportPage() {
                                             <td style={{ ...S.td, textAlign: "right" }}>{formatCurrency(batch.sellingPrice)}</td>
                                              <td style={{ ...S.td, textAlign: "right" }}>{formatCurrency(batch.mrp)}</td>
                                              <td style={S.td}>{batch.rackNumber || "—"}</td>
-                                             <td style={S.td}>{batch.receivedDate}</td>
+                                             <td style={S.td}>{formatDate(batch.receivedDate)}</td>
                                             <td style={{ ...S.td, textAlign: "center" }}><StatusBadge batch={batch} /></td>
                                             <td style={{ ...S.td, textAlign: "center" }} className="no-print">
                                                 <button style={S.iconBtn} title="View Batch Details" onClick={() => setViewBatch(batch)}>
@@ -1139,7 +1121,7 @@ function ViewDetailsModal({ batch, hasStoreData, hasCategoryData, onClose, onPri
 
     const Field = ({ label, value }) => (
         <div style={S.modalField}>
-            <span style={{ fontSize: "11px", color: COLORS.textSecondary, textTransform: "uppercase", letterSpacing: "0.03em" }}>{label}</span>
+            <span style={{ fontSize: "11px", color: COLORS.textSecondary, textTransform: "none", letterSpacing: "0.03em" }}>{label}</span>
             <span style={{ fontSize: "14px", fontWeight: 600, color: COLORS.textPrimary }}>{value ?? "—"}</span>
         </div>
     );
@@ -1156,7 +1138,7 @@ function ViewDetailsModal({ batch, hasStoreData, hasCategoryData, onClose, onPri
                 </div>
                 <div style={S.modalBody}>
                     {hasStoreData && <Field label="Store" value={batch.storeName} />}
-                    <Field label="Received Date" value={batch.receivedDate} />
+                    <Field label="Received Date" value={formatDate(batch.receivedDate)} />
                     <Field label="Product" value={batch.itemName} />
                     <Field label="Brand" value={batch.brandName} />
                     {hasCategoryData && <Field label="Category" value={batch.categoryName} />}
@@ -1169,7 +1151,7 @@ function ViewDetailsModal({ batch, hasStoreData, hasCategoryData, onClose, onPri
                     <Field label="Available Quantity" value={batch.availableQuantity} />
                     <Field label="Consumed Quantity" value={batch.consumedQuantity} />
                     <div style={S.modalField}>
-                        <span style={{ fontSize: "11px", color: COLORS.textSecondary, textTransform: "uppercase", letterSpacing: "0.03em" }}>Batch Status</span>
+                        <span style={{ fontSize: "11px", color: COLORS.textSecondary, textTransform: "none", letterSpacing: "0.03em" }}>Batch Status</span>
                         <span style={{ marginTop: "2px" }}><span style={badgeStyle}>{status.label}</span></span>
                     </div>
                 </div>

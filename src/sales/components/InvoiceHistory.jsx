@@ -1,3 +1,4 @@
+import { formatDateTime } from "../../utils/formatDate";
 import { useEffect, useState } from "react";
 import { getInvoiceHistory } from "../../services/orderService";
 import "./InvoiceHistory.css";
@@ -45,7 +46,7 @@ export default function InvoiceHistory({ orderId, onClose }) {
             {!entries && !error && <p>Loading history…</p>}
             {entries?.length === 0 && <p>No edits recorded.</p>}
             {entries?.map(entry => <article key={entry.id}>
-                <h3>{entry.editedBy}</h3><time>{new Date(entry.editedAt).toLocaleString("en-IN")}</time>
+                <h3>{entry.editedBy}</h3><time>{formatDateTime(entry.editedAt)}</time>
                 <p><strong>Reason:</strong> {entry.reason}</p><Changes entry={entry} />
             </article>)}
         </section>

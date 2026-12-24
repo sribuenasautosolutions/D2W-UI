@@ -510,3 +510,4 @@
 .pa-pager { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 4px 0; font-size: 13px; color: var(--c-text-muted); }
 .pa-pager button { padding: 6px 14px; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-surface); color: var(--c-text); cursor: pointer; }
 .pa-pager button:disabled { opacity: 0.45; cursor: not-allowed; }
+.pa-pending > .ui-filter-bar { margin-bottom: 12px; }

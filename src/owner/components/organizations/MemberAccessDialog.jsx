@@ -5,6 +5,7 @@ import Dialog from "../../../components/ui/Dialog";
 import FormField from "../../../components/ui/FormField";
 import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
 import useConfirm from "../../../components/ui/useConfirm";
+import { useAuthState } from "../../../auth/AuthContext";
 import { apiError, listOrganizationStores } from "../../../services/organizationService";
 import { listStoreRoles, setUpStore } from "../../../services/peopleSetupService";
 import {
@@ -66,6 +67,7 @@ export default function MemberAccessDialog({
     isPlatformOwner = false,
     onChanged,
 }) {
+    const { user } = useAuthState();
     const [busy, setBusy] = useState(false);
     const [grantStoreId, setGrantStoreId] = useState("");
     const [confirm, confirmDialog] = useConfirm();
@@ -131,8 +133,10 @@ export default function MemberAccessDialog({
     const editable = orgActive && member.status === "ACTIVE";
     const storesEditable = editable && canGiveStores;
     const rolesEditable = editable && canGiveRoles;
+    // The Primary Admin cannot take away their own access (the server refuses it): someone else must be Primary Admin first.
+    const ownAdmin = member.isPrimaryAdmin === true && String(member.userId) === String(user?.userId);
     // Only the Platform Owner and the Primary Admin may take an organization role away.
-    const canRemove = (r) => (r.storeId ? rolesEditable : editable && canManageOrganizationRoles);
+    const canRemove = (r) => !ownAdmin && (r.storeId ? rolesEditable : editable && canManageOrganizationRoles);
 
     return (
         <Dialog
@@ -147,13 +151,14 @@ export default function MemberAccessDialog({
                 <ErrorState message={error} onRetry={reload} />
             ) : (
                 <>
+                    {ownAdmin && <p className="org-note">You are the Primary Admin. To remove your own access, make someone else the Primary Admin first.</p>}
                     <strong>Store access</strong>
                     {data.stores.length ? (
                         <ul className="org-list">
                             {data.stores.map((s) => (
                                 <li key={s.id}>
                                     <span>{s.name}</span>
-                                    {storesEditable && (
+                                    {storesEditable && !ownAdmin && (
                                         <Button small variant="secondary" disabled={busy} onClick={() => removeStore(s)}>
                                             Remove access
                                         </Button>

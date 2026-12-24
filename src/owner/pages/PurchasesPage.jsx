@@ -58,7 +58,6 @@ export default function PurchasesPage() {
             {!isBillsView && !sectionRendersOwnHeader && (
                 <header style={S.header}>
                     <div>
-                        <span style={S.eyebrow}>Purchases</span>
                         <h1 style={S.title}>{activeView.title}</h1>
                         <p style={S.description}>{activeView.description}</p>
                     </div>
@@ -70,9 +69,8 @@ export default function PurchasesPage() {
 }
 
 const S = {
-    billsMain: { minHeight: "calc(100vh - 28px)", margin: "-12px -16px -16px", background: "#FFFFFF" },
+    billsMain: { minHeight: "calc(100vh - 28px)", margin: "-12px -16px -16px", background: "transparent" },
     header: { marginBottom: 16, display: "flex", alignItems: "end", justifyContent: "space-between" },
-    eyebrow: { display: "block", marginBottom: 3, color: "#D97706", fontSize: 10, fontWeight: 800, letterSpacing: ".9px", textTransform: "uppercase" },
     title: { margin: 0, color: "#0F172A", fontSize: 24, fontWeight: 760, letterSpacing: "-.35px" },
     description: { margin: "4px 0 0", color: "#64748B", fontSize: 13 },
 };

@@ -98,14 +98,14 @@
 .product-part-number {
     font-size: 12px;
     font-weight: 600;
-    color: #062d83;
+    color: #0b62a8;
 
     line-height: 1.4;
 }
 
 .product-part-label {
     font-weight: 700;
-    color: #062d83;
+    color: #0b62a8;
 }
 
 
@@ -185,8 +185,8 @@
 
 .product-view-btn:hover {
     background: #f1f5f9;
-    border-color: #062d83;
-    color: #062d83;
+    border-color: #0b62a8;
+    color: #0b62a8;
 
     transform: translateY(-1px);
 
@@ -207,11 +207,11 @@
 
     height: 32px;
 
-    border: 1px solid #062d83;
+    border: 1px solid #0b62a8;
     border-radius: 6px;
 
     background: #ffffff;
-    color: #062d83;
+    color: #0b62a8;
 
     cursor: pointer;
 
@@ -227,8 +227,8 @@
 }
 
 .product-add-btn:hover {
-    background: #062d83;
-    border-color: #062d83;
+    background: #0b62a8;
+    border-color: #0b62a8;
     color: #ffffff;
 
     transform: translateY(-1px);

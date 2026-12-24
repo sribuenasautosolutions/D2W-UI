@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-    Search, Bell, ChevronDown, ChevronRight, Boxes,
+    Search, ChevronDown, ChevronRight, Boxes,
     CheckCircle2, AlertCircle, X,
 } from "lucide-react";
-import { useAuthState } from "../../auth/AuthContext";
+import { useAuth } from "../../auth/AuthContext";
 
 import PendingApprovalSection from "../../owner/components/productreqest/PendingApprovalSection";
 import Review from "../../owner/components/productreqest/Review";
@@ -36,7 +37,12 @@ function ProductApprovalPage() {
 
     const isDrawerOpen = !!selectedApproval;
 
-    const { user } = useAuthState();
+    const { user, logoutSession } = useAuth();
+    const navigate = useNavigate();
+    const signOut = () => {
+        logoutSession();
+        navigate("/login", { replace: true });
+    };
     const displayName = user?.name || "Super Admin";
     const initials =
         displayName
@@ -143,15 +149,6 @@ function ProductApprovalPage() {
                         />
                     </div>
 
-                    <button
-                        type="button"
-                        className="pa-navbar-bell"
-                        aria-label="Notifications"
-                    >
-                        <Bell size={18} />
-                        <span className="pa-navbar-bell-dot" />
-                    </button>
-
                     <div className="pa-navbar-profile-wrap">
                         <button
                             type="button"
@@ -169,9 +166,9 @@ function ProductApprovalPage() {
 
                         {profileOpen && (
                             <div className="pa-navbar-dropdown">
-                                <button type="button">My profile</button>
-                                <button type="button">Settings</button>
-                                <button type="button" className="is-danger">Sign out</button>
+                                <button type="button" onClick={() => navigate("/owner/profile")}>My profile</button>
+                                <button type="button" onClick={() => navigate("/owner/settings")}>Settings</button>
+                                <button type="button" className="is-danger" onClick={signOut}>Sign out</button>
                             </div>
                         )}
                     </div>
@@ -187,6 +184,7 @@ function ProductApprovalPage() {
                     setSelectedApproval={setSelectedApproval}
                     refreshSignal={refreshSignal}
                     query={searchQuery}
+                    onProcessed={handleWorkflowComplete}
                 />
             </div>
 

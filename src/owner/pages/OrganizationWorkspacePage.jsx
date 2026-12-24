@@ -1,5 +1,5 @@
-import { useCallback } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useState } from "react";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
 import { EmptyState, ErrorState, PageSkeleton, TableSkeleton } from "../../components/ui/StateViews";
@@ -12,10 +12,37 @@ import StoresTab from "../components/organizations/StoresTab";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
 import useLoad from "../components/organizations/useLoad";
 import useOrganizationDirectory from "../components/organizations/useOrganizationDirectory";
-import { count } from "../../utils/count";
 import "../components/organizations/organizations.css";
 
-const usage = (used, max, thing) => (max == null ? `${count(used, thing)}, no limit set` : `${used} of ${count(max, thing)}`);
+/** Rarely used settings, closed until someone needs one. Only an open section loads its data. */
+function SettingsSections({ sections }) {
+    const [params] = useSearchParams();
+    const [open, setOpen] = useState(() => new Set([params.get("open")]));
+    return (
+        <div className="org-stack">
+            {sections.map((s) => (
+                <details
+                    key={s.id}
+                    className="s-fold"
+                    open={open.has(s.id)}
+                    onToggle={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        const isOpen = event.currentTarget.open;
+                        setOpen((current) => {
+                            const next = new Set(current);
+                            if (isOpen) next.add(s.id);
+                            else next.delete(s.id);
+                            return next;
+                        });
+                    }}
+                >
+                    <summary><b>{s.title}</b><span>{s.note}</span></summary>
+                    {open.has(s.id) && <div>{s.content}</div>}
+                </details>
+            ))}
+        </div>
+    );
+}
 
 function BlockedNote({ title, children }) {
     return (
@@ -90,12 +117,9 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
     const primary = useLoad(loadPrimary, "Unable to load the Primary Admin");
 
     const tabs = [
-        !appointmentOnly && { id: "overview", label: "Overview" },
         !appointmentOnly && { id: "stores", label: "Stores" },
-        (access.canReadMembers || access.canAppointAsPlatformAdmin) && { id: "members", label: "Members" },
-        !appointmentOnly && showRoles && { id: "roles", label: "Organization roles" },
-        !appointmentOnly && { id: "limits", label: "Limits" },
-        !appointmentOnly && access.canViewActivity && { id: "activity", label: "Activity" },
+        (access.canReadMembers || access.canAppointAsPlatformAdmin) && { id: "members", label: "People" },
+        !appointmentOnly && { id: "settings", label: "Settings" },
     ].filter(Boolean);
 
     const active = tabs.find((t) => t.id === tab)?.id || tabs[0]?.id;
@@ -103,6 +127,10 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
     // and a change made in one tab is never shown stale in another.
     const openTab = (key) => onTab(key);
 
+    // Links to the old tabs open the same content inside Settings.
+    if (!appointmentOnly && ["overview", "limits", "roles", "activity"].includes(tab)) {
+        return <Navigate to={`/owner/organizations/${id}/settings?open=${tab}`} replace />;
+    }
     if (tab && tab !== active) return <Navigate to={`/owner/organizations/${id}/${active}`} replace />;
 
     const organization = organizationState.data || summary;
@@ -157,14 +185,22 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
         activity: <OrganizationActivity organizationId={id} organizationName={organization.name} />,
     };
 
-    const quotaText = quota.data
-        ? [usage(quota.data.usedStores, quota.data.maxStores, "store"), usage(quota.data.usedMembers, quota.data.maxMembers, "member")].join(" · ")
-        : undefined;
+    panels.settings = (
+        <SettingsSections
+            sections={[
+                { id: "limits", title: "Limits", note: "How many stores and people this organization can have", content: panels.limits },
+                { id: "overview", title: "Organization details", note: "Rename, switch off or delete", content: panels.overview },
+                showRoles && { id: "roles", title: "Organization-wide roles", note: "For helpers who manage every store", content: panels.roles },
+                access.canViewActivity && { id: "activity", title: "Activity", note: "Who changed what", content: panels.activity },
+            ].filter(Boolean)}
+        />
+    );
 
     return (
         <div className="ui-page">
+            <div className="s-band s-band--tabs simple">
             <Link to="/owner/organizations" className="org-back">
-                <ArrowLeft size={15} aria-hidden="true" /> Back to organizations
+                <ArrowLeft size={15} aria-hidden="true" /> Organizations
             </Link>
             <div className="org-header-card">
                 <span className="org-header-card__avatar" aria-hidden="true">
@@ -175,12 +211,7 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
                         title={organization.name}
                         context={!appointmentOnly && !organizationState.loading && <StatusBadge status={organization.isActive === false ? "INACTIVE" : "ACTIVE"} />}
                         subtitle={
-                            [
-                                quotaText,
-                                !primary.loading && primary.data ? `Primary Admin: ${primary.data}` : null,
-                            ]
-                                .filter(Boolean)
-                                .join(" · ") || undefined
+                            !primary.loading && primary.data ? `Organization Admin: ${primary.data}` : undefined
                         }
                     />
                 </div>
@@ -191,6 +222,7 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
                         {t.label}
                     </button>
                 ))}
+            </div>
             </div>
             {organizationState.loading ? (
                 <TableSkeleton rows={4} />

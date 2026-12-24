@@ -7,7 +7,8 @@ import { getCustomerByMobile } from "../../services/customerService";
 import PaymentPageor from "./PaymentPageor";
 import { getCalculationLinesForCartItem, sumCalculatedAmount } from "../utils/calculationLines";
 import { readHeldPayments, writeHeldPayments } from "../utils/heldPayments";
-import d2wLogo from "./D2W-Logo.png";
+import { CreditCard, ReceiptText, ShoppingCart, Trash2, UserRound } from "lucide-react";
+import d2wLogo from "../../assets/logo.png";
 import "./CheckoutPage.css";
 import toast from "react-hot-toast";
 import useConfirm from "../../components/ui/useConfirm";
@@ -43,6 +44,8 @@ function CheckoutPage() {
     removeFromCart,
     updateDiscount,
     clearCart,
+    getSaleKey,
+    soldElsewhere,
   } = useCart();
 
   /* ---------- Customer inputs ---------- */
@@ -69,6 +72,12 @@ function CheckoutPage() {
   useEffect(() => { currentCartRef.current = cartItems; }, [cartItems]);
   const [activeOrderId, setActiveOrderId] = useState(searchParams.get("orderId") || "");
   const [activeDraftId] = useState(searchParams.get("draftId") || localStorage.getItem("pos_active_draft_id") || "");
+
+  // Another tab sold this cart: leave its checkout, including an open payment window.
+  const soldAtOpen = useRef(soldElsewhere);
+  useEffect(() => {
+    if (soldElsewhere !== soldAtOpen.current) navigate("/pos", { replace: true });
+  }, [soldElsewhere, navigate]);
 
   const debounceRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -242,7 +251,7 @@ function CheckoutPage() {
       const draftId = activeDraftId || `draft-${Date.now()}`;
       const record = {
         draftId, customerName: customerName.trim(), phone, address, selectedCustomer,
-        cartItems, billDiscount,
+        cartItems, billDiscount, saleKey: getSaleKey(),
         totalAmount: calculation?.netPayable || 0,
         balanceAmount: calculation?.netPayable || 0,
         heldAt: new Date().toISOString(),
@@ -284,6 +293,7 @@ function CheckoutPage() {
       };
 
       setPaymentDraft({
+        saleKey: getSaleKey(),
         order: orderData,
         calculation: buildCalculationRequest(),
         invoice: {
@@ -389,7 +399,7 @@ function CheckoutPage() {
         <div className="checkout-grid">
           {/* -------- LEFT: CUSTOMER DETAILS -------- */}
           <div className="checkout-card">
-            <SectionHeader icon="👤" title="Customer Details" subtitle="Enter customer information" />
+            <SectionHeader icon={<UserRound size={18} />} title="Customer Details" subtitle="Enter customer information" />
 
             <Field label="Mobile Number *">
               <input
@@ -429,7 +439,7 @@ function CheckoutPage() {
 
             <div className="checkout-payment-box">
               <div className="checkout-payment-box-header">
-                <span>💳</span>
+                <CreditCard size={16} aria-hidden="true" />
                 <span>Payment Information</span>
               </div>
               <p className="checkout-payment-box-text">
@@ -440,7 +450,7 @@ function CheckoutPage() {
 
           {/* -------- CENTER: ORDER ITEMS TABLE -------- */}
           <div className="checkout-card">
-            <SectionHeader icon="🛒" title={`Order Items (${cartItems.length})`} subtitle="All amounts are calculated by the server" />
+            <SectionHeader icon={<ShoppingCart size={18} />} title={`Order Items (${cartItems.length})`} subtitle="Prices and tax are worked out for you" />
 
             {calcError && (
               <div className="checkout-error-banner" role="alert">
@@ -474,7 +484,7 @@ function CheckoutPage() {
                       <th>Part Number</th>
                       <th>HSN</th>
                       <th className="align-right">MRP</th>
-                      <th className="align-right">Rate</th>
+                      <th className="align-right">Rate (before GST)</th>
                       <th>Qty</th>
                       <th>Disc %</th>
                       <th>GST</th>
@@ -592,7 +602,7 @@ function CheckoutPage() {
                               className="checkout-remove-btn"
                               aria-label="Remove item"
                             >
-                              🗑️
+                              <Trash2 size={16} aria-hidden="true" />
                             </button>
                           </td>
                         </tr>
@@ -613,7 +623,7 @@ function CheckoutPage() {
                     if (await confirm({ title: "Clear cart?", message: "Clear all items from the cart?", confirmLabel: "Clear cart", danger: true })) clearCart();
                   }}
                 >
-                  🗑 Clear Cart
+                  Clear cart
                 </button>
                 {confirmDialog}
               </div>
@@ -623,7 +633,7 @@ function CheckoutPage() {
           {/* -------- RIGHT: STICKY BILL SUMMARY -------- */}
           <div>
             <div className="checkout-card checkout-bill-summary">
-              <SectionHeader icon="🧾" title="Bill Summary" subtitle="Calculated by server" />
+              <SectionHeader icon={<ReceiptText size={18} />} title="Bill Summary" subtitle="Total with tax" />
 
               {calcLoading && (
                 <div className="checkout-recalc-hint">Recalculating…</div>
@@ -631,7 +641,7 @@ function CheckoutPage() {
 
               <div className="checkout-bill-discount-box">
                 <label htmlFor="bill-discount" className="checkout-bill-discount-label">
-                  🏷️ Bill Discount (%)
+                  Bill Discount (%)
                 </label>
                 <div className="checkout-bill-discount-input-wrap">
                   <input

@@ -13,7 +13,7 @@ export default function PlatformRolesPage({ view = "roles" }) {
 
     return (
         <div className="ui-page">
-            <PageHeader title="Platform team" subtitle="People who help run the platform, and the roles they can have" />
+            <PageHeader title="My team" subtitle="People who help you run the platform, and the roles they can have" />
             <PlatformTeamTabs />
             {view === "roles" ? (
                 <RolesPanel
@@ -22,7 +22,7 @@ export default function PlatformRolesPage({ view = "roles" }) {
                     isPlatformOwner={isPlatformOwner}
                     canCreate={isPlatformOwner}
                     canUpdate={isPlatformOwner}
-                    intro="Roles for platform admins. They reach only the organizations and stores each admin covers."
+                    intro="Roles for platform admins. They reach only the organizations and stores each person looks after."
                     emptyMessage="Create a role, then give it to someone on the platform team."
                 />
             ) : canViewCatalogue ? (

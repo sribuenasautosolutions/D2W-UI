@@ -105,33 +105,6 @@
 }
 .pa-navbar-search input::placeholder { color: var(--c-primary); }
 
-.pa-navbar-bell {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 50%;
-    color: var(--c-text-soft);
-    cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease;
-}
-.pa-navbar-bell:hover { background: var(--c-border-soft); color: var(--c-text); }
-
-.pa-navbar-bell-dot {
-    position: absolute;
-    top: 8px;
-    right: 9px;
-    width: 7px;
-    height: 7px;
-    background: var(--c-danger-strong);
-    border: 1.5px solid var(--c-surface);
-    border-radius: 50%;
-}
-
 .pa-navbar-profile-wrap { position: relative; }
 
 .pa-navbar-profile {
@@ -380,6 +353,28 @@
     background: color-mix(in srgb, var(--c-primary) 15%, transparent);
     border-color: var(--c-primary);
 }
+
+.pa-pending .pa-table { min-width: 860px; }
+.pa-check.pa-check { padding-right: 0; text-overflow: clip; }
+.pa-row-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: center; }
+.pa-bulk-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-5);
+    font-size: 13px;
+    border-bottom: 1px solid var(--c-border-soft);
+}
+.pa-bulk-list { margin: 0; padding-left: 18px; max-height: 220px; overflow-y: auto; font-size: 13px; overflow-wrap: anywhere; }
+.pa-drawer-body .vm-panel-section.pa-merge { padding: var(--sp-3) var(--sp-4) 0; }
+.pa-merge-text { margin: 0 0 var(--sp-3); font-size: 13px; color: var(--c-text); }
+.pa-merge-table { width: 100%; margin-bottom: var(--sp-3); border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.pa-merge-table :is(th, td) { padding: 8px 10px 8px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; border-bottom: 1px solid var(--c-border-soft); }
+.pa-merge-table thead th, .pa-merge-table tbody th { font-weight: 600; color: var(--c-text-muted); }
+.pa-merge-table .is-different td { font-weight: 600; }
+.pa-merge-flag { display: block; font-size: 12px; color: var(--c-danger-text); }
+.pa-bulk-reason { color: var(--c-danger-text); }
 
 .pa-table-footer {
     padding: var(--sp-3) var(--sp-5);

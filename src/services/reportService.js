@@ -6,45 +6,46 @@ import api from "./api";
    SALES REPORT
 =========================== */
 
-export const getSalesReport = async (storeId) => {
-  const response = await api.get(
-    `/reports/sales?storeId=${storeId}`
-  );
+// dates: { from, to } as YYYY-MM-DD; leave one out for no limit on that side.
+export const getSalesReport = async (storeId, dates) => {
+  const response = await api.get("/reports/sales", {
+    params: { storeId, ...dates },
+  });
   return response.data;
 };
 
-export const getSalesOrders = async (storeId) => {
-  const response = await api.get(
-    `/reports/sales/orders?storeId=${storeId}`
-  );
+export const getSalesOrders = async (storeId, dates) => {
+  const response = await api.get("/reports/sales/orders", {
+    params: { storeId, ...dates },
+  });
   return response.data;
 };
 
-export const getTopProducts = async (storeId) => {
-  const response = await api.get(
-    `/reports/sales/top-products?storeId=${storeId}`
-  );
+export const getTopProducts = async (storeId, dates) => {
+  const response = await api.get("/reports/sales/top-products", {
+    params: { storeId, ...dates },
+  });
   return response.data;
 };
 
-export const getTopCategories = async (storeId) => {
-  const response = await api.get(
-    `/reports/sales/top-categories?storeId=${storeId}`
-  );
+export const getTopCategories = async (storeId, dates) => {
+  const response = await api.get("/reports/sales/top-categories", {
+    params: { storeId, ...dates },
+  });
   return response.data;
 };
 
-export const getTopBrands = async (storeId) => {
-  const response = await api.get(
-    `/reports/sales/top-brands?storeId=${storeId}`
-  );
+export const getTopBrands = async (storeId, dates) => {
+  const response = await api.get("/reports/sales/top-brands", {
+    params: { storeId, ...dates },
+  });
   return response.data;
 };
 
-export const getTopVehicles = async (storeId) => {
-  const response = await api.get(
-    `/reports/sales/top-vehicles?storeId=${storeId}`
-  );
+export const getTopVehicles = async (storeId, dates) => {
+  const response = await api.get("/reports/sales/top-vehicles", {
+    params: { storeId, ...dates },
+  });
   return response.data;
 };
 

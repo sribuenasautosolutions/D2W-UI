@@ -27,6 +27,7 @@ export function resolveOrganizationAccess({ organizationId, flags, platformScope
         appointmentOnly,
         canEditOrganization: owner && has("STORES.UPDATE"),
         canEditQuotas: owner,
+        canRequestLimit: !owner && (hasOrg("ORG_STORES.CREATE") || hasOrg("ORG_MEMBERS.MANAGE")),
         canCreateStore: owner || (scoped && has("STORES.CREATE")) || hasOrg("ORG_STORES.CREATE"),
         canEditStore: (has("STORES.UPDATE") && has("STORES.VIEW")) || hasOrg("ORG_STORES.UPDATE"),
         canChangeStoreStatus: has("STORES.UPDATE") || hasOrg("ORG_STORES.UPDATE"),
@@ -36,7 +37,7 @@ export function resolveOrganizationAccess({ organizationId, flags, platformScope
             owner ||
             (platformAdmin
                 ? platformAdminReads
-                : primaryAdmin || has("EMPLOYEES.VIEW") || hasOrg("ORG_MEMBERS.VIEW") || hasOrg("ORG_MEMBERS.MANAGE")),
+                : primaryAdmin || hasOrg("ORG_MEMBERS.VIEW") || hasOrg("ORG_MEMBERS.MANAGE")),
         canAddMember: runsOrganization || hasOrg("ORG_MEMBERS.MANAGE"),
         canChangeMemberStatus: runsOrganization || hasOrg("ORG_MEMBERS.MANAGE"),
         canAppointPrimaryAdmin: owner,

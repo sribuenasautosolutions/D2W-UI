@@ -1,3 +1,4 @@
+import { formatDateTime } from "../../../utils/formatDate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import Button from "../../../components/ui/Button";
@@ -10,6 +11,7 @@ import {
   rejectReviewItem,
   reviewErrorMessage,
 } from "../../../services/boodmoReviewService";
+import BoodmoBulkApproveDialog from "./BoodmoBulkApproveDialog";
 import BoodmoApproveDialog, { Field, Value } from "./BoodmoApproveDialog";
 
 const REASON_MAX_LENGTH = 1000;
@@ -40,7 +42,7 @@ function period(suggestion) {
   return `${start} – ${end}`;
 }
 
-const when = (value) => (value ? new Date(value).toLocaleString() : "");
+const when = (value) => formatDateTime(value, "");
 
 /**
  * The Boodmo rows of the product's latest completed fetch that need a person. Loads whenever the product or reloadKey
@@ -57,6 +59,7 @@ export default function BoodmoReviewSection({ storeId, productItemId, reloadKey,
   const [notice, setNotice] = useState(null); // { tone: "success" | "error", text }
   const [approving, setApproving] = useState(null);
   const [rejecting, setRejecting] = useState(null);
+  const [bulkItems, setBulkItems] = useState(null); // the pending rows offered to the bulk approval
   const [statusFilter, setStatusFilter] = useState("PENDING_REVIEW");
   const [productFilter, setProductFilter] = useState("");
   const [page, setPage] = useState(0);
@@ -108,6 +111,13 @@ export default function BoodmoReviewSection({ storeId, productItemId, reloadKey,
     if (storeWide || !onFitmentsChanged) load();
   };
 
+  const bulkApproved = (count) => {
+    setBulkItems(null);
+    if (count > 0) setNotice({ tone: "success", text: `${count} row${count === 1 ? "" : "s"} approved.` });
+    if (onFitmentsChanged) onFitmentsChanged();
+    if (storeWide || !onFitmentsChanged) load();
+  };
+
   const rejected = (item) => {
     setRejecting(null);
     setNotice({ tone: "success", text: `Row ${item?.rowNo} rejected. No fitment was changed.` });
@@ -120,6 +130,7 @@ export default function BoodmoReviewSection({ storeId, productItemId, reloadKey,
   const items = storeWide
     ? data?.items || []
     : [...(data?.items || [])].sort((a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9) || a.rowNo - b.rowNo);
+  const pendingItems = items.filter((item) => item.status === "PENDING_REVIEW");
   const filter = (setter) => (event) => { setter(event.target.value); setPage(0); setNotice(null); };
 
   return (
@@ -172,6 +183,14 @@ export default function BoodmoReviewSection({ storeId, productItemId, reloadKey,
         />
       )}
 
+      {!error && pendingItems.length > 1 && (
+        <div>
+          <Button variant="secondary" small disabled={loading} onClick={() => { setNotice(null); setBulkItems(pendingItems); }}>
+            Approve several…
+          </Button>
+        </div>
+      )}
+
       {items.map((item) => (
         <ReviewCard
           key={item.id}
@@ -205,6 +224,14 @@ export default function BoodmoReviewSection({ storeId, productItemId, reloadKey,
           onClose={() => setApproving(null)}
           onApproved={approved}
           onStale={load}
+        />
+      )}
+      {bulkItems && (
+        <BoodmoBulkApproveDialog
+          storeId={storeId}
+          items={bulkItems}
+          onClose={() => setBulkItems(null)}
+          onDone={bulkApproved}
         />
       )}
       {rejecting && (

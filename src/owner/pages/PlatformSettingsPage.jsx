@@ -1,36 +1,31 @@
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
+import { LogOut } from "lucide-react";
 import Button from "../../components/ui/Button";
 import PageHeader from "../../components/ui/PageHeader";
+import { initials } from "../components/simple/initials";
 import "../components/organizations/organizations.css";
 
 /**
  * Settings: the signed-in account (read from the session) and sign out. Platform-wide settings are
- * BLOCKED: the server has no platform settings endpoint.
+ * not here yet: the server has no endpoint for them.
  */
-export default function PlatformSettingsPage() {
+export default function PlatformSettingsPage({ title = "Settings" }) {
     const { user, logoutSession } = useAuth();
     const navigate = useNavigate();
 
     return (
         <div className="ui-page">
-            <PageHeader title="Settings" subtitle="Your account" />
-            <section className="ui-panel org-stack">
-                <h2 className="ui-panel__title">Account</h2>
-                <dl className="ui-dl">
-                    <dt>Name</dt>
-                    <dd>{user?.name || "—"}</dd>
-                    <dt>Email</dt>
-                    <dd>{user?.email || "—"}</dd>
-                    <dt>Access</dt>
-                    <dd>{user?.platformOwner === true ? "Platform Owner" : "—"}</dd>
+            <PageHeader title={title} subtitle="Your account" />
+            <section className="panel me">
+                <div className="tm-id">
+                    <i className="mono mono--big tint--blue" aria-hidden="true">{initials(user?.name)}</i>
+                    <div><h2>{user?.name || "Your account"}</h2><p>{user?.platformOwner === true ? "Platform Owner" : "Team member"}</p></div>
+                </div>
+                <dl>
+                    <dt>Email</dt><dd>{user?.email || "Not set"}</dd>
+                    <dt>Access</dt><dd>{user?.platformOwner === true ? "All organizations and settings" : "The organizations you look after"}</dd>
                 </dl>
-            </section>
-            <section className="ui-panel">
-                <h2 className="ui-panel__title">Platform settings</h2>
-                <p className="ui-panel__hint">Not available yet: the server has no platform settings endpoint.</p>
-            </section>
-            <div>
                 <Button
                     variant="secondary"
                     onClick={() => {
@@ -38,9 +33,9 @@ export default function PlatformSettingsPage() {
                         navigate("/login", { replace: true });
                     }}
                 >
-                    Sign out
+                    <LogOut size={16} aria-hidden="true" /> Sign out
                 </Button>
-            </div>
+            </section>
         </div>
     );
 }

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createLocalProduct, getMyLocalProducts } from "../../../services/localProductService";
 import { getAllBrands } from "../../../services/brandService";
 import { searchProductByPartNumber } from "../../../services/productFitmentService";
+import ProductUnitFields from "../../../components/ProductUnitFields";
+import { stockPriceError } from "../../../utils/mrpLimit";
 
 const OPENING_GST_PERCENTAGE = 18;
 
@@ -15,6 +17,17 @@ const emptyForm = {
   purchasePrice: "",
   sellingPrice: "",
 };
+
+const DEFAULT_UNIT = { stockUnit: "PCS", packSize: null, contentsUnit: null };
+
+/** The product already saved under this part number, in the order the server uses: this store's, then the catalogue. */
+async function findSavedProduct(partNumber, storeId) {
+  const part = partNumber.trim().toLowerCase();
+  if (!part || !storeId) return null;
+  const own = await getMyLocalProducts(storeId).catch(() => []);
+  const local = (own || []).find((p) => p.partNumber?.trim().toLowerCase() === part && p.status !== "MERGED");
+  return local || (await searchProductByPartNumber(partNumber.trim()).catch(() => null)) || null;
+}
 
 const PRICE_FIELDS = ["mrp", "purchasePrice", "sellingPrice"];
 
@@ -55,6 +68,8 @@ export default function OpeningStockManualEntry({
   compact = false,
 }) {
   const [form, setForm] = useState(emptyForm);
+  const [unit, setUnit] = useState(DEFAULT_UNIT);
+  const [unitLocked, setUnitLocked] = useState(false); // the part already exists and keeps its own unit
   const [brands, setBrands] = useState([]);
   const [requests, setRequests] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -64,14 +79,30 @@ export default function OpeningStockManualEntry({
 
   const submitting = useRef(false);
   const context = useRef(storeId);
+  const unitLookup = useRef(0);
+
+  const resetUnit = useCallback(() => {
+    unitLookup.current += 1;
+    setUnit(DEFAULT_UNIT);
+    setUnitLocked(false);
+  }, []);
+
+  const showSavedUnit = async () => {
+    const request = ++unitLookup.current;
+    const saved = await findSavedProduct(form.partNumber, storeId);
+    if (request !== unitLookup.current || !saved) return;
+    setUnit({ stockUnit: saved.stockUnit || "PCS", packSize: saved.packSize ?? null, contentsUnit: saved.contentsUnit || null });
+    setUnitLocked(true);
+  };
 
   useEffect(() => {
     context.current = storeId;
     setForm(emptyForm);
+    resetUnit();
     setRequests([]);
     setError("");
     setSuccess("");
-  }, [storeId]);
+  }, [storeId, resetUnit]);
 
   const refresh = useCallback(async () => {
     if (!storeId) {
@@ -135,8 +166,13 @@ export default function OpeningStockManualEntry({
       }
     }
     const enteredPrices = PRICE_FIELDS.filter(key => String(form[key]).trim());
+    if (!unitLocked && Boolean(unit.packSize) !== Boolean(unit.contentsUnit)) {
+      errors.push("Enter both pack size and contents unit, or leave both empty");
+    }
     if (validatePrices) validatePrices({ ...form, enteredPriceFields: enteredPrices }, errors);
     const gst = OPENING_GST_PERCENTAGE;
+    const priceError = stockPriceError(form.sellingPrice, gst, form.mrp);
+    if (priceError) errors.push(priceError);
 
     if (errors.length) {
       setError(errors.join("; "));
@@ -148,6 +184,8 @@ export default function OpeningStockManualEntry({
     setBusy(true);
 
     try {
+      // A saved part keeps its own unit, so only a new part sends one.
+      const saved = unitLocked || (await findSavedProduct(form.partNumber, submittedStore));
       const result = await createLocalProduct(
         {
           partNumber: form.partNumber.trim(),
@@ -159,6 +197,7 @@ export default function OpeningStockManualEntry({
           mrp: Number(form.mrp),
           purchasePrice: String(form.purchasePrice).trim() ? Number(form.purchasePrice) : null,
           sellingPrice: Number(form.sellingPrice),
+          ...(saved ? {} : unit),
         },
         submittedStore
       );
@@ -178,6 +217,7 @@ export default function OpeningStockManualEntry({
           `${result.message || "Opening stock processed successfully."} Quantity: ${quantity}.${approvalMessage}`
         );
         setForm(emptyForm);
+        resetUnit();
         if (!compact) await refresh();
         onCreated?.(result, { partNumber: form.partNumber.trim() });
       }
@@ -257,11 +297,19 @@ export default function OpeningStockManualEntry({
                   }
                   list={key === "brand" ? "opening-manual-brands" : undefined}
                   placeholder={isOptional ? "Optional" : undefined}
-                  onChange={(event) => setForm(current => ({ ...current, [key]: event.target.value }))}
+                  onChange={(event) => {
+                    if (key === "partNumber") resetUnit();
+                    setForm(current => ({ ...current, [key]: event.target.value }));
+                  }}
+                  onBlur={key === "partNumber" ? showSavedUnit : undefined}
                 />
               </label>
             );
           })}
+
+          <div style={{ gridColumn: "1 / -1" }}>
+            <ProductUnitFields value={unit} onChange={setUnit} disabled={unitLocked} />
+          </div>
 
           <datalist id="opening-manual-brands">
             {brands.map((brand) => (

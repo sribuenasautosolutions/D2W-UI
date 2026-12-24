@@ -15,7 +15,7 @@ export async function createBatchReportPdf(rows) {
   pageHeader();
   for (const batch of rows) {
     const values = [
-      `${batch.batchNumber || ""}\n${String(batch.receivedDate || "").slice(0,10)}`,
+      `${batch.batchNumber || ""}\n${formatDate(batch.receivedDate, "")}`,
       batch.storeName, `${batch.itemName || ""}\n${batch.brandName || ""}`,
       batch.partNumber, batch.categoryName, batch.receivedQuantity, batch.availableQuantity,
       batch.consumedQuantity, batch.purchasePrice, batch.sellingPrice, batch.mrp, batch.rackNumber,
@@ -36,4 +36,5 @@ export async function createBatchReportPdf(rows) {
     pdf.setPage(page); pdf.text(`Page ${page} of ${pdf.getNumberOfPages()}`, 263, 205);
   }
   return pdf;
-}
+}import { formatDate } from "../../../utils/formatDate";
+

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { formatDate } from "../../../utils/formatDate";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../../auth/AuthContext";
 import {
   CalendarX,
@@ -9,6 +10,8 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
+import SelectStoreNotice from "../../../components/SelectStoreNotice";
+import { getActiveStoresCached } from "../../../services/storeService";
 import { downloadVendorOrders, getVendorOrders } from "../../../services/vendorOrderService";
 import "./VendorOrdersSection.css";
 
@@ -25,32 +28,46 @@ const DETAIL_COLS = ["14%", "13%", "12%", "21%", "9%", "11%", "10%", "10%"];
 const SUMMARY_COLS = ["16%", "14%", "24%", "10%", "16%", "10%", "10%"];
 
 export default function VendorOrdersSection() {
-  const { user, hasPlatformStoreReach } = useAuth();
+  const { user, hasPlatformStoreReach, activeStoreId } = useAuth();
   const isSuperAdmin = user?.platformOwner === true || hasPlatformStoreReach;
 
   const [date, setDate] = useState(today());
   const [data, setData] = useState({ orders: [], summary: [] });
-  const [vendor, setVendor] = useState("");
-  const [store, setStore] = useState("");
+  const [vendorPick, setVendor] = useState("");
+  const [stores, setStores] = useState([]);
+  // Starts with the store that is open, and goes back to it when another store is opened.
+  const [picked, setPicked] = useState(null);
+  const storeId = picked?.openStore === activeStoreId ? picked.id : String(activeStoreId ?? "");
+  const setStoreId = (id) => setPicked({ openStore: activeStoreId, id });
   const [view, setView] = useState("detail");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const load = async () => {
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    getActiveStoresCached()
+      .then((response) => setStores(response.data?.content ?? []))
+      .catch(() => setError("Unable to load stores"));
+  }, [isSuperAdmin]);
+
+  const load = useCallback(async () => {
+    // The server shows vendor orders for one named store only.
+    if (!storeId) return;
     setLoading(true);
     setError("");
     try {
-      setData(await getVendorOrders(date));
+      setData(await getVendorOrders(date, storeId));
     } catch (e) {
+      setData({ orders: [], summary: [] });
       setError(messageOf(e));
     } finally {
       setLoading(false);
     }
-  };
+  }, [date, storeId]);
 
   useEffect(() => {
     load();
-  }, [date]);
+  }, [load]);
 
   const vendors = useMemo(
     () => [
@@ -64,29 +81,11 @@ export default function VendorOrdersSection() {
     [data.orders]
   );
 
-  const stores = useMemo(
-    () => [
-      ...new Map(
-        (data.orders || []).map((row) => [
-          row.storeId,
-          { id: row.storeId, name: row.storeName },
-        ])
-      ).values(),
-    ],
-    [data.orders]
-  );
-
-  const filteredOrders = (data.orders || []).filter(
-    (row) =>
-      (!vendor || String(row.vendorId) === vendor) &&
-      (!store || String(row.storeId) === store)
-  );
-
-  const filteredSummary = (data.summary || []).filter(
-    (row) =>
-      (!vendor || String(row.vendorId) === vendor) &&
-      (!store || String(row.storeId) === store)
-  );
+  // A vendor picked earlier may have no orders for this store or date.
+  const vendor = vendors.some((v) => String(v.id) === vendorPick) ? vendorPick : "";
+  const ofVendor = (row) => !vendor || String(row.vendorId) === vendor;
+  const filteredOrders = (data.orders || []).filter(ofVendor);
+  const filteredSummary = (data.summary || []).filter(ofVendor);
 
   const pendingQuantity = filteredOrders
     .filter((r) => r.status === "PENDING")
@@ -96,7 +95,7 @@ export default function VendorOrdersSection() {
     setLoading(true);
     setError("");
     try {
-      await downloadVendorOrders(date, vendor, store);
+      await downloadVendorOrders(date, vendor, storeId);
     } catch (e) {
       setError(messageOf(e));
     } finally {
@@ -113,9 +112,12 @@ export default function VendorOrdersSection() {
     : "No rows match the current filters.";
   const emptyHint = noDataForDate
     ? "Choose a different date, or refresh to check for new orders."
-    : "Clear the vendor or store filter to see all orders for this date.";
+    : "Clear the vendor filter to see all orders for this date.";
   const EmptyIcon = noDataForDate ? CalendarX : Search;
   const colCount = view === "detail" ? 8 : 7;
+
+  if (!storeId && !isSuperAdmin)
+    return <SelectStoreNotice message="Choose a store at the top of the page to view its vendor orders." />;
 
   return (
     <section className="vendor-orders">
@@ -151,11 +153,11 @@ export default function VendorOrdersSection() {
           {isSuperAdmin && (
             <label>
               <span>Store</span>
-              <select value={store} onChange={(e) => setStore(e.target.value)}>
-                <option value="">All stores</option>
+              <select value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+                <option value="">Select store</option>
                 {stores.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.name}
+                    {v.storeName}
                   </option>
                 ))}
               </select>
@@ -166,7 +168,7 @@ export default function VendorOrdersSection() {
             type="button"
             className="vendor-orders__refresh"
             onClick={load}
-            disabled={loading}
+            disabled={loading || !storeId}
             title="Refresh"
             aria-label="Refresh"
           >
@@ -177,7 +179,7 @@ export default function VendorOrdersSection() {
             type="button"
             className="vendor-orders__export"
             onClick={exportFile}
-            disabled={loading}
+            disabled={loading || !storeId}
           >
             <Download size={15} /> Export Daily Excel
           </button>
@@ -301,7 +303,7 @@ export default function VendorOrdersSection() {
                       </td>
                       <td className="num">{row.requiredQuantity}</td>
                       <td className="num">{row.vendorAvailableQuantity}</td>
-                      <td>{row.estimatedAvailabilityDate || "—"}</td>
+                      <td>{formatDate(row.estimatedAvailabilityDate)}</td>
                       <td>
                         <Status value={row.status} />
                       </td>
@@ -324,7 +326,7 @@ export default function VendorOrdersSection() {
                         <strong>{row.totalRequiredQuantity}</strong>
                       </td>
                       <td>{row.leadNumbers.join(", ")}</td>
-                      <td>{row.estimatedAvailabilityDate || "—"}</td>
+                      <td>{formatDate(row.estimatedAvailabilityDate)}</td>
                       <td>
                         <Status value={row.status} />
                       </td>

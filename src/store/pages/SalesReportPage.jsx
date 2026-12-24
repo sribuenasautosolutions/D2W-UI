@@ -1,8 +1,14 @@
-import { useEffect, useState, useCallback } from "react";
-import { printCleanDocument } from "../../utils/cleanPrint";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { Download, IndianRupee, ReceiptText, TrendingUp, UsersRound } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import SelectStoreNotice from "../../components/SelectStoreNotice";
+import Button from "../../components/ui/Button";
+import DataTable from "../../components/ui/DataTable";
+import { ErrorState, PageSkeleton } from "../../components/ui/StateViews";
+import Kpi from "../../owner/components/simple/Kpi";
+import { ReportPage, ReportTabs } from "../components/ReportParts";
+import { reportDate as fmtDate, rupees as fmt } from "../components/reportFormat";
 import {
   getSalesReport,
   getSalesOrders,
@@ -13,16 +19,14 @@ import {
 } from "../../services/reportService";
 
 // ── Helpers ──────────────────────────────────────────────
-const fmt     = (n) => `₹${Number(n ?? 0).toLocaleString("en-IN")}`;
-const fmtDate = (d) =>
-  d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
-
-function todayStr()       { return new Date().toISOString().slice(0, 10); }
-function firstOfMonthStr(){ const d = new Date(); d.setDate(1); return d.toISOString().slice(0, 10); }
+// The date on this computer. toISOString() would give the UTC date, a day early in India until 5:30 am.
+const dayStr = (d) => d.toLocaleDateString("en-CA");
+function todayStr()       { return dayStr(new Date()); }
+function firstOfMonthStr(){ const d = new Date(); d.setDate(1); return dayStr(d); }
 
 function getQuickRange(label) {
   const now  = new Date();
-  const fmt0 = (d) => d.toISOString().slice(0, 10);
+  const fmt0 = dayStr;
   switch (label) {
     case "Today":      return { from: fmt0(now), to: fmt0(now) };
     case "Yesterday":  { const d = new Date(now); d.setDate(d.getDate() - 1); return { from: fmt0(d), to: fmt0(d) }; }
@@ -32,21 +36,22 @@ function getQuickRange(label) {
   }
 }
 
-function downloadReport({ salesReport, salesOrders, topProducts, topCategories, topBrands }) {
+function downloadReport({ salesReport, salesOrders, topProducts, topCategories, topBrands, period }) {
   const rows = salesOrders.slice(0, 50).map(o =>
     `<tr>
-      <td>INV-${String(o.orderId).padStart(4, "0")}</td>
+      <td>${invoiceNo(o)}</td>
       <td>${fmtDate(o.orderDate)}</td>
       <td>${o.customerName ?? "—"}</td>
       <td>${o.phone ?? "—"}</td>
       <td>${fmt(o.totalAmount)}</td>
-      <td>${o.paymentMethod ?? "—"}</td>
+      <td>${paidBy(o)}</td>
     </tr>`
   ).join("");
 
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sales Report</title></head><body>
     <h1>Sales Report</h1>
-    <p>Generated: ${new Date().toLocaleDateString("en-IN")}</p>
+    <p>Dates: ${period}</p>
+    <p>Generated: ${fmtDate(new Date())}</p>
     <h2>Summary</h2>
     <table border="1" cellpadding="6">
       <tr><th>Total Orders</th><th>Total Revenue</th><th>Avg Order Value</th><th>Customers</th></tr>
@@ -83,7 +88,7 @@ function downloadReport({ salesReport, salesOrders, topProducts, topCategories, 
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement("a");
   a.href     = url;
-  a.download = `Sales_Report_${new Date().toISOString().slice(0, 10)}.html`;
+  a.download = `Sales_Report_${todayStr()}.html`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -91,17 +96,25 @@ function downloadReport({ salesReport, salesOrders, topProducts, topCategories, 
 // ── Constants ─────────────────────────────────────────────
 const QUICK_RANGES  = ["Today", "Yesterday", "This Week", "This Month"];
 const ITEMS_PER_PAGE = 10;
-const TABS = [
-  { key: "orders",     label: "Sales Orders"   },
-  { key: "products",   label: "Top Products"   },
-  { key: "categories", label: "Top Categories" },
-  { key: "brands",     label: "Top Brands"     },
-  { key: "vehicles",   label: "Top Vehicles"   },
+const TABS = [["orders", "Bills"], ["products", "Parts"], ["categories", "Categories"], ["brands", "Brands"], ["vehicles", "Vehicles"]];
+const invoiceNo = (order) => `INV-${String(order.orderId).padStart(6, "0")}`;
+const paidBy = (order) => (Number(order.balanceAmount) > 0 ? "Not fully paid" : order.paymentMethod || "Not set");
+const ORDER_COLUMNS = [
+  { key: "invoice", header: "Bill", render: invoiceNo },
+  { key: "orderDate", header: "Date", render: (o) => fmtDate(o.orderDate) },
+  { key: "customerName", header: "Customer" },
+  { key: "phone", header: "Phone" },
+  { key: "paymentMethod", header: "Paid by", render: paidBy },
+  { key: "totalAmount", header: "Amount", align: "right", render: (o) => fmt(o.totalAmount) },
+];
+const bestColumns = (nameKey, header) => [
+  { key: nameKey, header },
+  { key: "quantitySold", header: "Sold", align: "right", render: (r) => r.quantitySold ?? 0 },
+  { key: "revenue", header: "Sales", align: "right", render: (r) => fmt(r.revenue) },
 ];
 
 // ── Main Component ────────────────────────────────────────
 export default function SalesReportPage() {
-  const navigate       = useNavigate();
   const [searchParams] = useSearchParams();
   const { activeStoreId } = useAuth();
   const storeId        = searchParams.get("storeId") || activeStoreId;
@@ -113,6 +126,8 @@ export default function SalesReportPage() {
   const [topBrands,     setTopBrands]     = useState([]);
   const [topVehicles,   setTopVehicles]   = useState([]);
   const [loading,       setLoading]       = useState(true);
+  const [loadedStore,   setLoadedStore]   = useState(null);
+  const latestLoad = useRef(0);
   const [error,         setError]         = useState(null);
 
   const [fromDate,    setFromDate]    = useState(firstOfMonthStr);
@@ -129,42 +144,44 @@ export default function SalesReportPage() {
       setError(null);
       return;
     }
+    // Dates can change faster than the server answers; only the newest answer is shown.
+    const load = ++latestLoad.current;
+    const dates = { from: fromDate || undefined, to: toDate || undefined };
     setLoading(true);
     setError(null);
     try {
       const [report, orders, products, categories, brands, vehicles] = await Promise.all([
-        getSalesReport(storeId),
-        getSalesOrders(storeId),
-        getTopProducts(storeId),
-        getTopCategories(storeId),
-        getTopBrands(storeId),
-        getTopVehicles(storeId),
+        getSalesReport(storeId, dates),
+        getSalesOrders(storeId, dates),
+        getTopProducts(storeId, dates),
+        getTopCategories(storeId, dates),
+        getTopBrands(storeId, dates),
+        getTopVehicles(storeId, dates),
       ]);
+      if (load !== latestLoad.current) return;
       setSalesReport(report);
       setSalesOrders(orders);
       setTopProducts(products);
       setTopCategories(categories);
       setTopBrands(brands);
       setTopVehicles(vehicles);
+      setLoadedStore(storeId);
     } catch (err) {
+      if (load !== latestLoad.current) return;
       console.error(err);
       setError("Failed to load Sales Report. Please try again.");
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
-  }, [storeId]);
+  }, [storeId, fromDate, toDate]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
   // ── Guards ──────────────────────────────────────────────
   if (!storeId) return <SelectStoreNotice message="Choose a store at the top of the page to view its sales report." />;
-  if (loading) return <p>Loading Sales Report…</p>;
-  if (error)   return (
-    <div>
-      <p>⚠️ {error}</p>
-      <button onClick={fetchAll}>Retry</button>
-    </div>
-  );
+  // The full loading page is only for a new store; a date change keeps the page and its date boxes.
+  if (loading && loadedStore !== storeId) return <ReportPage title="Sales report" note="Bills, income and best sellers" printable={false}><PageSkeleton /></ReportPage>;
+  if (error) return <ReportPage title="Sales report" note="Bills, income and best sellers" printable={false}><ErrorState message={error} onRetry={fetchAll} /></ReportPage>;
 
   // ── Derived ─────────────────────────────────────────────
   const avgOrderValue = salesReport.totalOrders > 0
@@ -176,25 +193,19 @@ export default function SalesReportPage() {
   const bestCategory = topCategories[0] ?? null;
   const bestVehicle  = topVehicles[0]   ?? null;
 
-  // Payment breakdown
+  // How the bills were paid
   const payMap = {};
-  salesOrders.forEach(o => { payMap[o.paymentMethod] = (payMap[o.paymentMethod] ?? 0) + 1; });
-
-  // Recent orders (last 8)
-  const recentOrders = [...salesOrders]
-    .sort((a, b) => new Date(b.orderDate) - new Date(a.orderDate))
-    .slice(0, 8);
+  salesOrders.forEach(o => { const method = paidBy(o); payMap[method] = (payMap[method] ?? 0) + 1; });
 
   // Filtered + paginated orders
   const filteredOrders = salesOrders.filter(o => {
     const q    = search.toLowerCase();
     const nm   = (o.customerName ?? "").toLowerCase().includes(q);
-    const inv  = `INV-${String(o.orderId).padStart(4, "0")}`.toLowerCase().includes(q);
-    const date = o.orderDate?.slice(0, 10) ?? "";
-    return (nm || inv)
-      && (fromDate ? date >= fromDate : true)
-      && (toDate   ? date <= toDate   : true);
+    const inv  = invoiceNo(o).toLowerCase().includes(q);
+    return nm || inv;
   });
+  const period = activeQuick !== "Custom" ? activeQuick
+    : `${fromDate ? fmtDate(fromDate) : "Start"} to ${toDate ? fmtDate(toDate) : "now"}`;
 
   const totalPages      = Math.max(1, Math.ceil(filteredOrders.length / ITEMS_PER_PAGE));
   const safeCurrentPage = Math.min(currentPage, totalPages);
@@ -202,308 +213,84 @@ export default function SalesReportPage() {
     (safeCurrentPage - 1) * ITEMS_PER_PAGE,
     safeCurrentPage * ITEMS_PER_PAGE
   );
-  const pageNums = (() => {
-    if (totalPages <= 5) return Array.from({ length: totalPages }, (_, i) => i + 1);
-    const s = Math.max(1, Math.min(safeCurrentPage - 2, totalPages - 4));
-    return Array.from({ length: 5 }, (_, i) => s + i);
-  })();
+
+  const best = [
+    ["Best part", bestProduct, "productName"], ["Best brand", bestBrand, "brandName"],
+    ["Best category", bestCategory, "categoryName"], ["Best vehicle", bestVehicle, "vehicleName"],
+  ].filter(([, row, key]) => row?.[key]);
+  const lists = {
+    products: [topProducts, bestColumns("productName", "Part")],
+    categories: [topCategories, bestColumns("categoryName", "Category")],
+    brands: [topBrands, bestColumns("brandName", "Brand")],
+    vehicles: [topVehicles, bestColumns("vehicleName", "Vehicle")],
+  };
+  const changeDates = (from, to, quick) => { setFromDate(from); setToDate(to); setActiveQuick(quick); setCurrentPage(1); };
 
   // ── Render ───────────────────────────────────────────────
   return (
-    <div>
-
-      {/* Header */}
-      <div>
-        <span>Reports / Sales Report</span>
-        <h1>Sales Report</h1>
-        <p>Overview of your store performance</p>
-        <button onClick={() => navigate(-1)}>← Back</button>
-        <button onClick={() => downloadReport({ salesReport, salesOrders, topProducts, topCategories, topBrands })}>
-          ⬇ Download Report
-        </button>
-      </div>
-
-      {/* Toolbar */}
-      <div>
-        <label>
-          From:&nbsp;
-          <input
-            type="date"
-            value={fromDate}
-            onChange={e => { setFromDate(e.target.value); setActiveQuick("Custom"); }}
-          />
-        </label>
-        &nbsp;
-        <label>
-          To:&nbsp;
-          <input
-            type="date"
-            value={toDate}
-            onChange={e => { setToDate(e.target.value); setActiveQuick("Custom"); }}
-          />
-        </label>
-        &nbsp;
-        {QUICK_RANGES.map(q => (
-          <button
-            key={q}
-            onClick={() => {
-              setActiveQuick(q);
-              const r = getQuickRange(q);
-              if (r) { setFromDate(r.from); setToDate(r.to); }
-            }}
-          >
-            {activeQuick === q ? <strong>{q}</strong> : q}
-          </button>
-        ))}
-        &nbsp;
-        <button onClick={() => setCurrentPage(1)}>Search</button>
-        &nbsp;
-        <button onClick={() => printCleanDocument()}>📄 PDF</button>
-        &nbsp;
-        <button onClick={() => alert("Export Excel: wire up your backend endpoint.")}>📊 Excel</button>
-        &nbsp;
-        <button onClick={() => alert("Email Report: wire up your backend endpoint.")}>✉️ Email</button>
-        &nbsp;
-        <button onClick={() => printCleanDocument()}>🖨️ Print</button>
-      </div>
-
-      <hr />
-
-      {/* KPI Summary */}
-      <h2>Summary</h2>
-      <table border="1" cellPadding="8">
-        <thead>
-          <tr>
-            <th>Total Revenue</th>
-            <th>Total Orders</th>
-            <th>Avg. Order Value</th>
-            <th>Unique Customers</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>{fmt(salesReport.totalRevenue)}</td>
-            <td>{salesReport.totalOrders}</td>
-            <td>{fmt(avgOrderValue)}</td>
-            <td>{salesReport.totalCustomers}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <hr />
-
-      {/* Best Performers */}
-      <h2>Top Performers</h2>
-      <table border="1" cellPadding="8">
-        <thead>
-          <tr><th>Best Product</th><th>Best Brand</th><th>Best Category</th><th>Best Vehicle</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>{bestProduct  ? `${bestProduct.productName}  (${bestProduct.quantitySold} units · ${fmt(bestProduct.revenue)})`   : "—"}</td>
-            <td>{bestBrand    ? `${bestBrand.brandName}       (${bestBrand.quantitySold} units · ${fmt(bestBrand.revenue)})`       : "—"}</td>
-            <td>{bestCategory ? `${bestCategory.categoryName} (${bestCategory.quantitySold} units · ${fmt(bestCategory.revenue)})` : "—"}</td>
-            <td>{bestVehicle  ? `${bestVehicle.vehicleName}   (${bestVehicle.quantitySold} units · ${fmt(bestVehicle.revenue)})`   : "—"}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <hr />
-
-      {/* Payment Breakdown */}
-      <h2>Payment Methods</h2>
-      {Object.keys(payMap).length === 0 ? (
-        <p>No payment data available.</p>
-      ) : (
-        <table border="1" cellPadding="8">
-          <thead><tr><th>Method</th><th>Orders</th></tr></thead>
-          <tbody>
-            {Object.entries(payMap).map(([method, count]) => (
-              <tr key={method}><td>{method}</td><td>{count}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      <hr />
-
-      {/* Recent Orders */}
-      <h2>Recent Orders (last 8)</h2>
-      {recentOrders.length === 0 ? (
-        <p>No recent orders.</p>
-      ) : (
-        <table border="1" cellPadding="8">
-          <thead>
-            <tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Amount</th><th>Payment</th></tr>
-          </thead>
-          <tbody>
-            {recentOrders.map(o => (
-              <tr key={o.orderId}>
-                <td>INV-{String(o.orderId).padStart(4, "0")}</td>
-                <td>{fmtDate(o.orderDate)}</td>
-                <td>{o.customerName ?? "—"}</td>
-                <td>{fmt(o.totalAmount)}</td>
-                <td>{o.paymentMethod}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      <hr />
-
-      {/* Tab Navigation */}
-      <div>
-        {TABS.map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => { setActiveTab(tab.key); setCurrentPage(1); }}
-          >
-            {activeTab === tab.key ? <strong>{tab.label}</strong> : tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Sales Orders Tab ── */}
-      {activeTab === "orders" && (
-        <div>
-          <h2>Sales Orders ({filteredOrders.length} records)</h2>
-          <input
-            type="text"
-            placeholder="Search invoice or customer…"
-            value={search}
-            onChange={e => { setSearch(e.target.value); setCurrentPage(1); }}
-          />
-          <table border="1" cellPadding="8">
-            <thead>
-              <tr>
-                <th>Invoice No</th><th>Date</th><th>Customer</th>
-                <th>Mobile</th><th>Amount</th><th>Payment</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pagedOrders.length === 0 ? (
-                <tr><td colSpan={6}>No orders found. Try adjusting the date range or search.</td></tr>
-              ) : pagedOrders.map(order => (
-                <tr key={order.orderId}>
-                  <td>INV-{String(order.orderId).padStart(4, "0")}</td>
-                  <td>{fmtDate(order.orderDate)}</td>
-                  <td>{order.customerName}</td>
-                  <td>{order.phone}</td>
-                  <td>{fmt(order.totalAmount)}</td>
-                  <td>{order.paymentMethod}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {/* Pagination */}
-          <div>
-            <span>
-              {filteredOrders.length === 0
-                ? "No orders"
-                : `Showing ${(safeCurrentPage - 1) * ITEMS_PER_PAGE + 1}–${Math.min(safeCurrentPage * ITEMS_PER_PAGE, filteredOrders.length)} of ${filteredOrders.length}`}
-            </span>
-            &nbsp;
-            <button disabled={safeCurrentPage === 1}         onClick={() => setCurrentPage(p => Math.max(1, p - 1))}>‹</button>
-            {pageNums.map(n => (
-              <button key={n} onClick={() => setCurrentPage(n)}>
-                {n === safeCurrentPage ? <strong>{n}</strong> : n}
-              </button>
-            ))}
-            <button disabled={safeCurrentPage === totalPages} onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}>›</button>
+    <ReportPage
+      title="Sales report"
+      note="Bills, income and best sellers"
+      actions={<Button variant="secondary" onClick={() => downloadReport({ salesReport, salesOrders, topProducts, topCategories, topBrands, period })}><Download size={16} aria-hidden="true" /> Download</Button>}
+    >
+      <section className="panel" aria-label="Report dates">
+        <header><h2>Dates</h2><span aria-live="polite">{loading ? "Loading…" : period}</span></header>
+        <div className="rp-tools">
+          <div className="seg" role="group" aria-label="Dates">
+            {QUICK_RANGES.map(q => <button key={q} type="button" aria-pressed={activeQuick === q} onClick={() => { const range = getQuickRange(q); changeDates(range.from, range.to, q); }}>{q}</button>)}
           </div>
+          <label>From <input type="date" value={fromDate} max={toDate || undefined} onChange={e => changeDates(e.target.value, toDate, "Custom")} /></label>
+          <label>To <input type="date" value={toDate} min={fromDate || undefined} onChange={e => changeDates(fromDate, e.target.value, "Custom")} /></label>
+        </div>
+      </section>
+
+      <div className="kpis" aria-busy={loading}>
+        <Kpi icon={IndianRupee} tone="blue" label="Total sales" value={fmt(salesReport.totalRevenue)} note={salesReport.unpaidAmount > 0 ? `${fmt(salesReport.unpaidAmount)} not paid yet` : period} />
+        <Kpi icon={ReceiptText} tone="green" label="Bills" value={salesReport.totalOrders ?? 0} note={period} />
+        <Kpi icon={TrendingUp} tone="violet" label="Average bill" value={fmt(avgOrderValue)} note="Total sales ÷ bills" />
+        <Kpi icon={UsersRound} tone="violet" label="Customers" value={salesReport.totalCustomers ?? 0} note="Who bought in these dates" />
+      </div>
+
+      {(best.length > 0 || Object.keys(payMap).length > 0) && (
+        <div className="split">
+          {best.length > 0 && (
+            <section className="panel">
+              <header><h2>Best sellers</h2><span>{period}</span></header>
+              <dl className="rp-best">
+                {best.map(([label, row, key]) => <div key={label}><dt>{label}</dt><dd>{row[key]}<small>{row.quantitySold ?? 0} sold, {fmt(row.revenue)}</small></dd></div>)}
+              </dl>
+            </section>
+          )}
+          {Object.keys(payMap).length > 0 && (
+            <section className="panel">
+              <header><h2>Paid by</h2><span>Bills</span></header>
+              <dl className="rp-best">
+                {Object.entries(payMap).map(([method, count]) => <div key={method}><dt>{method}</dt><dd>{count}</dd></div>)}
+              </dl>
+            </section>
+          )}
         </div>
       )}
 
-      {/* ── Top Products Tab ── */}
-      {activeTab === "products" && (
-        <div>
-          <h2>Top Products ({topProducts.length})</h2>
-          <table border="1" cellPadding="8">
-            <thead><tr><th>#</th><th>Product Name</th><th>Qty Sold</th><th>Revenue</th></tr></thead>
-            <tbody>
-              {topProducts.length === 0 ? (
-                <tr><td colSpan={4}>No product data available.</td></tr>
-              ) : topProducts.map((p, i) => (
-                <tr key={i}>
-                  <td>{i + 1}</td>
-                  <td>{p.productName}</td>
-                  <td>{p.quantitySold}</td>
-                  <td>{fmt(p.revenue)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* ── Top Categories Tab ── */}
-      {activeTab === "categories" && (
-        <div>
-          <h2>Top Categories ({topCategories.length})</h2>
-          <table border="1" cellPadding="8">
-            <thead><tr><th>#</th><th>Category</th><th>Qty Sold</th><th>Revenue</th></tr></thead>
-            <tbody>
-              {topCategories.length === 0 ? (
-                <tr><td colSpan={4}>No category data available.</td></tr>
-              ) : topCategories.map((c, i) => (
-                <tr key={i}>
-                  <td>{i + 1}</td>
-                  <td>{c.categoryName}</td>
-                  <td>{c.quantitySold}</td>
-                  <td>{fmt(c.revenue)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* ── Top Brands Tab ── */}
-      {activeTab === "brands" && (
-        <div>
-          <h2>Top Brands ({topBrands.length})</h2>
-          <table border="1" cellPadding="8">
-            <thead><tr><th>#</th><th>Brand</th><th>Qty Sold</th><th>Revenue</th></tr></thead>
-            <tbody>
-              {topBrands.length === 0 ? (
-                <tr><td colSpan={4}>No brand data available.</td></tr>
-              ) : topBrands.map((b, i) => (
-                <tr key={i}>
-                  <td>{i + 1}</td>
-                  <td>{b.brandName}</td>
-                  <td>{b.quantitySold}</td>
-                  <td>{fmt(b.revenue)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* ── Top Vehicles Tab ── */}
-      {activeTab === "vehicles" && (
-        <div>
-          <h2>Top Vehicles ({topVehicles.length})</h2>
-          <table border="1" cellPadding="8">
-            <thead><tr><th>#</th><th>Vehicle</th><th>Qty Sold</th><th>Revenue</th></tr></thead>
-            <tbody>
-              {topVehicles.length === 0 ? (
-                <tr><td colSpan={4}>No vehicle data available.</td></tr>
-              ) : topVehicles.map((v, i) => (
-                <tr key={i}>
-                  <td>{i + 1}</td>
-                  <td>{v.vehicleName}</td>
-                  <td>{v.quantitySold}</td>
-                  <td>{fmt(v.revenue)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-    </div>
+      <section className="panel">
+        <header><h2>Details</h2></header>
+        <ReportTabs tabs={TABS} active={activeTab} onChange={(key) => { setActiveTab(key); setCurrentPage(1); }} label="Sales details" />
+        {activeTab === "orders" ? (
+          <>
+            <div className="rp-tools">
+              <input type="search" aria-label="Search bills" placeholder="Search bill or customer" value={search} onChange={e => { setSearch(e.target.value); setCurrentPage(1); }} />
+            </div>
+            <DataTable columns={ORDER_COLUMNS} rows={pagedOrders} rowKey={(o) => o.orderId} emptyMessage="No bills in these dates" label="Bills" />
+            <div className="rp-foot">
+              <span>{filteredOrders.length} bills, page {safeCurrentPage} of {totalPages}</span>
+              <Button small variant="secondary" disabled={safeCurrentPage === 1} onClick={() => setCurrentPage(safeCurrentPage - 1)}>Previous</Button>
+              <Button small variant="secondary" disabled={safeCurrentPage === totalPages} onClick={() => setCurrentPage(safeCurrentPage + 1)}>Next</Button>
+            </div>
+          </>
+        ) : (
+          <DataTable columns={lists[activeTab][1]} rows={lists[activeTab][0].map((row, index) => ({ ...row, index }))} rowKey={(row) => row.index} emptyMessage="Nothing sold in these dates" label="Best sellers" />
+        )}
+      </section>
+    </ReportPage>
   );
 }

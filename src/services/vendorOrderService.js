@@ -1,7 +1,7 @@
 import api from "./api";
 
-export const getVendorOrders = async (date) =>
-  (await api.get("/api/vendor-orders", { params: { date } })).data;
+export const getVendorOrders = async (date, storeId) =>
+  (await api.get("/api/vendor-orders", { params: { date, storeId } })).data;
 
 export const downloadVendorOrders = async (date, vendorId, storeId) => {
   const response = await api.get("/api/vendor-orders/export", {

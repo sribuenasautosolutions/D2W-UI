@@ -432,7 +432,11 @@ function LeadCreateForm({
             setSelectedCustomer(saved);
             setCustomerMobile(saved?.mobileNumber || mobile);
             setCustomerName(saved?.customerName || name);
-            setCustomerLookupMessage("New customer created.");
+            setCustomerLookupMessage(
+                saved?.alreadyExisted
+                ? "Existing customer selected. Saved details were not changed."
+                : "New customer created."
+            );
             setCustomerModalOpen(false);
         } catch (error) {
             console.error("Unable to save customer:", error);

@@ -1,10 +1,11 @@
+import { formatDate } from "../../utils/formatDate";
 import { ProductUnitLabel } from "../../components/ProductUnitFields";
 import { useInvoiceTheme, SaleDocumentSheet } from "../../components/InvoiceThemeSwitch";
 import { printCleanDocument } from "../../utils/cleanPrint";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Mail, MapPin, Pencil, Phone, Printer } from "lucide-react";
-import { getProforma, toProformaSaleSource } from "../../services/proformaService";
+import { getProforma, loadProformaSaleSource } from "../../services/proformaService";
 import { useAuth } from "../../auth/AuthContext";
 import d2wLogo from "../../assets/deals2wheels-logo100.png";
 import "./ProformaPage.css";
@@ -14,7 +15,7 @@ import "./ProformaPage.css";
 /* ------------------------------------------------------------------ */
 const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const date = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-GB") : "—";
+const date = (value) => formatDate(value);
 
 const displayNumber = (record) => record?.proformaNumber?.startsWith("D2W-") ? record.proformaNumber : `D2W-${String(record?.storeName || "S").trim().charAt(0).toUpperCase()}-${String(record?.id || 0).padStart(5, "0")}`;
 const maskPartNo = (value) => {
@@ -38,7 +39,7 @@ const COLUMN_WIDTHS_NO_DISCOUNT = [4, 29, 11, 9, 7, 11, 11, 8, 10];
 // The unit label (e.g. "Piece") is only shown for units other than PCS; the Qty column already carries the unit.
 
 const showUnitLabel = (item) => Boolean(item.stockUnit && item.stockUnit !== "PCS");
-const qtyText = (qty, unit) => (unit && unit !== "PCS" ? `${qty} ${unit}` : `${qty}`);
+const qtyText = (qty, unit) => `${qty} ${unit || "PCS"}`;
 
 /* ------------------------------------------------------------------ */
 /* 2. Data for the "Sale" layout (drawn by SaleDocumentSheet)          */
@@ -151,7 +152,10 @@ export default function ProformaViewPage() {
   if (loading) return <div className="proforma-page"><div className="proforma-empty">Loading invoice…</div></div>;
   if (!record) return <div className="proforma-page"><div className="proforma-empty">{error}</div></div>;
 
-  const convert = () => navigate(`${base}/new`, { state: { proforma: toProformaSaleSource(record) } });
+  const convert = async () => {
+    try { navigate(`${base}/new`, { state: { proforma: await loadProformaSaleSource(record) } }); }
+    catch (requestError) { alert(requestError?.response?.data?.message || "Unable to open this proforma for conversion."); }
+  };
   const items = record.items || [];
   const gstin = String(record.customerGstin || "").trim();
   const gstType = String(record.customerGstRegistrationType || "").trim();

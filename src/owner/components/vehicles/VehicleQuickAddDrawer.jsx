@@ -5,6 +5,7 @@ import VehicleDrawer from "./VehicleDrawer";
 import { showToast } from "./VehicleToast";
 import VariantReviewDialog from "./VariantReviewDialog";
 import { EMISSION_STANDARDS, getVariantReviewCandidates } from "../../../services/vehicleService";
+import { findOrCreateUnnamedGeneration } from "../../../services/unnamedGeneration";
 
 /* ---- Option lists ---- */
 // The backend reads "Petrol CNG" as PETROL_CNG: spaces become underscores. A slash would be kept and refused.
@@ -13,6 +14,7 @@ const FUEL_LABELS = { "Petrol CNG": "Petrol/CNG", "Petrol LPG": "Petrol/LPG" };
 const TRANSMISSIONS = ["Manual", "Automatic", "AMT", "CVT", "DCT", "iMT"];
 const REGIONS = ["India", "Global", "Europe", "Middle East", "USA"];
 const DOOR_OPTIONS = [2, 3, 4, 5];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MIN_YEAR = 1900;
 const MAX_YEAR = 2099;
 
@@ -56,6 +58,7 @@ function Combo({
     disabled = false,
     required = false,
     allowCreate = false,
+    keepTyped = false, // leaving the field with an unpicked new name takes it as "Create new"
     emptyText = "No matches",
 }) {
     const [query, setQuery] = useState("");
@@ -71,12 +74,12 @@ function Combo({
         const onDocClick = (e) => {
             if (wrapRef.current && !wrapRef.current.contains(e.target)) {
                 setOpen(false);
-                setQuery(value ? value.name : "");
+                if (!keepTyped) setQuery(value ? value.name : "");
             }
         };
         document.addEventListener("mousedown", onDocClick);
         return () => document.removeEventListener("mousedown", onDocClick);
-    }, [value]);
+    }, [value, keepTyped]);
 
     const trimmed = query.trim().toLowerCase();
     const selectedName = (value?.name || "").toLowerCase();
@@ -117,6 +120,10 @@ function Combo({
         }
     };
 
+    const onBlur = () => {
+        if (keepTyped && !value && query.trim()) pick({ id: "__new__", name: query.trim(), __new: true });
+    };
+
     const handleInput = (e) => {
         const text = e.target.value;
         setQuery(text);
@@ -151,6 +158,7 @@ function Combo({
                     onChange={handleInput}
                     onFocus={() => setOpen(true)}
                     onKeyDown={onKeyDown}
+                    onBlur={onBlur}
                 />
 
                 {loading ? (
@@ -215,8 +223,7 @@ function Combo({
  *   variantType, engineCapacity, engineCode, fuel, transmission, powerHp, startYear, startMonth, endYear, endMonth },
  *   with fuel and transmission as backend enum names. Missing values leave the field empty. A make, model or generation
  *   name selects the one existing entry with exactly that name (a generation also needs the same facelift flag), offers
- *   "Create new" when none has it, and stays empty when several do. With initialValues the form also shows variant
- *   type, start and end month and horsepower for reference only: the variant API refuses them. Pass a stable object.
+ *   "Create new" when none has it, and stays empty when several do. Pass a stable object.
  * - onSaved(variantId) receives the new variant's id (null if the answer had none).
  * - onUseExistingVariant(variantId) adds "Use this variant" to the similar-variants dialog.
  */
@@ -249,17 +256,16 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
     const [variantEndYear, setVariantEndYear] = useState("");
     const [fuelType, setFuelType] = useState("");
     const [transmission, setTransmission] = useState("");
-    const [engineType, setEngineType] = useState("");
+    const [variantType, setVariantType] = useState("");
+    const [startMonth, setStartMonth] = useState("");
+    const [endMonth, setEndMonth] = useState("");
+    const [enginePowerHp, setEnginePowerHp] = useState("");
     const [engineCode, setEngineCode] = useState("");
     const [engineCapacity, setEngineCapacity] = useState("");
     const [emissionStandard, setEmissionStandard] = useState("");
     const [chassisCode, setChassisCode] = useState("");
     const [vinPrefix, setVinPrefix] = useState("");
     const [region, setRegion] = useState("");
-    // Boodmo review only. POST /vehicle-variants refuses variant type, months and horsepower (only variants that Boodmo
-    // creates may carry them), so these values are shown for reference and never sent.
-    const reviewMode = Boolean(initialValues);
-    const reference = initialValues || {};
     // Names from initialValues still to be matched, level by level; cleared once the user picks by hand.
     const pendingNames = useRef({});
 
@@ -294,7 +300,10 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
         setVariantEndYear(start.endYear != null ? String(start.endYear) : "");
         setFuelType(optionFor(FUEL_TYPES, start.fuel));
         setTransmission(optionFor(TRANSMISSIONS, start.transmission));
-        setEngineType("");
+        setVariantType(text(start.variantType));
+        setStartMonth(text(start.startMonth));
+        setEndMonth(text(start.endMonth));
+        setEnginePowerHp(text(start.powerHp));
         setEngineCode(start.engineCode || "");
         setEngineCapacity(start.engineCapacity || "");
         setEmissionStandard("");
@@ -398,7 +407,8 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
             .get(`/vehicle-generations/by-model/${model.id}`)
             .then((r) => {
                 const raw = r.data?.data ?? r.data?.content ?? r.data ?? [];
-                const list = raw.map((g) => ({
+                // A generation without a name cannot be picked: leave the field empty for it.
+                const list = raw.filter((g) => String(g.generationName ?? "").trim()).map((g) => ({
                     id: g.id,
                     name:
                         g.generationName ??
@@ -425,7 +435,7 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
             .then((r) => {
                 const raw = r.data?.data ?? r.data?.content ?? r.data ?? [];
                 setVariants(
-                    raw.map((v) => ({
+                    raw.filter((v) => v.variantName).map((v) => ({
                         id: v.id,
                         name: v.variantName ?? v.name ?? `Variant ${v.id}`,
                     }))
@@ -435,10 +445,11 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
             .finally(() => setVariantsLoading(false));
     }, [generation]);
 
-    const isNewGeneration = generation?.__new === true;
+    // Without a generation, the details are saved in a generation without a name.
+    const isNewGeneration = !generation || generation.__new === true;
 
     /* ---------- Save ---------- */
-    const canSave = Boolean(make && model && generation && variantName.trim()) && !saving;
+    const canSave = Boolean(make && model) && !saving;
 
     const finishSave = (variantId = null) => {
         setReview(null);
@@ -471,8 +482,16 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
             }
 
             /* 3. Generation */
-            let generationId = generation.id;
-            if (generation.__new) {
+            let generationId = generation?.id;
+            if (!generation) {
+                generationId = await findOrCreateUnnamedGeneration(modelId, {
+                    generationNumber: generationNumber.trim() || null,
+                    bodyType: bodyType.trim() || null,
+                    productionStartYear: productionStartYear || null,
+                    productionEndYear: productionEndYear || null,
+                    facelift,
+                });
+            } else if (generation.__new) {
                 const genPayload = {
                     generationName: generation.name,
                     vehicleModel: { id: String(modelId) },
@@ -489,7 +508,7 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
 
             /* 4. Variant */
             const variantPayload = {
-                variantName: variantName.trim(),
+                variantName: variantName.trim() || null,
                 vehicleGeneration: { id: String(generationId) },
             };
             if (doors) variantPayload.doors = doors;
@@ -497,7 +516,10 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
             if (variantEndYear) variantPayload.variantEndYear = String(variantEndYear);
             if (fuelType) variantPayload.fuelType = fuelType;
             if (transmission) variantPayload.transmission = transmission;
-            if (engineType.trim()) variantPayload.engineType = engineType.trim();
+            if (variantType.trim()) variantPayload.variantType = variantType.trim();
+            if (startMonth) variantPayload.variantStartMonth = startMonth;
+            if (endMonth) variantPayload.variantEndMonth = endMonth;
+            if (enginePowerHp) variantPayload.enginePowerHp = enginePowerHp;
             if (engineCode.trim()) variantPayload.engineCode = engineCode.trim();
             if (engineCapacity.trim()) variantPayload.engineCapacity = engineCapacity.trim();
             variantPayload.emissionStandard = emissionStandard || null;
@@ -538,7 +560,7 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
             eyebrow="Quick Add"
             onClose={onClose}
             title="Add Vehicle"
-            description="Fill only what you know. Required: Make, Model, Generation, Variant name."
+            description="Only make and model are required. Fill in what you know."
             footer={
                 <>
                     <button
@@ -603,8 +625,8 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
                     <Combo
                         id="quick-generation"
                         label="Generation"
-                        required
                         allowCreate
+                        keepTyped
                         placeholder={model ? "Type or create…" : "Pick model first"}
                         value={generation}
                         onChange={(v) => {
@@ -719,7 +741,7 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
                 <div className="vm-grid-3">
                     <div className="vm-field vm-ac">
                         <label className="vm-label" htmlFor="variant-name">
-                            Variant name <span className="vm-req">*</span>
+                            Variant name
                         </label>
                         <input
                             id="variant-name"
@@ -728,7 +750,6 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
                             placeholder="e.g. ZXI+ AMT"
                             value={variantName}
                             onChange={(e) => setVariantName(e.target.value)}
-                            disabled={!generation}
                         />
                         {generation && variants.length > 0 && (
                             <div className="vm-ac__chips">
@@ -826,17 +847,41 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
                     </div>
                 </div>
 
-                {reviewMode && (
-                    <div className="vm-alert" style={{ margin: 0 }}>
-                        <span>
-                            From Boodmo, for reference only (Quick Add cannot save these): variant type{" "}
-                            <strong>{text(reference.variantType) || "not provided"}</strong>, start month{" "}
-                            <strong>{text(reference.startMonth) || "not provided"}</strong>, end month{" "}
-                            <strong>{text(reference.endMonth) || "not provided"}</strong>, horsepower{" "}
-                            <strong>{text(reference.powerHp) || "not provided"}</strong>.
-                        </span>
+                <div className="vm-grid-3">
+                    <div className="vm-field">
+                        <label className="vm-label" htmlFor="variant-start-month">Start month</label>
+                        <select id="variant-start-month" className="vm-select" value={startMonth} onChange={(e) => setStartMonth(e.target.value)}>
+                            <option value="">Select</option>
+                            {MONTHS.map((name, index) => (
+                                <option key={name} value={index + 1}>{name}</option>
+                            ))}
+                        </select>
                     </div>
-                )}
+
+                    <div className="vm-field">
+                        <label className="vm-label" htmlFor="variant-end-month">End month</label>
+                        <select id="variant-end-month" className="vm-select" value={endMonth} onChange={(e) => setEndMonth(e.target.value)}>
+                            <option value="">Select</option>
+                            {MONTHS.map((name, index) => (
+                                <option key={name} value={index + 1}>{name}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="vm-field">
+                        <label className="vm-label" htmlFor="variant-power">Engine power (HP)</label>
+                        <input
+                            id="variant-power"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            className="vm-input vm-mono"
+                            placeholder="e.g. 74"
+                            value={enginePowerHp}
+                            onChange={(e) => setEnginePowerHp(e.target.value)}
+                        />
+                    </div>
+                </div>
 
                 <div className="vm-grid-3">
                     <div className="vm-field">
@@ -855,14 +900,15 @@ function VehicleQuickAddDrawer({ open, onClose, onSaved, initialValues, onUseExi
                     </div>
 
                     <div className="vm-field">
-                        <label className="vm-label" htmlFor="engine-type">Engine type</label>
+                        <label className="vm-label" htmlFor="variant-type">Variant type</label>
                         <input
-                            id="engine-type"
+                            id="variant-type"
                             type="text"
+                            maxLength={50}
                             className="vm-input"
-                            placeholder="e.g. K-Series"
-                            value={engineType}
-                            onChange={(e) => setEngineType(e.target.value)}
+                            placeholder="e.g. TYPE 1"
+                            value={variantType}
+                            onChange={(e) => setVariantType(e.target.value)}
                         />
                     </div>
 

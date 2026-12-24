@@ -129,3 +129,54 @@ export function preselectVariant(suggestion, variants) {
       + " does not agree or cannot be confirmed. Compare and choose.",
   };
 }
+
+/**
+ * The vehicles a reviewer may choose from when no variant matches exactly: every active variant of the row's make and
+ * model, fewest differences first. { candidates: [{ variant, generation, differences }] } or { reason } when the make or
+ * model itself is not known. Nothing here is chosen for the reviewer.
+ */
+export async function findCandidates(suggestion, loaders) {
+  const s = suggestion || {};
+  const make = uniqueByName(await loaders.makes(), s.make, (m) => m.makeName ?? m.name, "make");
+  if (!make.match) return make;
+  const model = uniqueByName(await loaders.models(make.match.id), s.model, (m) => m.modelName ?? m.name, "model");
+  if (!model.match) return model;
+  const generations = (await loaders.generations(model.match.id)).filter(isActive);
+  const lists = await Promise.all(generations.map(async (generation) =>
+    (await loaders.variants(generation.id)).filter(isActive).map((variant) => ({
+      variant, generation, differences: differencesOf(s, variant, generation),
+    }))));
+  const candidates = lists.flat().sort((a, b) => a.differences.length - b.differences.length);
+  return candidates.length ? { candidates } : { reason: "This model has no active variant." };
+}
+
+/** What a reviewer must check before linking a row to this variant: every line that differs, the generation included. */
+export function differencesOf(suggestion, variant, generation) {
+  const s = suggestion || {};
+  const lines = compareVariant(s, variant).filter((line) => line.state === DIFFERS);
+  if (generation) {
+    const wanted = s.generationName ? `${String(s.generationName).trim()}${s.facelift ? " facelift" : ""}` : "";
+    const have = `${generation.generationName ?? ""}${generation.facelift ? " facelift" : ""}`;
+    if (wanted && normalName(wanted) !== normalName(have)) {
+      lines.unshift({ key: "generation", label: "Generation", boodmo: wanted, d2w: have, state: DIFFERS, blocks: true });
+    }
+  }
+  return lines;
+}
+
+/**
+ * The one existing variant a parsed row names exactly, walking make, model, generation and variant: { match } or
+ * { reason }. loaders: { makes(), models(makeId), generations(modelId), variants(generationId) }, each a promise.
+ */
+export async function findExactVariant(suggestion, loaders) {
+  const s = suggestion || {};
+  const make = uniqueByName(await loaders.makes(), s.make, (m) => m.makeName ?? m.name, "make");
+  if (!make.match) return make;
+  const model = uniqueByName(await loaders.models(make.match.id), s.model, (m) => m.modelName ?? m.name, "model");
+  if (!model.match) return model;
+  const facelift = Boolean(s.facelift);
+  const generation = uniqueByName(await loaders.generations(model.match.id), s.generationName, (g) => g.generationName,
+    facelift ? "facelift generation" : "generation", (g) => Boolean(g.facelift) === facelift);
+  if (!generation.match) return generation;
+  return preselectVariant(s, await loaders.variants(generation.match.id));
+}

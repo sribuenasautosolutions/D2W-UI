@@ -32,7 +32,7 @@ export default function CataloguePage() {
 
     return (
         <div className="ui-page">
-            <PageHeader title="Catalogue" subtitle="Products, vehicles and fitment shared by every organization" />
+            <PageHeader title="Products" subtitle="Parts and vehicles shared by every organization" />
             {!active ? (
                 <EmptyState title="No catalogue access" message="Your account has no catalogue permission." />
             ) : (

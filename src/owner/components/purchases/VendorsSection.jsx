@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Building2, CirclePlus, Download, Filter, MoreHorizontal, Power, Search, Store, UserRoundCheck, X } from "lucide-react";
+import { Building2, CirclePlus, Download, Filter, MoreHorizontal, Search, Store, UserRoundCheck, X } from "lucide-react";
 import api from "../../../services/api";
 import { useAuth } from "../../../auth/AuthContext";
 import { getActiveStoresCached } from "../../../services/storeService";
@@ -279,7 +279,7 @@ export default function VendorsSection() {
                                             title={vendor.isActive ? "Inactivate vendor" : "Activate vendor"}
                                             onClick={(event) => { event.stopPropagation(); changeStatus(vendor); }}
                                         >
-                                            <Power size={14} /> {vendor.isActive ? "Deactivate" : "Activate"}
+                                            {vendor.isActive ? "Deactivate" : "Activate"}
                                         </button>
                                     ) : (
                                         <span>—</span>

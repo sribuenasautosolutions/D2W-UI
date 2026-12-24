@@ -1,3 +1,4 @@
+import { Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getProductBatches } from "../../../services/productService";
 
@@ -141,9 +142,9 @@ function BatchSelectionModal({
                 {/* ---------- Header ---------- */}
                 <div
                     style={{
-                        background: "linear-gradient(135deg, #4f46e5 0%, #6366f1 55%, #7c3aed 100%)",
+                        background: "#f5f6f8",
                         padding: "22px 24px",
-                        color: "#ffffff",
+                        color: "#1b2430",
                         flexShrink: 0
                     }}
                 >
@@ -153,7 +154,7 @@ function BatchSelectionModal({
                                 width: "34px",
                                 height: "34px",
                                 borderRadius: "10px",
-                                background: "rgba(255,255,255,0.18)",
+                                background: "#e6f0fa",
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "center",
@@ -161,10 +162,10 @@ function BatchSelectionModal({
                                 flexShrink: 0
                             }}
                         >
-                            📦
+                            <Package size={22} aria-hidden="true" />
                         </div>
                         <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: "11px", fontWeight: 600, letterSpacing: "0.06em", opacity: 0.85, textTransform: "uppercase" }}>
+                            <div style={{ fontSize: "11px", fontWeight: 600, letterSpacing: "0.06em", opacity: 0.85, textTransform: "none" }}>
                                 Select Batch
                             </div>
                             <h3
@@ -220,11 +221,11 @@ function BatchSelectionModal({
                                     gap: "12px",
                                     padding: "14px",
                                     borderRadius: "12px",
-                                    border: selected ? "2px solid #6366f1" : "2px solid #e2e8f0",
-                                    background: selected ? "#eef2ff" : "#ffffff",
+                                    border: selected ? "2px solid #0b62a8" : "2px solid #e2e8f0",
+                                    background: selected ? "#e6f0fa" : "#ffffff",
                                     cursor: outOfStock ? "not-allowed" : "pointer",
                                     opacity: outOfStock ? 0.55 : 1,
-                                    boxShadow: selected ? "0 2px 10px rgba(99,102,241,0.18)" : "none",
+                                    boxShadow: selected ? "0 2px 10px rgba(11,98,168,0.18)" : "none",
                                     transition: "all 0.15s ease"
                                 }}
                             >
@@ -244,7 +245,7 @@ function BatchSelectionModal({
                                     style={{
                                         width: "17px",
                                         height: "17px",
-                                        accentColor: "#6366f1",
+                                        accentColor: "#0b62a8",
                                         flexShrink: 0
                                     }}
 
@@ -354,13 +355,13 @@ function BatchSelectionModal({
                             borderRadius: "9px",
                             border: "none",
                             background: (!selectedBatch || isOutOfStock(selectedBatch?.availableQuantity ?? 0))
-                                ? "#c7d2fe"
-                                : "linear-gradient(135deg, #4f46e5, #6366f1)",
+                                ? "#a9c6e0"
+                                : "#0b62a8",
                             color: "#ffffff",
                             fontSize: "13.5px",
                             fontWeight: 700,
                             cursor: (!selectedBatch || isOutOfStock(selectedBatch?.availableQuantity ?? 0)) ? "not-allowed" : "pointer",
-                            boxShadow: (!selectedBatch || isOutOfStock(selectedBatch?.availableQuantity ?? 0)) ? "none" : "0 4px 12px rgba(79,70,229,0.35)"
+                            boxShadow: (!selectedBatch || isOutOfStock(selectedBatch?.availableQuantity ?? 0)) ? "none" : "none"
                         }}
 
                     >

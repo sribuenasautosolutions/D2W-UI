@@ -30,12 +30,12 @@
 }
 
 .product-back-button {
-    background: #2563eb;
+    background: #0b62a8;
     color: #ffffff;
 }
 
 .product-back-button:hover {
-    background: #1d4ed8;
+    background: #0b62a8;
 }
 
 .product-close-button {
@@ -91,7 +91,7 @@
     color: #64748b;
     font-size: 12px;
     font-weight: 600;
-    text-transform: uppercase;
+    text-transform: none;
     letter-spacing: 0.4px;
 }
 
@@ -133,7 +133,7 @@
     font-size: 10px;
     font-weight: 600;
     color: #64748b;
-    text-transform: uppercase;
+    text-transform: none;
     letter-spacing: 0.2px;
 }
 
@@ -194,20 +194,20 @@
 /* VIEW COMPATIBLE VEHICLES */
 
 .view-compatibility-button {
-    background: #eff6ff;
-    color: #2563eb;
-    border: 1px solid #bfdbfe;
+    background: #f0f2f5;
+    color: #0b62a8;
+    border: 1px solid #c6ccd5;
 }
 
 .view-compatibility-button:hover {
-    background: #dbeafe;
+    background: #e6f0fa;
     border-color: #93c5fd;
 }
 
 /* ADD TO CART */
 
 .add-to-cart-button {
-    background: #111827;
+    background: var(--c-primary);
     color: #ffffff;
 }
 

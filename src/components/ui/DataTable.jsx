@@ -4,6 +4,7 @@ import { EmptyState, ErrorState, TableSkeleton } from "./StateViews";
 /**
  * columns: [{ key, header, render?(row, index), align?: "right" }]
  * Shows a skeleton, then error, then the empty message, then the rows. Scrolls sideways on small screens.
+ * `stack`: on phones every row becomes a small card, with the column name before each value.
  * `keepRows`: while reloading, keep the old rows (dimmed) instead of the skeleton. Use it only when the
  * old rows may stay visible, such as paging or filtering, never after the store or account changes.
  */
@@ -18,6 +19,7 @@ export default function DataTable({
     onRowClick,
     label,
     keepRows = false,
+    stack = false,
     footer,
 }) {
     const refreshing = loading && keepRows && rows.length > 0;
@@ -29,7 +31,7 @@ export default function DataTable({
 
     return (
         <div className={refreshing ? "ui-table-wrap ui-table-wrap--busy" : "ui-table-wrap"} aria-busy={refreshing || undefined}>
-            <table className="ui-table" aria-label={label}>
+            <table className={stack ? "ui-table ui-table--stack" : "ui-table"} aria-label={label}>
                 <thead>
                     <tr>
                         {columns.map((column) => (
@@ -55,7 +57,7 @@ export default function DataTable({
                             }
                         >
                             {columns.map((column) => (
-                                <td key={column.key} className={alignClass(column)}>
+                                <td key={column.key} className={alignClass(column)} data-label={stack && column.header ? column.header : undefined}>
                                     {column.render ? column.render(row, index) : (row[column.key] ?? "—")}
                                 </td>
                             ))}
