@@ -17,6 +17,10 @@
 
 /* Page wrapper & Toolbar */
 .invoice-page {
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   min-height: 100vh;
   background: #f4f4f4;
   padding: 24px 16px 40px;
