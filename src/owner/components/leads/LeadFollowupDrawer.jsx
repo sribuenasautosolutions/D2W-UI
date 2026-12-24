@@ -1,3 +1,4 @@
+import { formatDate } from "../../../utils/formatDate";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { X, Trash2, Download, Plus, Pencil, Check, RotateCcw } from "lucide-react";
 
@@ -824,7 +825,7 @@ if (colTableStyle) {
                         </td>
                         <td className="lpt-td">{item.selectedVendorName || "—"}</td>
                         <td className="lpt-td">{(item.availabilityStatus || "—").replaceAll("_", " ")}</td>
-                        <td className="lpt-td">{item.estimatedAvailabilityDate || "—"}</td>
+                        <td className="lpt-td">{formatDate(item.estimatedAvailabilityDate)}</td>
                         <td className="lpt-td lpt-col-action">
                           {canProcure && (
                             <button

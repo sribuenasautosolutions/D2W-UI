@@ -1,3 +1,4 @@
+import { formatDateTime as dateTime } from "../../../utils/formatDate";
 import { useEffect, useMemo, useState } from "react";
 import { CirclePlus, Clock3, PackagePlus, Search, Send, Trash2, Warehouse } from "lucide-react";
 import { useAuth } from "../../../auth/AuthContext";
@@ -10,11 +11,6 @@ import {
 
 function statusLabel(status) {
   return String(status || "SUBMITTED").replaceAll("_", " ");
-}
-
-function dateTime(value) {
-  if (!value) return "-";
-  return new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 }
 
 function emptyRequestRow() {
@@ -195,13 +191,13 @@ export default function D2WStockRequestSection() {
       .d2w-request-table tbody tr:hover { background: #F8FBFF; }
       .d2w-submit:disabled { opacity: .55; cursor: not-allowed !important; }
     `}</style>
-    <div style={warehouseRoute?.configured ? S.infoBar : S.routeError}><Warehouse size={20} /><div className="d2w-info-copy"><strong>{warehouseRoute?.configured ? `Source: ${warehouseRoute.warehouseName}` : "D2W warehouse is not configured"}</strong><span>{warehouseRoute?.configured ? `${warehouseRoute.warehouseCode} · Enter part number, part name, brand and quantity.` : "Super Admin must create and activate a WAREHOUSE location in Store Management before requests can be submitted."}</span></div></div>
+    <div style={warehouseRoute?.configured ? S.infoBar : S.routeError}><Warehouse size={20} /><div className="d2w-info-copy"><strong>{warehouseRoute?.configured ? `Source: ${warehouseRoute.warehouseName}` : "No D2W warehouse yet"}</strong><span>{warehouseRoute?.configured ? `${warehouseRoute.warehouseCode} · Enter part number, part name, brand and quantity.` : "The platform owner must add a warehouse before you can send a request."}</span></div></div>
 
     <div style={S.requestPanel}>
       <div style={S.panelHeader}><div><h2 style={S.h2}>Create D2W Stock Request</h2><p style={S.sub}>Enter known or new parts. D2W can map a new part during review.</p></div><div style={S.headerActions}><button type="button" style={S.manualButton} disabled={!storeId || !warehouseRoute?.configured} onClick={() => setItems((current) => [...current, emptyRequestRow()])}><CirclePlus size={15} /> Add Manual Item</button>{isSuperAdmin ? <select style={S.storeSelect} value={storeId} onChange={(event) => { if (event.target.value && event.target.value !== storeId) switchActiveStore?.(Number(event.target.value)).catch(() => {}); }}><option value="">Select store</option>{stores.map((store) => <option key={store.id} value={store.id}>{store.storeName}</option>)}</select> : <span style={S.storeBadge}>{activeStoreName || "Select a store"}</span>}</div></div>
 
       <div style={S.searchArea}>
-        <div className="d2w-product-search" style={S.searchBox}><Search size={17} /><input value={query} disabled={!storeId || !warehouseRoute?.configured} onChange={(event) => setQuery(event.target.value)} placeholder={!warehouseRoute?.configured ? "Configure D2W warehouse first" : storeId ? "Optional: search existing catalogue product..." : "Select a store first"} /></div>
+        <div className="d2w-product-search" style={S.searchBox}><Search size={17} /><input value={query} disabled={!storeId || !warehouseRoute?.configured} onChange={(event) => setQuery(event.target.value)} placeholder={!warehouseRoute?.configured ? "Add a D2W warehouse first" : storeId ? "Optional: search existing catalogue product..." : "Select a store first"} /></div>
         {query.trim().length >= 2 && <div style={S.suggestions}>
           {searching && <div style={S.suggestionMessage}>Searching products...</div>}
           {!searching && suggestions.map((product) => <button className="d2w-product-suggestion" type="button" key={product.id} style={S.suggestion} onClick={() => addProduct(product)}><span><strong>{product.itemName}</strong><small>{product.partNumber} · {product.brandName || "No brand"}</small></span><span style={S.stockText}>Store stock: {product.quantity ?? 0}</span></button>)}
@@ -239,8 +235,8 @@ const S = {
   h2: { margin: 0, fontSize: 17, color: "#0F172A" },
   sub: { margin: "4px 0 0", color: "#64748B", fontSize: 12 },
   storeSelect: { height: 38, minWidth: 210, padding: "0 10px", border: "1px solid #CBD5E1", borderRadius: 5, background: "#FFF" },
-  storeBadge: { padding: "9px 12px", borderRadius: 5, background: "#EFF6FF", color: "#1D4ED8", fontSize: 12, fontWeight: 800 },
-  manualButton: { height: 38, padding: "0 11px", border: "1px solid #BFDBFE", borderRadius: 5, background: "#EFF6FF", color: "#1D4ED8", display: "flex", alignItems: "center", gap: 6, fontWeight: 800, cursor: "pointer" },
+  storeBadge: { padding: "9px 12px", borderRadius: 5, background: "#f0f2f5", color: "#0b62a8", fontSize: 12, fontWeight: 800 },
+  manualButton: { height: 38, padding: "0 11px", border: "1px solid #c6ccd5", borderRadius: 5, background: "#f0f2f5", color: "#0b62a8", display: "flex", alignItems: "center", gap: 6, fontWeight: 800, cursor: "pointer" },
   searchArea: { position: "relative", width: "min(680px, 100%)", zIndex: 5 },
   searchBox: { height: 40, padding: "0 11px", display: "flex", alignItems: "center", gap: 8, border: "1px solid #CBD5E1", borderRadius: 6, background: "#FFF" },
   suggestions: { position: "absolute", top: 44, left: 0, right: 0, maxHeight: 300, overflowY: "auto", padding: 5, border: "1px solid #CBD5E1", borderRadius: 6, background: "#FFF", boxShadow: "0 14px 30px rgba(15,23,42,.16)" },
@@ -257,10 +253,10 @@ const S = {
   empty: { padding: 28, color: "#64748B", textAlign: "center" },
   submitBar: { display: "flex", justifyContent: "space-between", gap: 10 },
   remarksInput: { flex: 1, height: 40, padding: "0 11px", border: "1px solid #CBD5E1", borderRadius: 5 },
-  submitButton: { height: 40, padding: "0 15px", border: 0, borderRadius: 5, background: "#2563EB", color: "#FFF", display: "flex", alignItems: "center", gap: 7, fontWeight: 800, cursor: "pointer" },
+  submitButton: { height: 40, padding: "0 15px", border: 0, borderRadius: 5, background: "#0b62a8", color: "#FFF", display: "flex", alignItems: "center", gap: 7, fontWeight: 800, cursor: "pointer" },
   error: { padding: "10px 12px", borderRadius: 5, background: "#FEF2F2", color: "#B91C1C", fontSize: 12 },
   success: { padding: "10px 12px", borderRadius: 5, background: "#F0FDF4", color: "#15803D", fontSize: 12 },
-  detailsSummary: { color: "#1D4ED8", cursor: "pointer", fontWeight: 700 },
+  detailsSummary: { color: "#0b62a8", cursor: "pointer", fontWeight: 700 },
   itemList: { display: "grid", gap: 4, minWidth: 230, marginTop: 7, color: "#475569" },
-  status: { padding: "4px 8px", borderRadius: 12, background: "#EFF6FF", color: "#1D4ED8", fontSize: 10.5, fontWeight: 900, whiteSpace: "nowrap" },
+  status: { padding: "4px 8px", borderRadius: 12, background: "#f0f2f5", color: "#0b62a8", fontSize: 10.5, fontWeight: 900, whiteSpace: "nowrap" },
 };

@@ -1,4 +1,5 @@
 import apiclient from "./apiclient";
+import { saleKeyConfig } from "../utils/saleKey";
 
 /**
  * Order API client.
@@ -27,10 +28,11 @@ import apiclient from "./apiclient";
  *     items: [{ productId, quantity, discountPercentage, gstType }],
  *     storeId: number
  *   }
+ * @param {string} [saleKey] - the bill's key; a repeated save with it returns the first order
  * @returns {Promise<number>} the new orderId
  */
-export const placeOrder = async (orderRequestDTO) => {
-  const response = await apiclient.post("/orders", orderRequestDTO);
+export const placeOrder = async (orderRequestDTO, saleKey) => {
+  const response = await apiclient.post("/orders", orderRequestDTO, saleKeyConfig(saleKey));
   return response.data;
 };
 

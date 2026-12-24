@@ -541,21 +541,23 @@
 
 .stock-main-table {
   width: 100%;
-  min-width: 760px;
+  min-width: 1080px;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 13px;
 }
+.stock-main-table:has(col:nth-child(10)) { min-width: 1210px; }
 
-.stock-main-table col:nth-child(1) { width: 12%; }
-.stock-main-table col:nth-child(2) { width: 18%; }
-.stock-main-table col:nth-child(3) { width: 10%; }
-.stock-main-table col:nth-child(4) { width: 8%;  }
-.stock-main-table col:nth-child(5) { width: 6%; }
-.stock-main-table col:nth-child(6) { width: 10%; }
-.stock-main-table col:nth-child(7) { width: 10%; }
-.stock-main-table col:nth-child(8) { width: 8%; }
-.stock-main-table col:nth-child(9):not(:last-child) { width: 10%; }
+.stock-main-table col:nth-child(1) { width: 125px; }
+.stock-main-table col:nth-child(2) { width: 165px; }
+.stock-main-table col:nth-child(3) { width: 125px; }
+.stock-main-table col:nth-child(4) { width: 85px; }
+.stock-main-table col:nth-child(5) { width: 90px; }
+.stock-main-table col:nth-child(6) { width: 125px; }
+.stock-main-table col:nth-child(7) { width: 115px; }
+.stock-main-table col:nth-child(8) { width: 120px; }
+.stock-main-table col:nth-child(9):not(:last-child) { width: 130px; }
+.stock-main-table col:last-child { width: 130px; }
 
 .stock-main-table th {
   position: sticky;

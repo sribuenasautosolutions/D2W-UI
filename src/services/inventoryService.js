@@ -20,7 +20,7 @@ export const getInventoryItems = async (storeId) => {
     ? `/store-inventory/store/${storeId}/paged`
    : `/store-inventory/paged`;
 
-  const response = await api.get(url);
+  const response = await api.get(url, { params: { size: 500 } });
   return response.data;
 };
 

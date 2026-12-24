@@ -1,3 +1,4 @@
+import { formatDateTime as formatDate } from "../../../utils/formatDate";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, FilterX, History, Search } from "lucide-react";
 import { getActiveStoresCached } from "../../../services/storeService";
@@ -6,19 +7,15 @@ import { getInventoryTransactionsPage } from "../../../services/inventoryTransac
 
 const transactionTypes = ["STOCK_IN", "STOCK_OUT", "SALE", "RETURN", "ADJUSTMENT", "DAMAGED"];
 
-function formatDate(value) {
-  if (!value) return "—";
-  return new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "medium", timeStyle: "short",
-  }).format(new Date(value));
-}
-
 export default function InventoryTransactionsSection() {
-  const { user, hasPlatformStoreReach } = useAuth();
+  const { user, hasPlatformStoreReach, activeStoreId } = useAuth();
   const isPlatformAdmin = user?.platformOwner === true || hasPlatformStoreReach;
 
   const [stores, setStores] = useState([]);
-  const [storeId, setStoreId] = useState("");
+  // Starts with the store that is open, and goes back to it when another store is opened.
+  const [picked, setPicked] = useState(null);
+  const storeId = picked?.openStore === activeStoreId ? picked.id : String(activeStoreId ?? "");
+  const setStoreId = (id) => setPicked({ openStore: activeStoreId, id });
   const [searchText, setSearchText] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [type, setType] = useState("");
@@ -114,13 +111,13 @@ export default function InventoryTransactionsSection() {
 }
 
 function TransactionBadge({ type }) {
-  const colors = type === "STOCK_IN" || type === "RETURN" ? ["#DCFCE7", "#15803D"] : type === "SALE" || type === "STOCK_OUT" ? ["#FEF3C7", "#B45309"] : type === "DAMAGED" ? ["#FEE2E2", "#B91C1C"] : ["#DBEAFE", "#1D4ED8"];
+  const colors = type === "STOCK_IN" || type === "RETURN" ? ["#DCFCE7", "#15803D"] : type === "SALE" || type === "STOCK_OUT" ? ["#FEF3C7", "#B45309"] : type === "DAMAGED" ? ["#FEE2E2", "#B91C1C"] : ["#e6f0fa", "#0b62a8"];
   return <span style={{ ...S.badge, background: colors[0], color: colors[1] }}>{type?.replaceAll("_", " ")}</span>;
 }
 
 const S = {
-  page: { display: "grid", gap: 12 }, header: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14 }, heading: { display: "flex", alignItems: "center", gap: 10 }, icon: { width: 36, height: 36, display: "grid", placeItems: "center", borderRadius: 6, background: "#EFF6FF", color: "#2563EB" }, title: { margin: 0, fontSize: 17, color: "#0F172A" }, subtitle: { margin: "3px 0 0", fontSize: 12, color: "#64748B" }, total: { minWidth: 120, padding: "7px 10px", border: "1px solid #E2E8F0", borderRadius: 6, background: "#FFF", display: "grid", gap: 2, color: "#64748B", fontSize: 10 },
-  filters: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: 10, border: "1px solid #E2E8F0", borderRadius: 7, background: "#FFF" }, searchWrap: { flex: "1 1 300px", height: 36, display: "flex", alignItems: "center", gap: 7, paddingLeft: 9, border: "1px solid #CBD5E1", borderRadius: 5, overflow: "hidden" }, searchInput: { flex: 1, minWidth: 0, border: 0, outline: 0, fontSize: 12 }, searchButton: { alignSelf: "stretch", padding: "0 12px", border: 0, borderLeft: "1px solid #DBEAFE", background: "#EFF6FF", color: "#1D4ED8", fontWeight: 700, cursor: "pointer" }, select: { height: 36, minWidth: 150, padding: "0 8px", border: "1px solid #CBD5E1", borderRadius: 5, background: "#FFF", fontSize: 11.5 }, dateField: { height: 36, padding: "0 7px", display: "flex", alignItems: "center", gap: 5, border: "1px solid #CBD5E1", borderRadius: 5, color: "#64748B", fontSize: 10 }, clearButton: { height: 36, padding: "0 10px", display: "flex", alignItems: "center", gap: 6, border: "1px solid #E2E8F0", borderRadius: 5, background: "#F8FAFC", color: "#475569", cursor: "pointer" },
+  page: { display: "grid", gap: 12 }, header: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14 }, heading: { display: "flex", alignItems: "center", gap: 10 }, icon: { width: 36, height: 36, display: "grid", placeItems: "center", borderRadius: 6, background: "#f0f2f5", color: "#0b62a8" }, title: { margin: 0, fontSize: 17, color: "#0F172A" }, subtitle: { margin: "3px 0 0", fontSize: 12, color: "#64748B" }, total: { minWidth: 120, padding: "7px 10px", border: "1px solid #E2E8F0", borderRadius: 6, background: "#FFF", display: "grid", gap: 2, color: "#64748B", fontSize: 10 },
+  filters: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: 10, border: "1px solid #E2E8F0", borderRadius: 7, background: "#FFF" }, searchWrap: { flex: "1 1 300px", height: 36, display: "flex", alignItems: "center", gap: 7, paddingLeft: 9, border: "1px solid #CBD5E1", borderRadius: 5, overflow: "hidden" }, searchInput: { flex: 1, minWidth: 0, border: 0, outline: 0, fontSize: 12 }, searchButton: { alignSelf: "stretch", padding: "0 12px", border: 0, borderLeft: "1px solid #e6f0fa", background: "#f0f2f5", color: "#0b62a8", fontWeight: 700, cursor: "pointer" }, select: { height: 36, minWidth: 150, padding: "0 8px", border: "1px solid #CBD5E1", borderRadius: 5, background: "#FFF", fontSize: 11.5 }, dateField: { height: 36, padding: "0 7px", display: "flex", alignItems: "center", gap: 5, border: "1px solid #CBD5E1", borderRadius: 5, color: "#64748B", fontSize: 10 }, clearButton: { height: 36, padding: "0 10px", display: "flex", alignItems: "center", gap: 6, border: "1px solid #E2E8F0", borderRadius: 5, background: "#F8FAFC", color: "#475569", cursor: "pointer" },
   tableWrap: { minHeight: "calc(100vh - 385px)", overflow: "auto", border: "1px solid #E2E8F0", borderRadius: 7, background: "#FFF" }, table: { width: "100%", minWidth: 850, borderCollapse: "collapse", fontSize: 12 }, th: { position: "sticky", top: 0, zIndex: 1, padding: "10px 12px", borderBottom: "1px solid #CBD5E1", background: "#F8FAFC", color: "#64748B", textAlign: "left", fontSize: 10, textTransform: "uppercase" }, td: { padding: "11px 12px", borderBottom: "1px solid #F1F5F9", color: "#0F172A" }, row: { background: "#FFF" }, empty: { height: 180, textAlign: "center", color: "#64748B" }, badge: { display: "inline-flex", padding: "4px 7px", borderRadius: 4, fontSize: 9.5, fontWeight: 800, whiteSpace: "nowrap" },
-  pagination: { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }, range: { marginRight: "auto", color: "#64748B", fontSize: 11 }, pageSize: { height: 32, border: "1px solid #CBD5E1", borderRadius: 5, background: "#FFF", fontSize: 11 }, pageButton: { width: 32, height: 32, display: "grid", placeItems: "center", border: "1px solid #CBD5E1", borderRadius: 5, background: "#FFF", color: "#475569", cursor: "pointer" }, activePage: { width: 32, height: 32, display: "grid", placeItems: "center", border: "1px solid #2563EB", borderRadius: 5, background: "#2563EB", color: "#FFF", fontWeight: 800, cursor: "pointer" }, error: { padding: 10, border: "1px solid #FECACA", borderRadius: 5, background: "#FEF2F2", color: "#B91C1C", fontSize: 12 },
+  pagination: { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }, range: { marginRight: "auto", color: "#64748B", fontSize: 11 }, pageSize: { height: 32, border: "1px solid #CBD5E1", borderRadius: 5, background: "#FFF", fontSize: 11 }, pageButton: { width: 32, height: 32, display: "grid", placeItems: "center", border: "1px solid #CBD5E1", borderRadius: 5, background: "#FFF", color: "#475569", cursor: "pointer" }, activePage: { width: 32, height: 32, display: "grid", placeItems: "center", border: "1px solid #0b62a8", borderRadius: 5, background: "#0b62a8", color: "#FFF", fontWeight: 800, cursor: "pointer" }, error: { padding: 10, border: "1px solid #FECACA", borderRadius: 5, background: "#FEF2F2", color: "#B91C1C", fontSize: 12 },
 };

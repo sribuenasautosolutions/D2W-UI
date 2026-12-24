@@ -1,3 +1,5 @@
+import { displayBillStatus } from "../../../utils/vendorBillStatus";
+import { formatDate } from "../../../utils/formatDate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, CirclePlus, Download, Filter,
@@ -55,16 +57,6 @@ function formatMoney(value) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency", currency: "INR", maximumFractionDigits: 2,
   }).format(Number(value || 0));
-}
-
-function formatDate(value) {
-  if (!value) return "—";
-  const [y, m, d] = String(value).slice(0, 10).split("-");
-  return y && m && d ? `${d}/${m}/${y}` : value;
-}
-
-function displayBillStatus(bill) {
-  return bill?.status === "DRAFT" ? "DRAFT" : (bill?.paymentStatus || "UNPAID");
 }
 
 function sortLabel(mode) {

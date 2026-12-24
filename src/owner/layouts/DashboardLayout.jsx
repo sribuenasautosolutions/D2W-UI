@@ -12,8 +12,10 @@ function DashboardLayout({ children }) {
         <div className="dashboard-layout-root">
             <GlobalSidebar />
             <div className="dashboard-content-wrap">
-                <OwnerStoreBar />
-                <TopBar />
+                <div className="top-row">
+                    <OwnerStoreBar />
+                    <TopBar />
+                </div>
                 <main className="dashboard-main">
                     {/* A page that throws shows a recoverable message here; the sidebar stays usable. */}
                     <AppErrorBoundary>

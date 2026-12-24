@@ -1,3 +1,4 @@
+import { formatDate, formatTime } from "../../../utils/formatDate";
 import { useCallback, useState } from "react";
 import { Building2, ShieldCheck, SlidersHorizontal, Store, UserRound } from "lucide-react";
 import Button from "../../../components/ui/Button";
@@ -7,8 +8,7 @@ import { describe, nameOf } from "./activityText";
 import useLoad from "./useLoad";
 
 const PAGE_SIZE = 20;
-const dayName = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-const timeName = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" });
+const dayName = new Intl.DateTimeFormat("en-IN", { weekday: "long" });
 
 /** Icon and colour by what was changed. */
 function lookOf(operation = "") {
@@ -33,9 +33,9 @@ export default function OrganizationActivity({ organizationId, organizationName 
     const days = [];
     data.content.forEach((entry) => {
         const at = new Date(entry.createdAt);
-        const label = Number.isNaN(at.getTime()) ? "Earlier" : dayName.format(at);
+        const label = Number.isNaN(at.getTime()) ? "Earlier" : `${dayName.format(at)}, ${formatDate(at)}`;
         if (days.at(-1)?.label !== label) days.push({ label, rows: [] });
-        days.at(-1).rows.push({ ...entry, time: Number.isNaN(at.getTime()) ? "" : timeName.format(at) });
+        days.at(-1).rows.push({ ...entry, time: formatTime(at) });
     });
 
     return (

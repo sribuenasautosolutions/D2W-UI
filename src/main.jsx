@@ -7,6 +7,8 @@ import "./styles/tailwind.css";
 import { Toaster } from "react-hot-toast";     
 
 import App from "./App";
+import "./styles/simple.css";
+import "./styles/pages.css";
 import AppErrorBoundary from "./components/AppErrorBoundary";
 import { reloadOnceForStaleChunks } from "./utils/chunkReload";
 

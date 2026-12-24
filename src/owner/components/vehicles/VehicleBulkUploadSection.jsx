@@ -1,3 +1,4 @@
+import { formatDateTime } from "../../../utils/formatDate";
 import { useState } from "react";
 import api from "../../../services/api";
 import { showToast } from "./VehicleToast";
@@ -18,23 +19,26 @@ function VehicleBulkUploadSection({ onGoToTab }) {
     const BULK_UPLOAD_COLUMNS = [
         { name: "Make", required: true, example: "Toyota" },
         { name: "Model", required: true, example: "Corolla" },
-        { name: "GenerationName", required: true, example: "Twelfth Generation" },
-        { name: "GenerationNumber", required: true, example: "E210" },
-        { name: "StartYear", required: true, example: "2019" },
+        { name: "GenerationName", required: false, example: "Twelfth Generation" },
+        { name: "GenerationNumber", required: false, example: "E210" },
+        { name: "StartYear", required: false, example: "2019" },
         { name: "EndYear", required: false, example: "2024" },
         { name: "Facelift", required: false, example: "Yes / No" },
         { name: "BodyType", required: false, example: "Sedan" },
-        { name: "VariantName", required: true, example: "GLi" },
-        { name: "EngineCode", required: true, example: "2ZR-FE" },
-        { name: "FuelType", required: true, example: "Petrol" },
-        { name: "Transmission", required: true, example: "Automatic" },
+        { name: "VariantName", required: false, example: "GLi" },
+        { name: "EngineCode", required: false, example: "2ZR-FE" },
+        { name: "FuelType", required: false, example: "Petrol" },
+        { name: "Transmission", required: false, example: "Automatic" },
         { name: "ChassisCode", required: false, example: "E210-AABDKW" },
-        { name: "Region", required: true, example: "Global" },
-        { name: "EngineCapacity", required: true, example: "1798cc" },
+        { name: "Region", required: false, example: "Global" },
+        { name: "EngineCapacity", required: false, example: "1798cc" },
         { name: "Doors", required: false, example: "4" },
-        { name: "EngineType", required: false, example: "Inline-4" },
         { name: "EmissionStandard", required: false, example: "Euro 6" },
         { name: "VinPrefix", required: false, example: "JTD" },
+        { name: "VariantType", required: false, example: "TYPE 1" },
+        { name: "StartMonth", required: false, example: "1 to 12" },
+        { name: "EndMonth", required: false, example: "1 to 12" },
+        { name: "EnginePowerHP", required: false, example: "138" },
     ];
 
     const uploadFile = async () => {
@@ -62,7 +66,7 @@ function VehicleBulkUploadSection({ onGoToTab }) {
             setHistory((prev) => [
                 {
                     name: file.name,
-                    when: new Date().toLocaleString(),
+                    when: formatDateTime(new Date()),
                     total: uploadResult?.totalRows,
                     success: uploadResult?.successRows,
                     skipped: uploadResult?.skippedRows,
@@ -269,7 +273,8 @@ function VehicleBulkUploadSection({ onGoToTab }) {
                         <h4><ClipboardList size={16} aria-hidden="true" /> Before you upload</h4>
                         <ul>
                             <li>Download the template below — row 2 is a filled-in sample row showing the exact format, row 1 is the header</li>
-                            <li>File must be a single .xlsx spreadsheet</li>
+                            <li>Only Make and Model are required. Leave a cell empty when you do not know the value</li>
+                            <li>File must be a single .xlsx spreadsheet. Older files with 18 columns still work</li>
                             <li>One row per make, model, generation, and variant combination</li>
                             <li>Existing Make/Model/Generation records are matched and reused, not duplicated — only the Variant is new per row</li>
                             <li>Every problem on a row is reported together, so a row with 3 issues shows all 3, not just the first</li>
@@ -289,7 +294,7 @@ function VehicleBulkUploadSection({ onGoToTab }) {
                             style={{ marginTop: 10, fontSize: 12.5 }}
                             onClick={() => setShowColumnReference((prev) => !prev)}
                         >
-                            {showColumnReference ? "Hide column reference" : "Show column reference (19 columns)"}
+                            {showColumnReference ? "Hide column reference" : `Show column reference (${BULK_UPLOAD_COLUMNS.length} columns)`}
                         </button>
 
                         {showColumnReference && (

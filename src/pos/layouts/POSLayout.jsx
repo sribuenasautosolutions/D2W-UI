@@ -1,10 +1,11 @@
+import { priceGstNote } from "../../utils/priceGst";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Car, ChevronDown, MapPin, ShoppingCart } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../../auth/AuthContext";
 import { resolveWorkspaceHome } from "../../utils/navigationResolver";
-import d2wLogo from "./d2w-logo.png";
+import d2wLogo from "../../assets/logo.png";
 import "./POSLayout.css";
 
 function POSLayout({
@@ -118,6 +119,9 @@ function POSLayout({
         stores.find(
             (s) => String(s.id) === String(selectedStoreId)
         )?.storeName;
+
+    // The open store, not the store saved at sign-in: a person can work in several stores.
+    const activeStoreName = (accessibleStores || []).find((s) => String(s.id) === String(activeStoreId))?.storeName;
 
     const totalQuantity = cartItems.reduce(
         (sum, item) => sum + Number(item.quantity || 0),
@@ -273,12 +277,11 @@ function POSLayout({
                             )}
                         </div>
                     ) : (
-                        authUser?.storeName && (
+                        activeStoreName && (
                             <span className="store-badge">
                                 <MapPin size={14} />
 
-                                {authUser.storeName ||
-                                    "Assigned store"}
+                                {activeStoreName}
                             </span>
                         )
                     )}
@@ -350,8 +353,8 @@ function POSLayout({
                                         <div className="profile-role">
                                             {authUser?.role || ""}
 
-                                            {authUser?.storeName
-                                                ? ` · ${authUser.storeName}`
+                                            {activeStoreName
+                                                ? ` · ${activeStoreName}`
                                                 : ""}
                                         </div>
                                     </div>
@@ -408,7 +411,7 @@ function POSLayout({
 
                     <div className="cart-header">
                         <span className="cart-title">
-                            🛒 Cart ({cartItems.length})
+                            Cart ({cartItems.length})
                         </span>
 
                         {cartItems.length > 0 && (
@@ -478,7 +481,8 @@ function POSLayout({
                                                 item.sellingPrice || 0
                                             ).toFixed(2)}
                                             {" / "}
-                                            {item.stockUnit || "PCS"}
+                                            {item.stockUnit || "PCS"}{" "}
+                                            <small>{priceGstNote(item)}</small>
                                         </div>
 
                                     </div>

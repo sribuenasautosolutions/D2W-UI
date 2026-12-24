@@ -1,34 +1,15 @@
+import { billStatusTone, displayBillStatus } from "../../../utils/vendorBillStatus";
+import { formatDate, formatDateTime } from "../../../utils/formatDate";
 import { useEffect, useRef } from "react";
 import { ArrowLeft, PackageCheck, Pencil, Printer } from "lucide-react";
 import { useInvoiceTheme, SaleDocumentSheet } from "../../../components/InvoiceThemeSwitch";
 import { printDisplayedInvoice } from "../../../pos/utils/printInvoice";
 import "../../../pos/pages/InvoicePage.css";
 
-import d2wLogo from "../../../assets/deals2wheels-logo100.png";
-
 function formatMoney(value) {
   return Number(value || 0).toLocaleString("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  });
-}
-
-function formatDate(value) {
-  if (!value) return "—";
-  const [year, month, day] = String(value).slice(0, 10).split("-");
-  return year && month && day ? `${day}/${month}/${year}` : value;
-}
-
-function formatDateTime(value) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
   });
 }
 
@@ -41,16 +22,8 @@ function computeLineAmount(item) {
   return qty * price;
 }
 
-function statusTone(status) {
-  const s = String(status || "").toUpperCase();
-  if (s.includes("PAID") || s.includes("COMPLETE")) return "ok";
-  if (s.includes("DRAFT") || s.includes("PARTIAL") || s.includes("PENDING")) return "warn";
-  if (s.includes("UNPAID") || s.includes("DUE") || s.includes("CANCEL")) return "danger";
-  return "neutral";
-}
-
 // Build a `doc` object compatible with SaleDocumentSheet (used for sale / charcoal / landscape themes)
-function buildPurchaseBillDoc(bill, items, logo) {
+function buildPurchaseBillDoc(bill, items) {
   const isIgst = bill.gstMode === "IGST";
 
   const docItems = items.map((item, index) => ({
@@ -129,11 +102,11 @@ function buildPurchaseBillDoc(bill, items, logo) {
       { label: "Due Date", value: formatDate(bill.dueDate) },
       {
         label: "Status",
-        value: bill.status || "—",
-        tone: statusTone(bill.status),
+        value: displayBillStatus(bill),
+        tone: billStatusTone(displayBillStatus(bill)),
       },
     ],
-    logo: bill.vendorLogoUrl || logo,
+    logo: bill.vendorLogoUrl || null,
     invoiceNumber: bill.vendorInvoiceNumber,
     showDiscount: totalDiscount > 0,
     items: docItems,
@@ -190,7 +163,7 @@ export default function VendorPurchaseInvoiceView({
     0
   );
 
-  const doc = buildPurchaseBillDoc(bill, items, d2wLogo);
+  const doc = buildPurchaseBillDoc(bill, items);
 
   const handlePrint = async () => {
     if (!invoiceSheetRef.current) return;
@@ -273,11 +246,9 @@ export default function VendorPurchaseInvoiceView({
                           </p>
                         )}
                       </div>
-                      <img
-                        className="invoice-brand-logo"
-                        src={bill.vendorLogoUrl || d2wLogo}
-                        alt={bill.vendorName || "Deals2Wheels"}
-                      />
+                      {bill.vendorLogoUrl && (
+                        <img className="invoice-brand-logo" src={bill.vendorLogoUrl} alt={bill.vendorName || "Vendor"} />
+                      )}
                     </header>
                   </td>
                 </tr>
@@ -313,8 +284,8 @@ export default function VendorPurchaseInvoiceView({
                         <div className="invoice-info-line">
                           <span>Status</span>
                           <strong>
-                            <span className={`doc-badge doc-badge--${statusTone(bill.status)}`}>
-                              {bill.status || "—"}
+                            <span className={`doc-badge doc-badge--${billStatusTone(displayBillStatus(bill))}`}>
+                              {displayBillStatus(bill)}
                             </span>
                           </strong>
                         </div>

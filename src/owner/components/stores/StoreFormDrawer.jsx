@@ -4,6 +4,7 @@ import { Check, LoaderCircle, X } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../../services/api";
 import { clearStoresCache } from "../../../services/storeService";
+import { GSTIN_ERROR, isValidGstin } from "../../../utils/gstin";
 import { STORE_FORM_CSS } from "./storeShared";
 
 const emptyStore = {
@@ -112,6 +113,12 @@ export default function StoreFormDrawer({ store, organizations = [], onClose, on
         if (isCreate && !form.organizationId) {
             setSaving(false);
             setFieldErrors({ organizationId: "Organization is required" });
+            return;
+        }
+
+        if (!isValidGstin(form.gstno)) {
+            setSaving(false);
+            setFieldErrors({ gstno: GSTIN_ERROR });
             return;
         }
 

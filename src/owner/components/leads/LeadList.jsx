@@ -53,15 +53,15 @@ const LeadWorkspaceDrawer = lazy(() => import("./LeadWorkspaceDrawer"));
    ============================================================ */
 
 const STAGES = [
-    { key: "NEW",         label: "New Leads",          Icon: UserPlus,     dotColor: "#3B82F6", bg: "#EAF3FF", border: "#D8E8FC", activeBorder: "#2563EB" },
-    { key: "PROCUREMENT", label: "Procurement",        Icon: PackageCheck, dotColor: "#A855F7", bg: "#F4EEFF", border: "#E9DEFC", activeBorder: "#9333EA" },
+    { key: "NEW",         label: "New Leads",          Icon: UserPlus,     dotColor: "#4a8fc7", bg: "#EAF3FF", border: "#D8E8FC", activeBorder: "#0b62a8" },
+    { key: "PROCUREMENT", label: "Procurement",        Icon: PackageCheck, dotColor: "#64748B", bg: "#ECEEF2", border: "#E3E6EB", activeBorder: "#9333EA" },
     { key: "FOLLOW_UP",   label: "Customer Follow-up", Icon: Phone,        dotColor: "#EAB308", bg: "#FEF7DC", border: "#F8ECC2", activeBorder: "#D97706" },
     { key: "WON",         label: "Won",                Icon: Trophy,       dotColor: "#22C55E", bg: "#E8F8EE", border: "#D0F0DC", activeBorder: "#16A34A" },
     { key: "LOST",        label: "Lost",               Icon: X,            dotColor: "#EF4444", bg: "#FDF2F2", border: "#FCE0E0", activeBorder: "#DC2626" },
 ];
 
 const KPI_DEFINITIONS = [
-    { key: "total",    label: "Total Leads",    Icon: Users,  stage: "ALL",        color: "#2563eb", bg: "#eff6ff" },
+    { key: "total",    label: "Total Leads",    Icon: Users,  stage: "ALL",        color: "#0b62a8", bg: "#f0f2f5" },
     { key: "followUp", label: "Follow-ups Due", Icon: Phone,  stage: "FOLLOW_UP",  color: "#d97706", bg: "#fef3c7" },
     { key: "won",      label: "Won Leads",      Icon: Trophy, stage: "WON",        color: "#16a34a", bg: "#dcfce7" },
     { key: "lost",     label: "Lost Leads",     Icon: X,      stage: "LOST",       color: "#dc2626", bg: "#fee2e2" },
@@ -670,7 +670,11 @@ function EditLeadModal({ lead, initialMode = "edit", canEdit = true, onClose, on
             setSelectedCustomer(saved);
             setCustomerMobile(saved?.mobileNumber || mobile);
             setCustomerName(saved?.customerName || name);
-            setCustomerMessage("New customer created.");
+            setCustomerMessage(
+                saved?.alreadyExisted
+                ? "Existing customer selected. Saved details were not changed."
+                : "New customer created."
+            );
             setCustomerModalOpen(false);
         } catch (error) {
             toast.error(

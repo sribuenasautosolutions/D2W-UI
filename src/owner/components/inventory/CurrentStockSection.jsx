@@ -1,3 +1,4 @@
+import { formatDate } from "../../../utils/formatDate";
 import { useCallback, useEffect, useRef, useState, lazy, Suspense } from "react";
 import { TableSkeleton } from "../../../components/ui/StateViews";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -1046,7 +1047,7 @@ function BatchTable({ batches }) {
           {batches.map((batch) => (
             <tr key={batch.batchId}>
               <td><strong>{display(batch.batchNumber)}</strong></td>
-              <td>{batch.receivedDate ? new Date(batch.receivedDate).toLocaleDateString("en-IN") : "-"}</td>
+              <td>{formatDate(batch.receivedDate, "-")}</td>
               <td>{display(batch.availableQuantity)}</td>
               <td>{money(batch.purchasePrice)}</td>
               <td>{money(batch.sellingPrice)}</td>
@@ -1091,7 +1092,7 @@ function SaleHistoryTable({ sales }) {
           {sales.map((sale, index) => (
             <tr key={sale.id || index}>
               <td><strong>{display(sale.remarks)}</strong></td>
-              <td>{sale.createdAt ? new Date(sale.createdAt).toLocaleDateString("en-IN") : "-"}</td>
+              <td>{formatDate(sale.createdAt, "-")}</td>
               <td>{display(sale.quantity)}</td>
               <td>{money(sale.salePrice)}</td>
               <td>{money(sale.totalAmount)}</td>

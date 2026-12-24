@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, useEffect, useRef } from "react";
+import toast from "react-hot-toast";
+import { isSaleDone, markSaleDone, newSaleKey } from "../../utils/saleKey";
 
 const CartContext = createContext();
 const sameLine = (item, inventoryId, batchId) =>
@@ -10,16 +12,76 @@ const stockLimit = (item) => {
   return values.length ? Math.min(...values) : null;
 };
 
+const storeSaleKey = (key) => {
+  if (key) localStorage.setItem("cartSaleKey", key);
+  else localStorage.removeItem("cartSaleKey");
+};
+// Reads the saved cart together with its key, so every tab that opens this cart gets the same key.
+const loadCart = () => {
+  let items = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem("cartItems") || "[]");
+    if (Array.isArray(saved)) items = saved;
+  } catch { /* unreadable cart: start empty */ }
+  if (items.length === 0) return { items, saleKey: null };
+  let saleKey = localStorage.getItem("cartSaleKey");
+  if (isSaleDone(saleKey)) return { items: [], saleKey: null };
+  if (!saleKey) storeSaleKey(saleKey = newSaleKey());
+  return { items, saleKey };
+};
+
 export const CartProvider = ({ children }) => {
-  const [cartItems, setCartItems] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("cartItems") || "[]");
-      return Array.isArray(saved) ? saved : [];
-    } catch { return []; }
-  });
+  const [initial] = useState(loadCart);
+  const [cartItems, setCartItems] = useState(initial.items);
   const cartRef = useRef(cartItems);
-  const commit = (items) => { cartRef.current = items; setCartItems(items); };
-  useEffect(() => { localStorage.setItem("cartItems", JSON.stringify(cartItems)); }, [cartItems]);
+  // One key per bill: made with the first item, saved next to the cart, dropped when the cart is
+  // emptied. A tab keeps the key of the cart it shows, even after another tab finishes that sale.
+  const saleKeyRef = useRef(initial.saleKey);
+  const getSaleKey = useCallback(() => {
+    if (!saleKeyRef.current) storeSaleKey(saleKeyRef.current = newSaleKey());
+    return saleKeyRef.current;
+  }, []);
+  const commit = (items) => {
+    if (items.length === 0) saleKeyRef.current = null;
+    else if (!saleKeyRef.current) saleKeyRef.current = newSaleKey();
+    cartRef.current = items;
+    setCartItems(items);
+  };
+  // Set when another tab sold this cart: the saved cart may already be that tab's next bill.
+  const keepSavedCart = useRef(false);
+  const [soldElsewhere, setSoldElsewhere] = useState(0);
+  const closeIfSold = useCallback(() => {
+    const saleKey = saleKeyRef.current;
+    if (!isSaleDone(saleKey)) return false;
+    keepSavedCart.current = localStorage.getItem("cartSaleKey") !== saleKey;
+    commit([]);
+    setSoldElsewhere((count) => count + 1);
+    toast.error("This sale was already completed in another tab, so this cart was cleared. Start a new sale.", { id: "sold-elsewhere", duration: 8000 });
+    return true;
+  }, []);
+  useEffect(() => {
+    // Focus covers a tab that was asleep when the other tab finished.
+    window.addEventListener("storage", closeIfSold);
+    window.addEventListener("focus", closeIfSold);
+    return () => {
+      window.removeEventListener("storage", closeIfSold);
+      window.removeEventListener("focus", closeIfSold);
+    };
+  }, [closeIfSold]);
+  // Call when the sale of a cart is saved: the other tabs showing that cart drop it.
+  const completeSale = useCallback((saleKey) => {
+    const mine = saleKeyRef.current === saleKey;
+    if (mine) commit([]);
+    markSaleDone(saleKey);
+  }, []);
+  useEffect(() => {
+    if (keepSavedCart.current) {
+      keepSavedCart.current = false;
+      return;
+    }
+    storeSaleKey(saleKeyRef.current);
+    localStorage.setItem("cartItems", JSON.stringify(cartItems));
+  }, [cartItems]);
 
   const canIncrease = useCallback((item, nextQuantity, items = cartRef.current) => {
     const limit = stockLimit(item);
@@ -57,14 +119,17 @@ export const CartProvider = ({ children }) => {
     sameLine(item, inventoryId, batchId) ? { ...item, quantity: Math.max(1, Number(item.quantity) - 1) } : item)), []);
   const removeFromCart = useCallback((inventoryId, batchId) => commit(cartRef.current.filter((item) => !sameLine(item, inventoryId, batchId))), []);
   const clearCart = useCallback(() => commit([]), []);
-  const replaceCart = useCallback((items) => commit(Array.isArray(items) ? items : []), []);
+  const replaceCart = useCallback((items, saleKey) => {
+    saleKeyRef.current = saleKey || null;
+    commit(Array.isArray(items) ? items : []);
+  }, []);
   const updateDiscount = useCallback((inventoryId, batchId, discount) => commit(cartRef.current.map((item) =>
     sameLine(item, inventoryId, batchId) ? { ...item, itemDiscount: Number(discount) } : item)), []);
 
   const value = useMemo(() => ({
     cartItems, addToCart, removeFromCart, increaseQuantity,
-    decreaseQuantity, clearCart, replaceCart, updateDiscount
-  }), [cartItems, addToCart, removeFromCart, increaseQuantity, decreaseQuantity, clearCart, replaceCart, updateDiscount]);
+    decreaseQuantity, clearCart, replaceCart, updateDiscount, getSaleKey, completeSale, closeIfSold, soldElsewhere
+  }), [cartItems, addToCart, removeFromCart, increaseQuantity, decreaseQuantity, clearCart, replaceCart, updateDiscount, getSaleKey, completeSale, closeIfSold, soldElsewhere]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 };

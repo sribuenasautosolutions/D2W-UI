@@ -23,6 +23,8 @@ const OPERATIONS = {
     PLATFORM_ADMIN_SCOPE_GRANTED: "Added to your team for this organization",
     PLATFORM_ADMIN_SCOPE_REVOKED: "No longer on your team for this organization",
     ORGANIZATION_QUOTA_UPDATED: "Limits changed",
+    ORGANIZATION_QUOTA_REQUESTED: "Higher limits requested",
+    ORGANIZATION_QUOTA_REQUEST_DECLINED: "Limit request declined",
 };
 /** Plain name of a recorded change. */
 export const nameOf = (operation) => {

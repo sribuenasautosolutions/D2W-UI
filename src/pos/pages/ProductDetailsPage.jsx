@@ -1,3 +1,4 @@
+import { priceGstNote } from "../../utils/priceGst";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getInventoryDetails, getCompatibleVehicles } from "../../services/productService";
@@ -117,7 +118,7 @@ console.log("FITMENTS LENGTH =", fitments?.length);
 
                     {/* PRICE */}
                     <h2 className="product-price">
-                        ₹{product.sellingPrice}
+                        ₹{product.sellingPrice} <small>{priceGstNote(product)}</small>
                     </h2>
 
                     {/* PRODUCT INFO */}

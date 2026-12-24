@@ -1,3 +1,4 @@
+import { Car } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import POSLayout from "../layouts/POSLayout";
 import POSVehicleSelector from "../components/vehicle/POSVehicleSelector";
@@ -10,7 +11,9 @@ import {
 import { useNavigate } from "react-router-dom";
 import { useCart } from "../../pos/context/CartContext";
 import { useAuth } from "../../auth/AuthContext";
+import toast from "react-hot-toast";
 import { readHeldPayments, writeHeldPayments } from "../utils/heldPayments";
+import { isSaleDone } from "../../utils/saleKey";
 
 function POSPage() {
     const navigate = useNavigate();
@@ -143,7 +146,16 @@ const handleSearchChange = (text) => {
     };
 
     const resumeHeldBill = (bill) => {
-        replaceCart(bill.cartItems);
+        // Bills held before keys existed use their draft id, so every tab resumes with the same key.
+        const saleKey = bill.saleKey || bill.draftId;
+        if (isSaleDone(saleKey)) {
+            const open = readHeldPayments(userKey, activeStoreId).filter((entry) => entry.draftId !== bill.draftId);
+            writeHeldPayments(userKey, activeStoreId, open);
+            setHeldBills(open);
+            toast.error("This held bill was already completed in another tab.");
+            return;
+        }
+        replaceCart(bill.cartItems, saleKey);
         localStorage.setItem("pos_active_draft_id", bill.draftId);
         navigate(`/pos/checkout?draftId=${encodeURIComponent(bill.draftId)}`);
     };
@@ -185,7 +197,7 @@ const handleSearchChange = (text) => {
             {/* SLOT 0 — Vehicle selector for sidebar */}
             <div>
                 <div style={sidebarHd}>
-                    <span style={{ fontSize: "18px" }}>🚗</span>
+                    <Car size={18} aria-hidden="true" />
                     <h3 style={sidebarTitle}>Vehicle Selection</h3>
                 </div>
                 <POSVehicleSelector
@@ -229,7 +241,7 @@ const handleSearchChange = (text) => {
                     ))}
                 </div>
 
-                <div style={{ display: "flex", justifyContent: "center", gap: "10px", marginTop: "20px" }}>
+                <div style={{ display: "flex", justifyContent: "center", gap: "10px", marginTop: "20px" }} className="pos-pager">
                     <button
                         disabled={currentPage === 1}
                         onClick={() => changePage(currentPage - 1)}
@@ -257,7 +269,7 @@ const handleSearchChange = (text) => {
                         <button key={bill.draftId || bill.orderId} onClick={() => resumeHeldBill(bill)} style={{ width: "100%", display: "flex", justifyContent: "space-between", padding: "12px", marginBottom: "8px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", cursor: "pointer" }}>
                             <span>Draft · {bill.customerName || "Customer"}</span>
                             <span>₹{Number(bill.balanceAmount ?? bill.totalAmount ?? 0).toFixed(2)}</span>
-                            <span style={{ color: "#2563eb" }}>Open cart →</span>
+                            <span style={{ color: "#0b62a8" }}>Open cart →</span>
                         </button>
                     ))}
                 </div>

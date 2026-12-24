@@ -152,7 +152,7 @@ export default function VendorBillBulkUploader({ storeId, onBack, onParsed }) {
         {file && (
           <section style={S.fileRow}>
             <div style={S.fileIdentity}>
-              <FileSpreadsheet size={20} color="#2563eb" />
+              <FileSpreadsheet size={20} color="#0b62a8" />
               <div style={S.fileMeta}>
                 <strong style={S.fileName}>{file.name}</strong>
                 <span style={S.fileDetails}>
@@ -207,8 +207,8 @@ const S = {
   copy: { margin: 0, color: "#667085", fontSize: 13, lineHeight: 1.55, maxWidth: 610 },
   sampleActions: { display: "flex", gap: 8, flexShrink: 0 },
   dropZone: { minHeight: 255, border: "1.5px dashed #c6ceda", background: "#fafbfc", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", transition: "160ms ease", borderRadius: 8 },
-  dropZoneActive: { borderColor: "#2563eb", background: "#eff6ff" },
-  uploadIcon: { width: 50, height: 50, borderRadius: 10, display: "grid", placeItems: "center", color: "#2563eb", background: "#eaf1ff", marginBottom: 13 },
+  dropZoneActive: { borderColor: "#0b62a8", background: "#f0f2f5" },
+  uploadIcon: { width: 50, height: 50, borderRadius: 10, display: "grid", placeItems: "center", color: "#0b62a8", background: "#eaf1ff", marginBottom: 13 },
   dropTitle: { margin: 0, fontSize: 16, fontWeight: 650 },
   dropCopy: { margin: "7px 0 16px", color: "#7a8599", fontSize: 12.5 },
   browseButton: { border: "1px solid #b9c6dc", background: "#fff", color: "#2256a6", borderRadius: 6, padding: "9px 17px", fontSize: 12.5, fontWeight: 600, cursor: "pointer" },
@@ -226,6 +226,6 @@ const S = {
   footer: { marginTop: 24, display: "flex", justifyContent: "flex-end", gap: 9 },
   secondaryButton: { height: 36, border: "1px solid #d5dae3", borderRadius: 6, background: "#fff", color: "#344054", padding: "0 12px", display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12, fontWeight: 600, cursor: "pointer" },
   cancelButton: { height: 38, border: "1px solid #d5dae3", borderRadius: 6, background: "#fff", color: "#344054", padding: "0 16px", fontSize: 12.5, fontWeight: 600, cursor: "pointer" },
-  primaryButton: { height: 38, border: 0, borderRadius: 6, background: "#2563eb", color: "#fff", padding: "0 17px", display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12.5, fontWeight: 650, cursor: "pointer" },
+  primaryButton: { height: 38, border: 0, borderRadius: 6, background: "#0b62a8", color: "#fff", padding: "0 17px", display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12.5, fontWeight: 650, cursor: "pointer" },
   disabled: { opacity: 0.55, cursor: "not-allowed" },
 };

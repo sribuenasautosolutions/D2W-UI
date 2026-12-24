@@ -8,12 +8,16 @@ import { createInventoryAdjustment } from "../../../services/inventoryTransactio
 const reasons = ["DAMAGED", "LOST", "PHYSICAL_COUNT", "MANUAL_CORRECTION"];
 
 export default function InventoryAdjustmentSection() {
-  const { user, hasPermission, hasPlatformStoreReach } = useAuth();
+  const { user, hasPermission, hasPlatformStoreReach, activeStoreId, accessibleStores } = useAuth();
   const isPlatformAdmin = user?.platformOwner === true || hasPlatformStoreReach;
   const canAdjust = hasPermission("INVENTORY.ADJUST");
 
   const [stores, setStores] = useState([]);
-  const [storeId, setStoreId] = useState("");
+  // Starts with the store that is open, and goes back to it when another store is opened.
+  const [picked, setPicked] = useState(null);
+  const storeId = picked?.openStore === activeStoreId ? picked.id : String(activeStoreId ?? "");
+  const setStoreId = (id) => setPicked({ openStore: activeStoreId, id });
+  const openStoreName = (accessibleStores || []).find((store) => String(store.id) === storeId)?.storeName;
   const [inventory, setInventory] = useState([]);
   const [inventoryId, setInventoryId] = useState("");
   const [adjustedQty, setAdjustedQty] = useState("");
@@ -36,8 +40,9 @@ export default function InventoryAdjustmentSection() {
       setInventory([]);
       return;
     }
+    // Never leave another store's parts on screen while this store's parts load.
+    setInventory([]);
     setLoading(true);
-    setMessage(null);
     try {
       const response = await api.get(`/store-inventory/store/${storeId}`);
       setInventory(response.data || []);
@@ -51,7 +56,6 @@ export default function InventoryAdjustmentSection() {
 
   useEffect(() => {
     // Data loading is intentionally tied to the selected store.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadInventory();
   }, [loadInventory]);
 
@@ -104,8 +108,8 @@ export default function InventoryAdjustmentSection() {
       {!canAdjust && <div style={S.error}>You don't have permission to adjust inventory (requires INVENTORY.ADJUST)</div>}
       {message && <div style={message.type === "error" ? S.error : S.success}>{message.text}</div>}
       <div style={S.form}>
-        {isPlatformAdmin && <Field label="Store"><select style={S.input} value={storeId} onChange={(e) => { setStoreId(e.target.value); setInventoryId(""); }}><option value="">Select store</option>{stores.map((store) => <option key={store.id} value={store.id}>{store.storeName}</option>)}</select></Field>}
-        {!isPlatformAdmin && <Field label="Store"><input style={S.readonly} value={storeId || "Not assigned"} readOnly /></Field>}
+        {isPlatformAdmin && <Field label="Store"><select style={S.input} value={storeId} onChange={(e) => { setStoreId(e.target.value); setInventoryId(""); setMessage(null); }}><option value="">Select store</option>{stores.map((store) => <option key={store.id} value={store.id}>{store.storeName}</option>)}</select></Field>}
+        {!isPlatformAdmin && <Field label="Store"><input style={S.readonly} value={openStoreName || (storeId ? `Store ${storeId}` : "Select a store at the top")} readOnly /></Field>}
         <Field label="Available stock item"><select style={S.input} value={inventoryId} disabled={!storeId || loading} onChange={(e) => { setInventoryId(e.target.value); const item = inventory.find((entry) => String(entry.inventoryId) === e.target.value); setAdjustedQty(item ? String(item.quantity) : ""); }}><option value="">{loading ? "Loading stock..." : "Select inventory item"}</option>{inventory.map((item) => <option key={item.inventoryId} value={item.inventoryId}>{item.itemName} | {item.partNumber} | Available: {item.quantity}</option>)}</select></Field>
         <Field label="Current quantity"><input style={S.readonly} value={selected?.quantity ?? ""} readOnly placeholder="Select stock" /></Field>
         <Field label="New physical quantity"><input style={S.input} type="number" min="0" value={adjustedQty} onChange={(e) => setAdjustedQty(e.target.value)} placeholder="0" /></Field>
@@ -122,11 +126,11 @@ function Field({ label, children }) { return <label style={S.field}><span style=
 
 const S = {
   page: { display: "grid", gap: 14, padding: 18, border: "1px solid #E2E8F0", borderRadius: 7, background: "#FFF" },
-  heading: { display: "flex", alignItems: "center", gap: 10 }, icon: { width: 36, height: 36, display: "grid", placeItems: "center", borderRadius: 6, background: "#EFF6FF", color: "#2563EB" },
+  heading: { display: "flex", alignItems: "center", gap: 10 }, icon: { width: 36, height: 36, display: "grid", placeItems: "center", borderRadius: 6, background: "#f0f2f5", color: "#0b62a8" },
   title: { margin: 0, fontSize: 17, color: "#0F172A" }, subtitle: { margin: "3px 0 0", fontSize: 12, color: "#64748B" },
   form: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }, field: { display: "grid", gap: 5 }, label: { fontSize: 11, fontWeight: 700, color: "#475569" },
   input: { width: "100%", height: 38, boxSizing: "border-box", padding: "0 9px", border: "1px solid #CBD5E1", borderRadius: 5, background: "#FFF", color: "#0F172A" }, readonly: { width: "100%", height: 38, boxSizing: "border-box", padding: "0 9px", border: "1px solid #E2E8F0", borderRadius: 5, background: "#F8FAFC", color: "#475569" },
-  summary: { display: "flex", gap: 22, flexWrap: "wrap", padding: "11px 12px", border: "1px solid #DBEAFE", borderRadius: 5, background: "#F8FBFF", color: "#475569", fontSize: 12 },
-  button: { justifySelf: "start", height: 38, padding: "0 15px", border: 0, borderRadius: 5, background: "#2563EB", color: "#FFF", fontWeight: 800, cursor: "pointer" },
+  summary: { display: "flex", gap: 22, flexWrap: "wrap", padding: "11px 12px", border: "1px solid #e6f0fa", borderRadius: 5, background: "#F8FBFF", color: "#475569", fontSize: 12 },
+  button: { justifySelf: "start", height: 38, padding: "0 15px", border: 0, borderRadius: 5, background: "#0b62a8", color: "#FFF", fontWeight: 800, cursor: "pointer" },
   error: { padding: 10, border: "1px solid #FECACA", borderRadius: 5, background: "#FEF2F2", color: "#B91C1C", fontSize: 12 }, success: { padding: 10, border: "1px solid #BBF7D0", borderRadius: 5, background: "#F0FDF4", color: "#15803D", fontSize: 12 },
 };

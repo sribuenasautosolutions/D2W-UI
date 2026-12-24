@@ -1,12 +1,15 @@
+import { priceGstNote } from "../../../utils/priceGst";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { useAuth } from "../../../auth/AuthContext";
 import { useCart } from "../../context/CartContext";
 import BatchSelectionModal from "./BatchSelectionModal";
 import "./ProductCard.css";
 
 function ProductCard({ product }) {
     const { addToCart } = useCart();
+    const { activeStoreId } = useAuth();
 
     const [openBatchModal, setOpenBatchModal] = useState(false);
     const navigate = useNavigate();
@@ -59,16 +62,16 @@ function ProductCard({ product }) {
 
             {/* Stock */}
             <div
-                className={`product-stock ${
+                className={`product-stock ${product.stockStatus === "LOW_STOCK" ? "product-stock-low " : ""}${
                     isAvailable
                         ? "product-stock-available"
                         : "product-stock-unavailable"
                 }`}
             >
-                {product.stockStatus ||
+                {{ IN_STOCK: "In stock", LOW_STOCK: "Low stock", OUT_OF_STOCK: "Out of stock" }[product.stockStatus] ||
                     (isAvailable
-                        ? "IN STOCK"
-                        : "OUT OF STOCK")}
+                        ? "In stock"
+                        : "Out of stock")}
 
                 {product.quantity > 0 && (
                     <span className="product-quantity">
@@ -81,7 +84,8 @@ function ProductCard({ product }) {
             {/* Price */}
             <div className="product-price">
                 ₹{product.sellingPrice} /{" "}
-                {product.stockUnit || "PCS"}
+                {product.stockUnit || "PCS"}{" "}
+                <small>{priceGstNote(product)}</small>
             </div>
 
             {/* Buttons */}
@@ -115,7 +119,7 @@ function ProductCard({ product }) {
                 >
                     {isAvailable
                         ? "+ Add"
-                        : "Out Of Stock"}
+                        : "Out of stock"}
                 </button>
 
             </div>
@@ -124,6 +128,7 @@ function ProductCard({ product }) {
             <BatchSelectionModal
                 open={openBatchModal}
                 product={product}
+                storeId={activeStoreId}
                 onClose={() =>
                     setOpenBatchModal(false)
                 }

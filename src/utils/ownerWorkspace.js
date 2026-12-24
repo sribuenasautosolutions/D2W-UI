@@ -84,9 +84,10 @@ const readReturn = () => {
     }
 };
 
-/** openStore(storeId) and backToPlatform(organizationId) for the Platform Owner. */
+/** openStore(storeId), also for organization admins, and backToPlatform(organizationId) for the Platform Owner. */
 export function useOwnerStoreSwitch() {
-    const { switchActiveStore, accessibleStores } = useAuth();
+    const { user, switchActiveStore, accessibleStores } = useAuth();
+    const isPlatformOwner = user?.platformOwner === true;
     const navigate = useNavigate();
     const { pathname, search } = useLocation();
 
@@ -102,7 +103,9 @@ export function useOwnerStoreSwitch() {
                 const samePage = STORE_HOMES.find(([code, path]) => under(pathname, path) && granted.includes(code))?.[1];
                 const target = samePage || storeHomePath(granted);
                 if (!target) {
-                    if (askForRole) {
+                    if (askForRole && !isPlatformOwner) {
+                        toast.error("You have no daily work in this store yet. Ask for a store role first.");
+                    } else if (askForRole) {
                         const fromCache = (accessibleStores || []).find((s) => Number(s.id) === id);
                         const store = fromCache || (storeHint ? { ...storeHint, id } : { id });
                         window.dispatchEvent(new CustomEvent(NEEDS_ROLE_EVENT, { detail: store }));
@@ -118,7 +121,7 @@ export function useOwnerStoreSwitch() {
                 return false;
             }
         },
-        [switchActiveStore, accessibleStores, navigate, pathname, search]
+        [isPlatformOwner, switchActiveStore, accessibleStores, navigate, pathname, search]
     );
 
     const backToPlatform = useCallback(

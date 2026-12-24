@@ -58,7 +58,7 @@ function GiveRoleDialog({ organization, role, onClose, onDone }) {
                     {problem && <p className="org-error" role="alert">{problem}</p>}
                 </>
             ) : (
-                <p className="org-muted">No other active member yet. Add the person under Members first.</p>
+                <p className="org-muted">No other active member yet. Add the person under People first.</p>
             )}
         </Dialog>
     );
@@ -84,7 +84,7 @@ export default function RolesTab({ organization, isPlatformOwner, access }) {
                     canCreate={canManage}
                     canUpdate={canManage}
                     version={version}
-                    intro={`These roles cover all of ${organization.name}. To take one away, open Members, then Access.`}
+                    intro={`These roles cover all of ${organization.name}. To take one away, open People, then Access.`}
                     emptyMessage="The standard Organization Admin role appears here once the organization has it."
                     roleActions={(role) =>
                         canManage && role.active && (

@@ -1,3 +1,4 @@
+import { formatDateTime } from "../../../utils/formatDate";
 import { useState } from "react";
 import { StickyNote, Phone, Mail, MessageCircle } from "lucide-react";
 
@@ -16,22 +17,6 @@ const TYPES = [
     { key: "Email", Icon: Mail },
     { key: "WhatsApp", Icon: MessageCircle },
 ];
-
-function formatStamp(value) {
-    const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-}
-
-function formatFollowUp(value) {
-    if (!value) return "";
-    const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleString("en-IN", {
-        day: "2-digit", month: "short", year: "numeric",
-        hour: "2-digit", minute: "2-digit",
-    });
-}
 
 export default function ActivityLogStream({ entries = [], onAdd, disabled = false }) {
     const [type, setType] = useState("Note");
@@ -102,12 +87,12 @@ export default function ActivityLogStream({ entries = [], onAdd, disabled = fals
                                 <div className="als-body">
                                     <div className="als-meta">
                                         <span className={`als-badge als-badge--${kind}`}>{entry.type}</span>
-                                        <time>{formatStamp(entry.at)}{entry.createdByName ? ` · ${entry.createdByName}` : ""}</time>
+                                        <time>{formatDateTime(entry.at, "")}{entry.createdByName ? ` · ${entry.createdByName}` : ""}</time>
                                     </div>
                                     <p>{entry.text}</p>
                                     {entry.nextFollowUpAt && (
                                         <small className="als-next-follow-up">
-                                            Next follow-up: {formatFollowUp(entry.nextFollowUpAt)}
+                                            Next follow-up: {formatDateTime(entry.nextFollowUpAt, "")}
                                         </small>
                                     )}
                                 </div>

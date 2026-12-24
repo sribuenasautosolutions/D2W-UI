@@ -5,11 +5,12 @@ import Dialog from "../../../components/ui/Dialog";
 import FormField from "../../../components/ui/FormField";
 import useConfirm from "../../../components/ui/useConfirm";
 import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
+import LimitRequest from "./LimitRequest";
 import { apiError, deleteOrganization, updateOrganization, updateQuota } from "../../../services/organizationService";
 
 const QUOTAS = [
     { key: "maxStores", used: "usedStores", status: "storeQuotaStatus", label: "Stores" },
-    { key: "maxMembers", used: "usedMembers", status: "memberQuotaStatus", label: "Members" },
+    { key: "maxMembers", used: "usedMembers", status: "memberQuotaStatus", label: "People" },
 ];
 
 const STATUS_TEXT = {
@@ -35,9 +36,10 @@ function QuotaCard({ label, used, max, status }) {
     );
 }
 
-export function QuotaDialog({ organizationId, quota, onClose, onSaved }) {
+/** `asked`: the limits an organization requested, filled in for the owner to check. */
+export function QuotaDialog({ organizationId, quota, asked, onClose, onSaved }) {
     const [confirm, confirmDialog] = useConfirm();
-    const [values, setValues] = useState({ maxStores: quota.maxStores ?? "", maxMembers: quota.maxMembers ?? "" });
+    const [values, setValues] = useState({ maxStores: asked?.maxStores ?? quota.maxStores ?? "", maxMembers: asked?.maxMembers ?? quota.maxMembers ?? "" });
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
 
@@ -188,7 +190,7 @@ export default function OverviewTab({ organization, quota, access, onChanged, on
     const remove = async () => {
         const yes = await confirm({
             title: `Delete ${organization.name} permanently?`,
-            message: "This cannot be undone. The server refuses it while the organization still has active stores or members.",
+            message: "This cannot be undone. The server refuses it while the organization still has active stores or people.",
             confirmLabel: "Delete organization",
             danger: true,
             requireText: organization.name,
@@ -218,9 +220,12 @@ export default function OverviewTab({ organization, quota, access, onChanged, on
         return (
             <div className="org-stack">
                 <div className="org-bar">
-                    <p className="org-muted">Members count active and suspended people. Stores count active stores.</p>
+                    <p className="org-muted">People counts everyone, also suspended. Stores count active stores.</p>
                     {access.canEditQuotas && quota.data && <Button onClick={() => setDialog("quota")}>Edit limits</Button>}
                 </div>
+                {quota.data && organization.isActive !== false && (
+                    <LimitRequest organization={organization} quota={quota} access={access} onAnswer={(asked) => setDialog({ asked })} />
+                )}
                 {quotaBlock ||
                     (quota.data && (
                         <>
@@ -232,8 +237,8 @@ export default function OverviewTab({ organization, quota, access, onChanged, on
                             {quota.data.warning && <p className="org-note">{quota.data.warning}</p>}
                         </>
                     ))}
-                {dialog === "quota" && (
-                    <QuotaDialog organizationId={organization.id} quota={quota.data} onClose={() => setDialog(null)} onSaved={saved} />
+                {(dialog === "quota" || dialog?.asked) && (
+                    <QuotaDialog organizationId={organization.id} quota={quota.data} asked={dialog.asked} onClose={() => setDialog(null)} onSaved={saved} />
                 )}
                 {confirmDialog}
             </div>
@@ -259,14 +264,14 @@ export default function OverviewTab({ organization, quota, access, onChanged, on
                     </div>
                 </div>
                 <div className="org-stat org-stat--green">
-                    <span className="org-stat__label">Members used</span>
+                    <span className="org-stat__label">People</span>
                     <div className="org-stat__value-row">
                         <strong className="org-stat__value ui-num">{quotaBlock ? "…" : `${memberUsed ?? "—"} / ${memberMax ?? "—"}`}</strong>
                         {memberMax > 0 && <span className="org-stat__pill org-stat__pill--green">{memberPct}%</span>}
                     </div>
                 </div>
                 <div className="org-stat org-stat--indigo">
-                    <span className="org-stat__label">Primary Admin</span>
+                    <span className="org-stat__label">Organization Admin</span>
                     <div className="org-stat__value-row">
                         <strong className="org-stat__value org-stat__value--text">
                             {primaryAdmin === undefined ? "…" : primaryAdmin || "None yet"}
@@ -274,7 +279,7 @@ export default function OverviewTab({ organization, quota, access, onChanged, on
                     </div>
                 </div>
                 <div className="org-stat org-stat--violet">
-                    <span className="org-stat__label">Organization status</span>
+                    <span className="org-stat__label">Status</span>
                     <div className="org-stat__value-row">
                         <strong className="org-stat__value org-stat__value--text">{active ? "Active" : "Inactive"}</strong>
                         <span className={`org-stat__pill ${active ? "org-stat__pill--green" : "org-stat__pill--amber"}`}>
@@ -289,7 +294,7 @@ export default function OverviewTab({ organization, quota, access, onChanged, on
                 <div className="org-bar">
                     <div>
                         <h2 className="org-section-title">Capacity &amp; details</h2>
-                        <p className="org-muted">Live store and member usage for {organization.name}</p>
+                        <p className="org-muted">Live store and people usage for {organization.name}</p>
                     </div>
                     {access.canEditOrganization && (
                         <span className="org-actions">
@@ -315,7 +320,7 @@ export default function OverviewTab({ organization, quota, access, onChanged, on
 
                     <div className="org-cap-card">
                         <div className="org-cap-card__top">
-                            <span>Members</span>
+                            <span>People</span>
                             <strong className="ui-num">{quotaBlock ? "…" : usageText(quota.data, "usedMembers", "maxMembers")}</strong>
                         </div>
                         <div className="org-cap-bar" aria-hidden="true">
@@ -326,7 +331,7 @@ export default function OverviewTab({ organization, quota, access, onChanged, on
                 </div>
 
                 {quota.data?.storeQuotaStatus === "NOT_CONFIGURED" || quota.data?.memberQuotaStatus === "NOT_CONFIGURED" ? (
-                    <p className="ui-note ui-note--attention">A limit is not set yet, so new stores or members cannot be added. Set it under Limits.</p>
+                    <p className="ui-note ui-note--attention">A limit is not set yet, so new stores or members cannot be added. {access.canEditQuotas ? "Set it under Limits." : "Ask the Platform Owner to set it."}</p>
                 ) : null}
             </section>
 

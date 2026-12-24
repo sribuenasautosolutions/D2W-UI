@@ -138,7 +138,8 @@ export default function RolesPanel({
         }
     };
 
-    const createButton = canCreate && <Button disabled={!formReady} onClick={() => setForm({})}>Create role</Button>;
+    const nothingToGive = canCreate && formReady && offeredFor(null).length === 0;
+    const createButton = canCreate && <Button disabled={!formReady || nothingToGive} onClick={() => setForm({})}>Create role</Button>;
 
     return (
         <div className="ui-stack">
@@ -147,6 +148,7 @@ export default function RolesPanel({
                 {roles.length > 0 && createButton}
             </div>
             {permissionsError && <p className="ui-field__error" role="alert">{permissionsError}</p>}
+            {nothingToGive && <p className="ui-note ui-note--attention">There are no permissions to put in a role here yet, so a role cannot be created.</p>}
 
             {!roles.length ? (
                 <EmptyState title={`No ${SCOPE_LABELS[scope].toLowerCase()} roles`} message={emptyMessage}>{createButton}</EmptyState>

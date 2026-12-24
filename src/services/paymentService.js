@@ -1,4 +1,5 @@
 import apiclient from "./apiclient";
+import { saleKeyConfig } from "../utils/saleKey";
 
 export const calculatePayment = async (salesPaymentCalculationRequestDTO) => {
   const response = await apiclient.post(
@@ -18,7 +19,7 @@ export const previewPosPayment = async (request) => {
   const response = await apiclient.post("/orders/pos/payment-preview", request);
   return response.data;
 };
-export const checkoutPosPayment = async (request) => {
-  const response = await apiclient.post("/orders/pos/checkout", request);
+export const checkoutPosPayment = async (request, saleKey) => {
+  const response = await apiclient.post("/orders/pos/checkout", request, saleKeyConfig(saleKey));
   return response.data;
 };

@@ -1,0 +1,127 @@
+/*
+ * One look for the older pages (sales, proforma, leads, purchases, stock, products, vehicles, approvals).
+ * Looks only: their own files keep the layout and behaviour. Loaded after simple.css.
+ */
+body .dashboard-main {
+  /* No page inside a page: the grey canvas is the background, only cards are white. */
+  & :is(.sales-page, .proforma-page, .lead-page, .pa-page, .vm-page, .vm-tabs, .vm-tab-content, .vm-action-bar, .current-stock-shell) { background: transparent !important; box-shadow: none; }
+  & :is(.sales-page, .proforma-page, .pa-page, .pa-section) { padding: 0 !important; }
+  & .proforma-page { min-height: 0; }
+
+  /* Page titles */
+  & :is(.sales-header-title, .proforma-header-row h1, .ref-lead-title, .vendor-orders__title, .vp-page-title, .customers-page__title, .report-menu__title, .cr-title), & > main > header h1 { margin: 0 !important; color: var(--c-text) !important; font-size: 24px !important; font-weight: 600 !important; line-height: 32px !important; letter-spacing: -.01em !important; }
+  & > main > header span { display: none; } & > main > header p, & .ref-lead-subtitle { color: var(--c-text-muted) !important; font-size: 14px !important; }
+
+  /* Number cards */
+  & :is(.sales-kpi, .kpi-metric-card, .vs-summary, .vm-stat-card, .pa-kpi-card, .ref-kpi-card) { border: 0 !important; border-radius: 12px !important; box-shadow: none !important; background: var(--t-grey) !important; }
+  & :is(.sales-kpi, .kpi-metric-card, .vs-summary, .vm-stat-card, .pa-kpi-card) { padding: 14px 18px !important; }
+  & :is(.sales-kpi, .kpi-metric-card, .vs-summary, .vm-stat-card, .pa-kpi-card, .ref-kpi-card):nth-child(1) { background: var(--t-blue) !important; }
+  & :is(.sales-kpi-green, .vs-summary:nth-child(2), .vm-stat-card:nth-child(2), .kpi-metric-card:nth-child(3), .ref-kpi-card:nth-child(3)) { background: var(--t-green) !important; }
+  & :is(.kpi-metric-card:nth-child(2), .ref-kpi-card:nth-child(2)) { background: var(--t-orange) !important; }
+  & :is(.sales-kpi, .kpi-metric-card, .vs-summary, .vm-stat-card, .pa-kpi-card, .ref-kpi-card)::before { display: none; }
+  & :is(.sales-kpi-icon, .kpi-metric-icon-box, .vs-summary-icon, .vm-stat-card-icon, .pa-kpi-icon, .ref-kpi-icon-wrap) { border-radius: 9px !important; background: rgb(255 255 255 / .8) !important; color: var(--c-text-soft) !important; }
+  & :is(.sales-kpi-label, .kpi-metric-label, .vs-summary small, .vm-stat-card-content > :first-child, .pa-kpi-content > :first-child, .ref-kpi-label) { color: var(--c-text-soft) !important; font-size: 13px !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important; }
+  & :is(.sales-kpi-value, .kpi-metric-value, .vs-summary strong, .vm-stat-card-content > :nth-child(2), .pa-kpi-content > :nth-child(2), .ref-kpi-value) { color: var(--c-text) !important; font-size: 22px !important; font-weight: 600 !important; letter-spacing: -.01em !important; font-variant-numeric: tabular-nums; }
+  & .vs-summary small::before, & .vs-summary small > i { display: none; } & .vs-summary-hint { border: 0 !important; background: none !important; font-weight: 400 !important; }
+  & .ref-kpi-card.is-selected { box-shadow: inset 0 0 0 1px var(--c-primary) !important; } & .ref-kpi-value { font-size: 16px !important; }
+
+  /* Main buttons */
+  & :is(.sales-new-sale-button, .proforma-new-button, .ref-header-btn--new, .vs-btn-primary, .vm-btn-primary) { min-height: 40px; padding: 0 16px !important; border: 1px solid var(--c-primary) !important; border-radius: 8px !important; background: var(--c-primary) !important; box-shadow: none !important; color: #fff !important; font-size: 14px !important; font-weight: 600 !important; }
+  & :is(.sales-new-sale-button, .proforma-new-button, .ref-header-btn--new, .vs-btn-primary, .vm-btn-primary):hover { background: var(--c-primary-dark) !important; transform: none; }
+  & .proforma-new-button :is(span, svg) { color: #fff !important; }
+  /* Search boxes and filters */
+  & :is(.sales-field, .sales-search, .sales-clear-btn, .proforma-filters > label, .proforma-filters > select, .vs-search, .vs-select, .vs-icon-button, .stock-search-wrapper, .stock-status-filter, .stock-store-select, .ref-select-pill select, .ref-lead-toolbar label) { border-color: var(--c-border) !important; border-radius: 8px !important; box-shadow: none !important; }
+  & .sales-field span { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+
+  /* Tables */
+  & :is(.sales-panel, .proforma-card, .vs-table-wrap, .vm-panel, .pa-panel, .stock-table-card, .vendor-orders__table-wrap) { border: 1px solid var(--c-border) !important; border-radius: 12px !important; background: #fff !important; box-shadow: var(--card-shadow) !important; overflow: hidden; }
+  & :is(.sales-panel, .stock-table-card) { overflow: visible; }
+  & :is(.sales-invoice-table, .proforma-card table, .vs-table, .vm-table, .pa-table, .stock-main-table, .brands-table, .cr-table, .fitment-table, .items-table, .d2w-request-table, .vp-bill-table, .table-fixed) { font-family: var(--app-font); }
+  & :is(.sales-invoice-table, .proforma-card table, .vs-table, .vm-table, .pa-table, .stock-main-table, .brands-table, .cr-table, .fitment-table, .items-table, .d2w-request-table, .vp-bill-table, .table-fixed) thead th { border-inline: 0 !important; border-top: 0 !important; border-bottom: 1px solid var(--c-border) !important; background: var(--c-bg-soft) !important; color: var(--c-text-muted) !important; font-size: 13px !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important; }
+  & :is(.sales-invoice-table, .proforma-card table, .vs-table, .vm-table, .pa-table, .stock-main-table, .brands-table, .cr-table, .fitment-table, .items-table, .d2w-request-table, .vp-bill-table, .table-fixed) tbody td { border-inline: 0 !important; border-bottom: 1px solid var(--c-border-soft) !important; background: transparent; font-size: 14px; }
+  & :is(.sales-invoice-table, .proforma-card table, .vs-table, .vm-table, .pa-table, .stock-main-table, .brands-table, .table-fixed) tbody tr { background: #fff !important; } & :is(.sales-invoice-table, .proforma-card table, .vs-table, .vm-table, .pa-table, .stock-main-table, .brands-table, .table-fixed) tbody tr:hover { background: var(--c-surface-hover) !important; }
+  & :is(.sales-invoice-table, .sales-invoice-table-wrapper) { border: 0 !important; }
+  & :is(.pa-table-footer, .vs-table-footer, .vm-table-footer) { background: #fff !important; }
+
+  /* Stock history, adjustments, D2W requests: written with inline styles, so these need !important */
+  & main > header + section > div:first-child:has(> div > div > svg) > div:first-child { display: none !important; }
+  & main > section table:not([class]) thead th, & .vendor-orders__table th, & .barcode-table th { border-inline: 0 !important; background: var(--c-bg-soft) !important; color: var(--c-text-muted) !important; font-family: var(--app-font) !important; font-size: 13px !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important; }
+  & main > section table:not([class]) tbody td { font-size: 14px !important; }
+
+  /* Batch report cards */
+  & .batch-kpis > div { border-color: transparent !important; background: var(--t-grey) !important; box-shadow: none !important; } & .batch-kpis > div:nth-child(1) { background: var(--t-blue) !important; } & .batch-kpis > div:nth-child(2) { background: var(--t-green) !important; } & .batch-kpis > div > :first-child { background: rgb(255 255 255 / .8) !important; }
+
+  /* Barcodes */
+  & .barcode-page { padding: 0; background: transparent; } & .barcode-page-heading, & .barcode-breadcrumb { display: none; } & .barcode-table-card { border-radius: 12px; }
+  & .barcode-page .toolbar-button { border: 1px solid var(--c-border-strong); border-radius: 8px; background: #fff; color: var(--c-text); font-weight: 600; } & .barcode-page .print-selected-button { border-color: var(--c-primary); background: var(--c-primary); color: #fff; } & .barcode-page .toolbar-button:hover { background: var(--c-surface-hover); } & .barcode-page .print-selected-button:hover { background: var(--c-primary-dark); }
+
+  /* Vendor orders and bills */
+  & .vendor-orders__header { padding: 0; border: 0; background: none; box-shadow: none; } & :is(.vendor-orders__eyebrow, .vp-list-eyebrow, .vp-list-title-icon) { display: none; }
+  & .vp-page, & .vp-list-page { background: transparent; } & .vp-list-header { border: 0; background: none; } & .vp-financial-summary { padding-top: 0; border: 0; background: none; } & .vp-bill-table-wrap { margin: 0 24px 24px; border: 1px solid var(--c-border); border-radius: 12px; } & .vp-store-filter-field > span { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  & :is(.vendor-orders__metric, .vp-financial-metric) { border: 0; border-radius: 12px; background: var(--t-blue); box-shadow: none; } & :is(.vendor-orders__metric--green, .vp-financial-metric:nth-child(1)) { background: var(--t-green); } & :is(.vendor-orders__metric--amber, .vp-financial-metric:nth-child(2)) { background: var(--t-orange); }
+  & :is(.vendor-orders__metric-icon, .vp-metric-icon) { background: rgb(255 255 255 / .8); } & :is(.vp-financial-metric span, .vp-financial-metric small) { color: var(--c-text-soft); font-size: 13px; } & .vp-financial-metric strong { font-size: 22px; font-weight: 600; }
+
+  /* Roles and people */
+  & .role-item[aria-current="true"] { background: #f0f2f5; } & .role-item__meter span { background: #5aa67c; } & .perm-card--active { border-color: var(--c-border); box-shadow: none; } & .perm-count--some { color: var(--c-text-muted); }
+  & .ui-avatar { background: var(--t-grey); color: var(--i-grey); }
+  & .activity-pick { max-width: 360px; }
+  & .stock-table-card th, & .ns-table thead tr:nth-child(2) th { background: var(--c-bg-soft) !important; }
+  /* The nine product tabs fit one row without their icons */
+  & .ui-page [role="tabpanel"] > .bg-surface > div.sticky :is(nav, [role="tablist"], .overflow-x-auto) button > svg { display: none; }
+
+  /* Leads board: neutral columns, the coloured dot names the stage */
+  & .ref-kanban-col { border-color: var(--c-border) !important; border-radius: 12px !important; background: #eceef2 !important; }
+
+  /* Products, inside Catalogue: Catalogue already has the title; the inner title row and its unused buttons go */
+  & .ui-page [role="tabpanel"] > .bg-surface { background: transparent; } & .ui-page [role="tabpanel"] > .bg-surface > header.sticky { display: none; }
+  & .ui-page [role="tabpanel"] > .bg-surface > div.sticky { position: static; padding-inline: 0; background: transparent; } & .ui-page [role="tabpanel"] > .bg-surface > div.sticky ~ div { margin: 16px 0 0; } & .ui-page [role="tabpanel"] > .bg-surface > div.sticky ~ div > .mt-10 { margin-top: 0; }
+  & .ui-page .pa-navbar { height: auto; min-height: 0; margin-bottom: 16px; padding: 0; border: 0; background: none; } & .ui-page :is(.pa-breadcrumb, .pa-navbar-bell, .pa-navbar-profile-wrap) { display: none; } & .ui-page :is(.pa-navbar-right, .pa-navbar-search) { width: 100%; max-width: 380px; margin: 0; } & .ui-page .pa-navbar-search { border: 1px solid var(--c-border); border-radius: 8px; background: #fff; }
+  & .vm-tabs { border: 0; padding-inline: 0; } & .vm-tabs-flow { background: var(--t-grey); }
+
+  & .pa-navbar-search input::placeholder { color: var(--c-text-muted); } & .pa-navbar-search svg { color: var(--c-text-muted); }
+
+  /* Status words: "Pending", not "PENDING", in the three soft colours */
+  & :is(.pa-badge, .proforma-status, .vs-status, .vp-status-pill) { display: inline-block; padding: 3px 10px !important; border: 0 !important; border-radius: 6px !important; background: var(--t-orange) !important; color: var(--i-orange) !important; font-size: 13px !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: lowercase !important; }
+  & :is(.pa-badge, .proforma-status, .vs-status, .vp-status-pill)::first-letter { text-transform: uppercase; }
+  & :is(.proforma-status.converted, .vs-status--active, .vp-status--paid) { background: var(--t-green) !important; color: var(--i-green) !important; }
+  & .proforma-status:is(.saved, .draft) { background: var(--t-blue) !important; color: var(--i-blue) !important; } & :is(.proforma-status.cancelled, .vs-status--inactive) { background: var(--t-grey) !important; color: var(--i-grey) !important; }
+  & .perm-chip { border-radius: 6px; } & .perm-chip.is-on { border-color: transparent; background: var(--t-green); color: var(--i-green); } & .perm-chip.is-on .perm-chip__dot { background: #d97706; }
+
+  /* Leads: the reminder line */
+  & .lead-followup-alert { border-color: #f6dcb8; border-radius: 12px; background: #fff6ea; box-shadow: none; } & .lead-alert-icon { background: #fff; color: var(--i-orange); } & .lead-alert-content > div > * { color: var(--i-orange); } & .lead-alert-action { border-color: #f6dcb8; border-radius: 8px; background: #fff; color: var(--i-orange); font-weight: 600; }
+
+  /* Store dashboard: the list tools */
+  & .store-performance__tools, & .store-performance > div { background: #fff; } & .store-performance__tools input { background: transparent; } & .store-performance__tools span { letter-spacing: 0; text-transform: none; }
+
+  /* New sale and proforma form */
+  & .ns-page { border: 1px solid var(--c-border); border-radius: 12px; } & .ns-top { border-color: var(--c-border); border-radius: 12px 12px 0 0; } & .ns-top h1 { font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
+  & .ns-table thead th { background: var(--c-bg-soft) !important; color: var(--c-text-muted) !important; font-size: 13px !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important; } & .ns-table :is(th, td) { border-color: var(--c-border) !important; } & .ns-table tfoot td { background: var(--c-bg-soft) !important; }
+  & .ns-seg button.active { background: #fff; color: var(--c-text); box-shadow: 0 1px 2px rgb(27 36 48 / .15); } & .ns-add-row { letter-spacing: 0; text-transform: none; font-weight: 600; } & .ns-term span { color: var(--c-text-muted); } & .ns-middle-grand-total { border-color: transparent; background: var(--t-green); } & .ns-middle-grand-total :is(label, strong) { color: var(--i-green); letter-spacing: 0; text-transform: none; }
+  & .ns-btn { border-radius: 8px; box-shadow: none; } & .ns-btn.primary { border-color: var(--c-primary); background: var(--c-primary); } & .ns-btn.upload { border-color: var(--c-border-strong); background: #fff; color: var(--c-text); } & .ns-top .ns-has-icon ~ svg, & .ns-top :is(.ns-store, .ns-date) svg { color: var(--c-text-muted); }
+
+  /* Reports */
+  & a.org-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 4px; font-size: 14px; font-weight: 500; text-decoration: none; }
+  & .rp { display: grid; gap: 16px; } & .rp .ui-table-wrap { border: 0; border-radius: 0 0 12px 12px; box-shadow: none; }
+  & .rp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+  & .rp-card { display: flex; align-items: center; gap: 14px; height: 100%; padding: 18px 20px; border: 1px solid var(--c-border); border-radius: 12px; background: #fff; color: var(--c-text); text-decoration: none; } & a.rp-card:hover { border-color: var(--c-primary); }
+  & .rp-card span { flex: 1; min-width: 0; } & .rp-card b { display: block; color: var(--c-text); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; } & .rp-card small { color: var(--c-text-muted); font-size: 13px; }
+  & .rp-best { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin: 0; padding: 4px 20px 20px; } & .rp-best dt { color: var(--c-text-muted); font-size: 13px; } & .rp-best dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; } & .rp-best dd small { display: block; color: var(--c-text-muted); font-size: 13px; font-weight: 400; }
+  & .rp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 0 20px 14px; } & .rp-tools :is(input) { min-height: 40px; padding: 0 12px; border: 1px solid var(--c-border-strong); border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 14px; } & .rp-tools input[type="search"] { flex: 1 1 220px; max-width: 360px; } & .rp-tools label { display: inline-flex; align-items: center; gap: 8px; color: var(--c-text-muted); font-size: 13px; } & .rp-tools .seg button { min-height: 38px; }
+  & .rp-tabs { margin: 0; padding: 0 20px; } & .rp-tabs + * { margin-top: 14px; } & .rp-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; color: var(--c-text-muted); font-size: 13px; }
+}
+@media (max-width: 640px) { body .dashboard-main .rp-tools { padding-inline: 16px; } body .dashboard-main .rp-tools label { flex: 1 1 100%; justify-content: space-between; } body .dashboard-main .rp-tools .seg { width: 100%; } body .dashboard-main .rp-tools .seg button { flex: 1; padding: 0 6px; } }
+
+/* POS: neutral text, one blue for actions, orange for low stock */
+.product-price, .product-part-number, .product-part-label { color: var(--c-text) !important; } .product-stock-low { color: var(--i-orange); }
+.pos-pager { align-items: center; font-size: 14px; } .pos-pager button { min-height: 36px; padding: 0 14px; border: 1px solid var(--c-border-strong); border-radius: 8px; background: #fff; color: var(--c-text); font: inherit; } .pos-pager button:disabled { opacity: .5; }
+/* Phones: wide tables scroll inside their own card, so the page itself never moves sideways */
+@media (max-width: 640px) {
+  body .dashboard-main .proforma-header-row { flex-wrap: wrap; gap: 12px; }
+  body .dashboard-main .vs-toolbar, body .dashboard-main .vs-toolbar-left { flex-wrap: wrap; }
+  body .dashboard-main .vs-table-wrap { max-width: 100%; overflow-x: auto; }
+}
+/* Sales and vendor bills add their own side space; line them up with every other page */
+body .dashboard-main .sales-page { width: auto; margin: -20px -24px 0; } body .dashboard-main .vp-list-page { margin-inline: -8px; }
+body .dashboard-main .vs-section { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 640px) { body .dashboard-main .sales-page { margin-inline: -12px; } body .dashboard-main .vp-list-page { margin-inline: 0; } }
+body .product-stock.product-stock-low { color: var(--i-orange); }

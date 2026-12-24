@@ -1,56 +1,17 @@
+import { formatDateTime } from "../../utils/formatDate";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Ban, CheckCircle2, Clock, FileText, IndianRupee, MoreHorizontal, Pencil, Plus, Search, XCircle } from "lucide-react";
-import { cancelProforma, getProforma, getProformas, toProformaSaleSource } from "../../services/proformaService";
+import { cancelProforma, getProforma, getProformas, loadProformaSaleSource } from "../../services/proformaService";
 import { useAuth } from "../../auth/AuthContext";
 import SelectStoreNotice from "../../components/SelectStoreNotice";
 import "./ProformaPage.css";
 
 const displayDate = (record) => {
   if (!record) return "—";
-
-  // 1) If we have invoiceDate + invoiceTime
-  if (record.invoiceDate && record.invoiceTime) {
-    const timeStr = String(record.invoiceTime).slice(0, 8);
-    const date = new Date(`${record.invoiceDate}T${timeStr}`);
-    if (!Number.isNaN(date.getTime())) {
-      return date.toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-      });
-    }
-  }
-
-  // 2) If we have createdAt timestamp
-  if (record.createdAt) {
-    const date = new Date(record.createdAt);
-    if (!Number.isNaN(date.getTime())) {
-      return date.toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-      });
-    }
-  }
-
-  // 3) Fallback: Plain date only (never show artificial 12:00 AM)
-  const val = record.invoiceDate || record;
-  if (val && typeof val === "string") {
-    const date = new Date(`${val.split("T")[0]}T00:00:00`);
-    if (!Number.isNaN(date.getTime())) {
-      return date.toLocaleDateString("en-GB");
-    }
-    return val;
-  }
-
-  return "—";
+  if (record.invoiceDate && record.invoiceTime) return formatDateTime(`${record.invoiceDate}T${String(record.invoiceTime).slice(0, 8)}`);
+  // Plain date only (never show artificial 12:00 AM)
+  return formatDateTime(record.createdAt || record.invoiceDate);
 };
 const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const displayNumber = (record) => record?.proformaNumber?.startsWith("D2W-") ? record.proformaNumber : `D2W-${String(record?.storeName || "S").trim().charAt(0).toUpperCase()}-${String(record?.id || 0).padStart(5, "0")}`;
@@ -110,7 +71,7 @@ export default function ProformaListPage() {
   };
   const convert = async (id) => {
     setOpenMenuId(null);
-    try { const record = await getProforma(id); navigate(`${base}/new`, { state: { proforma: toProformaSaleSource(record) } }); }
+    try { const record = await getProforma(id); navigate(`${base}/new`, { state: { proforma: await loadProformaSaleSource(record) } }); }
     catch (requestError) { alert(requestError?.response?.data?.message || "Unable to open this proforma for conversion."); }
   };
   const visibleRecords = useMemo(() => {

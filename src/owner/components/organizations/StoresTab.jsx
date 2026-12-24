@@ -1,9 +1,10 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Boxes, HandCoins, IndianRupee, PackageSearch, Store, UsersRound } from "lucide-react";
 import toast from "react-hot-toast";
 import Button from "../../../components/ui/Button";
 import DataTable from "../../../components/ui/DataTable";
+import { ErrorState, LoadingState } from "../../../components/ui/StateViews";
 import useConfirm from "../../../components/ui/useConfirm";
 import {
     apiError,
@@ -13,20 +14,29 @@ import {
     listOrganizationStores,
     setStoreActive,
 } from "../../../services/organizationService";
+import AddStoreDialog from "../simple/AddStoreDialog";
+import JobAccess from "../simple/JobAccess";
+import Kpi from "../simple/Kpi";
+import { money } from "../simple/money";
+import StoreCards from "../simple/StoreCards";
+import { getStorePerformance } from "../../../services/dashboardService";
+import { count } from "../../../utils/count";
 import StoreFormDrawer from "../stores/StoreFormDrawer";
 import { deleteStoreQuestion } from "../stores/storeShared";
 import StoreRoles from "../roles/StoreRoles";
 import StorePermissions from "./StorePermissions";
 import StoreStaff from "./StoreStaff";
+import LimitRequest from "./LimitRequest";
 import useLoad from "./useLoad";
+import { useAuth } from "../../../auth/AuthContext";
 import { useOwnerStoreSwitch } from "../../../utils/ownerWorkspace";
 
-function createBlockedReason(organization, quota) {
-    if (organization.isActive === false) return "This organization is inactive.";
+function createBlockedReason(organization, quota, canEditQuotas) {
+    if (organization.isActive === false) return "This organization is switched off.";
     if (quota.data && quota.data.storeQuotaStatus !== "AVAILABLE") {
         return quota.data.storeQuotaStatus === "NOT_CONFIGURED"
-            ? "Set a store limit before adding stores."
-            : "The store limit is reached.";
+            ? canEditQuotas ? "Set a store limit before adding stores." : "No store limit is set. Ask the Platform Owner to set one, then you can add stores."
+            : canEditQuotas ? "The store limit is reached." : "The store limit is reached. Ask the Platform Owner to raise it.";
     }
     return "";
 }
@@ -36,7 +46,8 @@ const STORE_COLUMNS = [
     { key: "storeCode", header: "Code" },
     { key: "storeType", header: "Type", render: (s) => (s.storeType === "WAREHOUSE" ? "Warehouse" : "Main store") },
 ];
-const VIEWS = { roles: "store roles", permissions: "store permissions" };
+const loadSales = () => getStorePerformance().catch(() => []);
+const VIEWS = { jobs: "jobs", roles: "detailed permissions", permissions: "store features" };
 
 /**
  * This organization's stores, managed in place: staff, roles, permissions, details and status.
@@ -45,22 +56,37 @@ const VIEWS = { roles: "store roles", permissions: "store permissions" };
 export default function StoresTab({ organization, quota, access, onChanged, isPlatformOwner, canAddStaff }) {
     const [form, setForm] = useState(null); // { store } while the form is open
     const [params, setParams] = useSearchParams();
+    const sales = useLoad(loadSales);
     const show = (view, store) => setParams(view ? { store: String(store.id), view } : {});
     const [confirm, confirmDialog] = useConfirm();
     const { openStore } = useOwnerStoreSwitch();
+    const { accessibleStores, reloadAccessibleStores } = useAuth();
+    const canOpen = (store) => isPlatformOwner || (accessibleStores || []).some((s) => Number(s.id) === Number(store.id));
 
     const load = useCallback(() => listOrganizationStores(organization.id), [organization.id]);
     const { data: stores = [], loading, error, reload } = useLoad(load, "Unable to load stores");
-    const blocked = createBlockedReason(organization, quota);
+    const blocked = createBlockedReason(organization, quota, access.canEditQuotas);
     const loadInactive = useCallback(
         () => (access.canChangeStoreStatus ? listInactiveStores(organization.id) : Promise.resolve([])),
         [organization.id, access.canChangeStoreStatus]
     );
     const inactive = useLoad(loadInactive, "Unable to load inactive stores");
 
+    // ?add=1 (from Home or a finished setup) opens the form once the stores and the limit are known.
+    const askedToAdd = params.get("add") === "1" && !loading && !quota.loading;
+    const mayAdd = access.canCreateStore && !blocked;
+    useEffect(() => {
+        if (!askedToAdd) return;
+        setParams({}, { replace: true });
+        if (mayAdd) setForm({ store: null });
+        else if (blocked) toast.error(blocked);
+    }, [askedToAdd, mayAdd, blocked, setParams]);
+
     const refresh = () => {
         reload();
         inactive.reload();
+        sales.reload();
+        reloadAccessibleStores();
         onChanged();
     };
     const closeForm = useCallback(() => setForm(null), []);
@@ -117,41 +143,37 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
         },
     ];
 
-    const columns = [
-        ...STORE_COLUMNS,
-        {
-            key: "actions",
-            header: "",
-            align: "right",
-            render: (s) => (
-                <span className="org-actions">
-                    {isPlatformOwner && <Button small onClick={() => openStore(s.id, { store: s })}>Open store</Button>}
-                    <Button small variant="secondary" onClick={() => show("staff", s)}>Staff</Button>
-                    {access.canViewStoreRoles && <Button small variant="secondary" onClick={() => show("roles", s)}>Roles</Button>}
-                    {access.canDelegateStorePermissions && (
-                        <Button small variant="secondary" onClick={() => show("permissions", s)}>Permissions</Button>
-                    )}
-                    {access.canEditStore && <Button small variant="secondary" onClick={() => edit(s)}>Edit</Button>}
-                    {access.canChangeStoreStatus && (
-                        <Button small variant="secondary" onClick={() => deactivate(s)}>Deactivate</Button>
-                    )}
-                    {access.canDeleteStore && <Button small variant="danger" onClick={() => remove(s)}>Delete</Button>}
-                </span>
-            ),
-        },
-    ];
+    // Sales only for the stores the backend lets this person see.
+    const salesOf = Object.fromEntries((sales.data || []).map((s) => [String(s.storeId), s]));
+    const shown = stores.map((s) => salesOf[String(s.id)]).filter(Boolean);
+    const total = (key) => shown.reduce((all, s) => all + (Number(s[key]) || 0), 0);
+
+    const mainActions = (s) => [
+        canOpen(s) && ["Open store", () => openStore(s.id, { store: s })],
+        ["Staff", () => show("staff", s)],
+    ].filter(Boolean);
+    const moreActions = (s) => [
+        access.canEditStore && ["Edit details", () => edit(s)],
+        isPlatformOwner && access.canManageStoreRoles && ["What each job can do", () => show("jobs", s)],
+        !isPlatformOwner && access.canViewStoreRoles && ["Jobs", () => show("roles", s)],
+        access.canDelegateStorePermissions && ["Store features", () => show("permissions", s)],
+        access.canChangeStoreStatus && ["Switch off", () => deactivate(s)],
+        access.canDeleteStore && ["Delete", () => remove(s), true],
+    ].filter(Boolean);
 
     const opened = stores.find((s) => String(s.id) === params.get("store"));
     const view = opened ? params.get("view") : null;
 
-    if ((view === "roles" && access.canViewStoreRoles) || (view === "permissions" && access.canDelegateStorePermissions)) {
+    if ((view === "jobs" && access.canManageStoreRoles && isPlatformOwner) || (view === "roles" && access.canViewStoreRoles) || (view === "permissions" && access.canDelegateStorePermissions)) {
         return (
             <div className="org-stack">
                 <span className="org-actions">
                     <Button small variant="secondary" onClick={() => show(null)}><ArrowLeft size={16} aria-hidden="true" /> Stores</Button>
                     <strong>{opened.storeName}: {VIEWS[view]}</strong>
                 </span>
-                {view === "roles" ? (
+                {view === "jobs" ? (
+                    <JobAccess key={opened.id} organization={organization} store={opened} canEdit={access.canManageStoreRoles} onDetails={() => show("roles", opened)} />
+                ) : view === "roles" ? (
                     <StoreRoles store={opened} managesOrganizationRoles={access.canManageStoreRoles} />
                 ) : (
                     <StorePermissions key={opened.id} store={opened} />
@@ -175,26 +197,35 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
     }
 
     return (
-        <div className="org-stack">
+        <div className="org-stack simple">
+            {quota.data && (
+                <div className="kpis">
+                    {shown.length > 0 && <Kpi icon={IndianRupee} tone="blue" label="Total sales" value={money(total("revenue"))} note={`${count(total("totalOrders"), "order")} in ${shown.length} of ${count(stores.length, "store")}`} />}
+                    <Kpi icon={Store} tone="green" label="Stores" value={quota.data.usedStores} note={quota.data.maxStores == null ? "No limit set" : `${quota.data.maxStores} allowed`} />
+                    <Kpi icon={UsersRound} tone="violet" label="People" value={quota.data.usedMembers} note={quota.data.maxMembers == null ? "No limit set" : `${quota.data.maxMembers} allowed`} />
+                    {shown.length > 0 && <Kpi icon={HandCoins} tone="amber" label="Not paid yet" value={money(total("unpaidAmount"))} note="On issued bills" />}
+                    {shown.length > 0 && <Kpi icon={Boxes} tone="green" label="Stock value" value={money(total("inventoryValue"))} note="At selling price" />}
+                    {shown.length > 0 && <Kpi icon={PackageSearch} tone="amber" label="Low stock items" value={total("lowStockItems")} note={`${total("outOfStockItems")} out of stock`} />}
+                </div>
+            )}
             <div className="org-bar">
-                <p className="org-muted">Active stores of this organization. Open a store to work inside it.</p>
+                <h2 className="org-title">Stores</h2>
                 {access.canCreateStore &&
                     (blocked ? (
-                        <span className="org-muted">{blocked}</span>
+                        <span className="org-actions">
+                            <span className="org-muted">{blocked}</span>
+                            {organization.isActive !== false && <LimitRequest organization={organization} quota={quota} access={access} />}
+                        </span>
                     ) : (
                         <Button onClick={() => setForm({ store: null })}>Add store</Button>
                     ))}
             </div>
 
-            <DataTable
-                label={`Stores of ${organization.name}`}
-                columns={columns}
-                rows={stores}
-                loading={loading}
-                error={error}
-                onRetry={reload}
-                emptyMessage="No active stores yet."
-            />
+            {loading ? <LoadingState message="Loading stores…" /> : error ? <ErrorState message={error} onRetry={reload} /> : stores.length ? (
+                <StoreCards stores={stores} salesOf={salesOf} main={mainActions} more={moreActions} />
+            ) : (
+                <p className="ui-note">No stores yet. Add the first store to start selling.</p>
+            )}
 
             {(inactive.error || inactive.data?.length > 0) && (
                 <>
@@ -209,7 +240,19 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
                 </>
             )}
 
-            {form && (
+            {form && !form.store && (
+                <AddStoreDialog
+                    organization={organization}
+                    stores={stores}
+                    isPlatformOwner={isPlatformOwner}
+                    onClose={closeForm}
+                    onSaved={() => {
+                        closeForm();
+                        refresh();
+                    }}
+                />
+            )}
+            {form?.store && (
                 <StoreFormDrawer
                     store={form.store}
                     organizations={[{ id: organization.id, name: organization.name }]}

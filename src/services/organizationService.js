@@ -38,6 +38,12 @@ export const updateOrganization = async (id, body) => (await api.put(`${ORGS}/${
 export const getQuota = async (id) => (await api.get(`${ORGS}/${id}/quotas`)).data;
 export const updateQuota = async (id, body) => (await api.put(`${ORGS}/${id}/quotas`, body)).data;
 
+// Requests for higher limits: the organization asks, the Platform Owner answers by setting the limits or declining.
+export const listLimitRequests = async () => list(await api.get("/access-control/quota-requests"));
+export const getLimitRequest = async (id) => list(await api.get(`${ORGS}/${id}/quota-requests`))[0] || null;
+export const requestLimit = async (id, body) => (await api.post(`${ORGS}/${id}/quota-requests`, body)).data;
+export const declineLimitRequest = async (id) => api.post(`${ORGS}/${id}/quota-requests/decline`);
+
 // Members and Primary Admin
 export const listMembers = async (id) => list(await api.get(`${ORGS}/${id}/members`));
 export const addMember = async (id, userId) => api.post(`${ORGS}/${id}/members`, { userId: Number(userId) });

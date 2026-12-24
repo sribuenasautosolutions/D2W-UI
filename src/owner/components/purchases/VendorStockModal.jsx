@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime } from "../../../utils/formatDate";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Download, Eye, Pencil, Save, Upload, X } from "lucide-react";
 import api from "../../../services/api";
@@ -164,7 +165,7 @@ function StockTable({ rows, loading, showErrors, editable = false, onChange }) {
 
 function HistoryTable({ history, loading, onView }) {
     return <div style={S.tableWrap}><table className="vendor-stock-table" style={S.table}><thead><tr><th>File</th><th>Uploaded</th><th>Validity</th><th>Rows</th><th>Status</th><th>Action</th></tr></thead><tbody>
-        {history.map((upload) => <tr key={upload.uploadId}><td>{upload.fileName}</td><td>{upload.uploadedAt ? new Date(upload.uploadedAt).toLocaleString() : "—"}</td><td>{upload.validFrom} to {upload.validUntil}</td><td>{upload.validRows} valid / {upload.invalidRows} invalid</td><td><strong>{upload.status}</strong></td><td><button type="button" style={S.viewButton} onClick={() => onView(upload.uploadId)}><Eye size={14} /> View</button></td></tr>)}
+        {history.map((upload) => <tr key={upload.uploadId}><td>{upload.fileName}</td><td>{formatDateTime(upload.uploadedAt)}</td><td>{formatDate(upload.validFrom)} to {formatDate(upload.validUntil)}</td><td>{upload.validRows} valid / {upload.invalidRows} invalid</td><td><strong>{upload.status}</strong></td><td><button type="button" style={S.viewButton} onClick={() => onView(upload.uploadId)}><Eye size={14} /> View</button></td></tr>)}
         {!loading && history.length === 0 && <tr><td colSpan="6" style={S.empty}>No uploads yet.</td></tr>}
     </tbody></table></div>;
 }

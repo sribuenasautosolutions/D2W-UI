@@ -124,7 +124,8 @@ export function resolveAuthContextFlags({
         Array.isArray(permissions) && permissions.some((code) => String(code).startsWith(ORGANIZATION_PERMISSION_PREFIX));
 
     // Organizations workspace: the owner, a Platform Admin with an organization scope and a reason to
-    // use it, a Primary Admin, or an organization member with EMPLOYEES.VIEW or any ORG_* permission.
+    // use it, a Primary Admin, or an organization member with any ORG_* permission. The store permission
+    // EMPLOYEES.VIEW is not enough: the server answers "Organization not found" to store staff.
     const canViewOrganizationWorkspace =
         isPlatformOwner ||
         (isPlatformAdmin &&
@@ -132,9 +133,7 @@ export function resolveAuthContextFlags({
             (canAppointOrgAdmins ||
                 hasAnyPermissionInList(permissions, ["STORES.VIEW", "STORE_ACCESS.MANAGE", "STORES.CREATE"]))) ||
         isActivePrimaryAdmin ||
-        (!isPlatformAdmin &&
-            hasActiveOrgAdminMembership &&
-            (hasPermissionInList(permissions, "EMPLOYEES.VIEW") || hasOrganizationPermission));
+        (!isPlatformAdmin && hasActiveOrgAdminMembership && hasOrganizationPermission);
 
     return {
         canViewOrganizationWorkspace,

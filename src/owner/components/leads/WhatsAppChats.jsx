@@ -1,3 +1,4 @@
+import { formatDate, formatTime } from "../../../utils/formatDate";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -40,18 +41,18 @@ function dayLabel(date) {
     yesterday.setDate(today.getDate() - 1);
     if (date.toDateString() === today.toDateString()) return "Today";
     if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
-    return date.toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric" });
+    return formatDate(date);
 }
 
 const timeLabel = (date) =>
-    date ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    date ? formatTime(date) : "";
 
 function listTime(value) {
     const date = toDate(value);
     if (!date) return "";
     return date.toDateString() === new Date().toDateString()
         ? timeLabel(date)
-        : date.toLocaleDateString([], { day: "2-digit", month: "short" });
+        : formatDate(date);
 }
 
 const chatTitle = (c) => c.customerName || c.displayName || (c.phoneNumber ? `+${c.phoneNumber}` : "Unknown number");

@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime } from "../../../utils/formatDate";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 
@@ -1061,10 +1062,10 @@ export default function LeadDetails() {
 
       {viewOnly && <section className="lead-card">
         <h2>Follow-up and Estimation</h2>
-        <p>Latest estimation date: {lead.estimationDate || "Not generated"}</p>
-        {estimations.map(document => <p key={document.id}>Estimation #{document.id} · {document.estimationDate} · {document.items.length} items · ₹{document.totalMrp} · {document.showPartNumber ? "Full part numbers" : "Masked part numbers"}</p>)}
+        <p>Latest estimation date: {formatDate(lead.estimationDate, "Not generated")}</p>
+        {estimations.map(document => <p key={document.id}>Estimation #{document.id} · {formatDate(document.estimationDate)} · {document.items.length} items · ₹{document.totalMrp} · {document.showPartNumber ? "Full part numbers" : "Masked part numbers"}</p>)}
         {historyError ? <p>Unable to load follow-up history: {historyError}</p> : followUpHistory.length ? followUpHistory.map(activity => <p key={activity.id}>
-          {activity.createdByName || "Staff"} · {activity.createdAt || ""} · {activity.customerResponseReason} · Next follow-up: {activity.nextFollowUpAt || "—"}
+          {activity.createdByName || "Staff"} · {formatDateTime(activity.createdAt, "")} · {activity.customerResponseReason} · Next follow-up: {formatDateTime(activity.nextFollowUpAt)}
         </p>) : <p>No follow-up activities recorded.</p>}
       </section>}
 
@@ -1347,11 +1348,7 @@ export default function LeadDetails() {
             </label>
 
             <div className="lead-summary-value">
-              {lead.createdAt
-                ? new Date(
-                    lead.createdAt
-                  ).toLocaleString()
-                : "—"}
+              {formatDateTime(lead.createdAt)}
             </div>
 
           </div>

@@ -85,7 +85,8 @@ const CustomerDetailsPage = lazy(() => import("../../store/pages/CustomerDetails
 
 const CustomersPage = lazy(() => import("../../store/pages/CustomersPage"));
 
-const PlatformHomePage = lazy(() => import("../pages/PlatformHomePage"));
+const PlatformHomePage = lazy(() => import("../pages/SimpleHomePage"));
+const NewCompanyPage = lazy(() => import("../pages/NewCompanyPage"));
 const OrganizationWorkspacePage = lazy(() => import("../pages/OrganizationWorkspacePage"));
 const CataloguePage = lazy(() => import("../pages/CataloguePage"));
 const ActivitySupportPage = lazy(() => import("../pages/ActivitySupportPage"));
@@ -487,6 +488,7 @@ function OwnerRoutes() {
         />
 
         {/* P1 §11: Platform Admin authorizations, now "Platform team". Platform Owner only. */}
+        <Route path="/organizations/new" element={ownerPage(<NewCompanyPage />)} />
         <Route path="/platform-team" element={ownerPage(<PlatformAdminsPage />)} />
         {["roles", "permissions"].map((view) => (
           <Route
@@ -534,7 +536,19 @@ function OwnerRoutes() {
         {/* Plans are not part of the product; limits are set on each organization's Limits tab. */}
         <Route path="/plans" element={ownerPage(<Navigate to="/owner/organizations" replace />)} />
         <Route path="/activity" element={ownerPage(<ActivitySupportPage />)} />
-        <Route path="/settings" element={ownerPage(<PlatformSettingsPage />)} />
+        {/* The signed-in person's own account, opened from the Product Approval and Product Management
+            profile menus too, so everyone who can open those pages can open these. */}
+        {[["/settings", "Settings"], ["/profile", "My profile"]].map(([path, title]) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <ProtectedRoute requiredPermissions={["LOCAL_PRODUCTS.APPROVE", "CATALOGUE.VIEW", "CATALOGUE.CREATE", "CATALOGUE.UPDATE"]} allowPrimaryAdmin allowPlatformOwner>
+                <DashboardLayout><PlatformSettingsPage title={title} /></DashboardLayout>
+              </ProtectedRoute>
+            }
+          />
+        ))}
 
         <Route
           path="/organizations"
