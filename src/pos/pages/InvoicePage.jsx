@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime } from "../../utils/formatDate";
 import { ProductUnitLabel } from "../../components/ProductUnitFields";
 import { useInvoiceTheme, SaleDocumentSheet } from "../../components/InvoiceThemeSwitch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,17 +17,7 @@ const money = (value) => Number(value || 0).toLocaleString("en-IN", {
   maximumFractionDigits: 2,
 });
 
-const date = (value, withTime = false) => {
-  if (!value) return "-";
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return "-";
-  const formatted = parsed.toLocaleDateString("en-IN", {
-    day: "2-digit", month: "short", year: "numeric",
-  });
-  return withTime
-    ? `${formatted}, ${parsed.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`
-    : formatted;
-};
+const date = (value, withTime = false) => (withTime ? formatDateTime(value, "-") : formatDate(value, "-"));
 
 const wordsBelowThousand = (number) => {
   const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
@@ -54,7 +45,7 @@ const amountInWords = (value) => {
 };
 
 const text = (value) => value === null || value === undefined || value === "" ? "-" : value;
-const qtyText = (qty, unit) => (unit && unit !== "PCS" ? `${qty} ${unit}` : `${qty}`);
+const qtyText = (qty, unit) => `${qty} ${unit || "PCS"}`;
 
 const paymentSummary = (payments) => {
   const methods = [...new Set((payments || []).map((payment) => payment.paymentMethod).filter(Boolean))];
@@ -289,14 +280,23 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
     return () => { currentOrder.current = null; };
   }, [orderId]);
 
+  const [includeDuplicate, setIncludeDuplicate] = useState(false);
+
   const handlePrint = useCallback(async () => {
     if (!invoiceSheet.current || printInProgress.current) return;
     printInProgress.current = true;
+    setPdfLoading(true);
     setPdfError("");
-    try { await printDisplayedInvoice(invoiceSheet.current); }
+    const copies = includeDuplicate
+      ? ["Original for recipient", "Duplicate copy"]
+      : ["Original for recipient"];
+    try { await printDisplayedInvoice(invoiceSheet.current, copies); }
     catch (error) { setPdfError(error.message || "Unable to print invoice. Please retry."); }
-    finally { printInProgress.current = false; }
-  }, []);
+    finally {
+      printInProgress.current = false;
+      setPdfLoading(false);
+    }
+  }, [includeDuplicate]);
 
   useEffect(() => {
     if (!location.state?.autoPrint || loading || error || !invoice
@@ -340,9 +340,32 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
   }, [items]);
 
   const handleSavePdf = useCallback(async () => {
-    // Universal printable vector output for both Print and Save as PDF
-    await handlePrint();
-  }, [handlePrint]);
+    if (!orderId || printInProgress.current) return;
+    printInProgress.current = true;
+    setPdfLoading(true);
+    setPdfError("");
+    try {
+      const response = await api.get(`/orders/${orderId}/pdf`, {
+        params: { duplicate: includeDuplicate },
+        responseType: "blob",
+        timeout: 20000,
+      });
+      const blobUrl = window.URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      const safeName = String(invoice?.invoiceNumber || `INV-${orderId}`).replace(/[^A-Za-z0-9._-]/g, "_");
+      link.download = `${safeName}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      setPdfError(error.response?.data?.message || error.message || "Unable to download PDF. Please retry.");
+    } finally {
+      printInProgress.current = false;
+      setPdfLoading(false);
+    }
+  }, [orderId, includeDuplicate, invoice?.invoiceNumber]);
 
   useEffect(() => {
     if (loading || !invoice || new URLSearchParams(location.search).get("download") !== "1"
@@ -366,11 +389,20 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
         </button>
       ) : <div />}
       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-        <button className="invoice-button invoice-button--quiet" onClick={handlePrint}>
-          <Printer size={16} /> Print
+        <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", cursor: "pointer", userSelect: "none" }}>
+          <input
+            type="checkbox"
+            checked={includeDuplicate}
+            disabled={pdfLoading}
+            onChange={(e) => setIncludeDuplicate(e.target.checked)}
+          />
+          Include duplicate copy
+        </label>
+        <button className="invoice-button invoice-button--quiet" disabled={pdfLoading} onClick={handlePrint}>
+          <Printer size={16} /> {pdfLoading ? "Preparing…" : "Print"}
         </button>
         <button className="invoice-button invoice-button--quiet" disabled={pdfLoading} onClick={handleSavePdf}>
-          <Download size={16} /> {pdfLoading ? "Saving PDF…" : "Save PDF"}
+          <Download size={16} /> {pdfLoading ? "Preparing PDF…" : "Save PDF"}
         </button>
       </div>
     </nav>
