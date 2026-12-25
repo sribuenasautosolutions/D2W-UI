@@ -185,6 +185,7 @@ function ProductApprovalPage() {
                     refreshSignal={refreshSignal}
                     query={searchQuery}
                     onProcessed={handleWorkflowComplete}
+                    onToast={pushToast}
                 />
             </div>
 

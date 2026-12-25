@@ -14,35 +14,52 @@ const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").
 async function check(product, { brands, categories, masters }, requiredFieldsOf) {
     const review = await getApprovalReview(product.approvalRequestId);
     const p = review.localProduct;
+    const s = review.boodmoSuggestion;
     if (!review.canCreate) return { reason: "This part number is already in the catalogue." };
-    const missing = [
-        ["name", p.productName], ["part number", p.partNumber], ["brand", p.brand],
-        ["category", p.category], ["part class", p.master], ["HSN code", p.hsnCode],
-    ].filter(([, value]) => !String(value || "").trim()).map(([label]) => label);
-    if (missing.length) return { reason: `Missing: ${missing.join(", ")}.` };
-    if (!/^\d{4,8}$/.test(p.hsnCode.trim())) return { reason: "The HSN code must be 4 to 8 digits." };
 
-    const brand = brands.find((b) => b.active !== false && same(b.brandName, p.brand));
-    if (!brand) return { reason: `New brand "${p.brand}".` };
-    const category = categories.find((c) => c.active !== false && !c.parentCategoryId && same(c.categoryName, p.category));
-    if (!category) return { reason: `New category "${p.category}".` };
-    const types = masters.filter((m) => m.active !== false && m.categoryId === category.id && same(m.masterName, p.master));
-    if (types.length === 0) return { reason: `New part class "${p.master}".` };
-    if (types.length > 1) return { reason: `More than one part class is named "${p.master}".` };
-    const required = await requiredFieldsOf(types[0].subcategoryId || category.id);
-    if (required.length) return { reason: `Needs: ${required.join(", ")}.` };
+    const itemName = String(p.productName || s?.productTitle || "").trim();
+    const partNumber = String(p.partNumber || "").trim();
+    const brandNameRaw = String(p.brand || s?.brandName || "").trim();
+    const categoryNameRaw = String(p.category || s?.category || "").trim();
+    const subcategoryNameRaw = s?.partType && s?.subcategory ? String(s.subcategory).trim() : "";
+    const masterNameRaw = String(p.master || s?.partType || s?.subcategory || "").trim();
+    const hsnCode = String(p.hsnCode || s?.defaultHsnCode || "").trim();
+
+    const missing = [
+        ["name", itemName],
+        ["part number", partNumber],
+        ["brand", brandNameRaw],
+        ["category", categoryNameRaw],
+        ["part class", masterNameRaw],
+    ].filter(([, value]) => !value).map(([label]) => label);
+    if (missing.length) return { reason: `Missing: ${missing.join(", ")}.` };
+    if (hsnCode && !/^\d{4,8}$/.test(hsnCode)) return { reason: "The HSN code must be 4 to 8 digits." };
+
+    // Reuse existing casing if already in the catalogue; otherwise backend auto-creates on approval.
+    const brand = brands.find((b) => b.active !== false && same(b.brandName, brandNameRaw));
+    const category = categories.find((c) => c.active !== false && !c.parentCategoryId && same(c.categoryName, categoryNameRaw));
+    const types = category
+        ? masters.filter((m) => m.active !== false && m.categoryId === category.id && same(m.masterName, masterNameRaw))
+        : [];
+    if (types.length > 1) return { reason: `More than one part class is named "${masterNameRaw}".` };
+    const matchedMaster = types.length === 1 ? types[0] : null;
+    if (matchedMaster && category) {
+        const required = await requiredFieldsOf(matchedMaster.subcategoryId || category.id);
+        if (required.length) return { reason: `Needs: ${required.join(", ")}.` };
+    }
 
     return {
         dto: {
-            itemName: p.productName.trim(),
-            partNumber: p.partNumber.trim(),
-            hsnCode: p.hsnCode.trim(),
+            itemName,
+            partNumber,
+            hsnCode: hsnCode || null,
             description: p.description,
             oemNumber: p.oemNumber,
-            brandName: brand.brandName,
-            categoryName: category.categoryName,
-            masterName: types[0].masterName,
-            masterId: types[0].id,
+            brandName: brand ? brand.brandName : brandNameRaw,
+            categoryName: category ? category.categoryName : categoryNameRaw,
+            subcategoryName: subcategoryNameRaw || undefined,
+            masterName: matchedMaster ? matchedMaster.masterName : masterNameRaw,
+            masterId: matchedMaster ? matchedMaster.id : undefined,
             specifications: [],
         },
     };

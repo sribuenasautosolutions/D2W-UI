@@ -102,13 +102,15 @@ function ProductSection({ reviewData, selectedApproval, onApproved,onToast}) {
         hsnCode: product.hsnCode,
     });
 
+    const suggestion = reviewData.boodmoSuggestion;
+    // Manual store values always win; Boodmo suggestion fills only blank fields.
     setFormData({
-        itemName: product.productName || "",
+        itemName: product.productName || suggestion?.productTitle || "",
         partNumber: product.partNumber || "",
-        hsnCode: product.hsnCode || "",
-        brandName: product.brand || "",
-        categoryName: product.category || "",
-        masterName: product.master || "",
+        hsnCode: product.hsnCode || suggestion?.defaultHsnCode || "",
+        brandName: product.brand || suggestion?.brandName || "",
+        categoryName: product.category || suggestion?.category || "",
+        masterName: product.master || suggestion?.partType || suggestion?.subcategory || "",
     });
     setSpecificationValues({});
 }, [reviewData]);
@@ -224,9 +226,7 @@ function ProductSection({ reviewData, selectedApproval, onApproved,onToast}) {
         if (!formData.categoryName.trim())
             errors.categoryName = "Category is required";
         if (!formData.masterName.trim()) errors.masterName = "Subcategory is required";
-        if (!formData.hsnCode.trim()) {
-            errors.hsnCode = "HSN Code is required";
-        } else if (!/^\d{4,8}$/.test(formData.hsnCode.trim())) {
+        if (formData.hsnCode.trim() && !/^\d{4,8}$/.test(formData.hsnCode.trim())) {
             errors.hsnCode = "HSN Code must be 4 to 8 digits";
         }
         const missingSpecification = specificationAttributes.find((attribute) => {
@@ -260,12 +260,17 @@ function ProductSection({ reviewData, selectedApproval, onApproved,onToast}) {
             }));
 
         // Match ProductCreateDTO; include the mapped values for the selected category.
+        const suggestion = reviewData?.boodmoSuggestion;
         const dto = {
             itemName: formData.itemName,
             partNumber: formData.partNumber,
             hsnCode: formData.hsnCode,
             brandName: formData.brandName,
             categoryName: formData.categoryName,
+            subcategoryName:
+                suggestion?.partType && suggestion?.subcategory && formData.masterName === suggestion.partType
+                    ? suggestion.subcategory
+                    : undefined,
             masterName: formData.masterName,
             specifications,
         };
@@ -281,7 +286,12 @@ function ProductSection({ reviewData, selectedApproval, onApproved,onToast}) {
             onApproved?.();
         } catch (error) {
             console.error(error);
-            alert("Approval Failed.");
+            const msg = error?.response?.data?.message
+                || error?.response?.data?.error
+                || (typeof error?.response?.data === "string" ? error.response.data : "")
+                || "Approval Failed.";
+            if (onToast) onToast(msg, "error");
+            else alert(msg);
         }
     };
 
