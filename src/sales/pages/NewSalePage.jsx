@@ -35,6 +35,7 @@ import {
   getCurrentStockPage,
   getManagementBatches,
 } from "../../services/storeInventoryPanelService";
+import { saleQuantityError } from "../../utils/wholeQuantity";
 
 import {
   placeOrder,
@@ -1115,7 +1116,7 @@ const handleItemCreated = async (result, submitted) => {
     ===================================================== */
 
   const updateItemQuantity = (index, value) => {
-    const requestedQuantity = value === "" ? "" : Math.floor(Number(value));
+    const requestedQuantity = value === "" ? "" : Number(value);
 
     setItems((current) =>
       current.map((item, itemIndex) => {
@@ -1130,6 +1131,9 @@ const handleItemCreated = async (result, submitted) => {
         }
 
         if (!Number.isFinite(requestedQuantity)) return item;
+
+        // Kept as typed so the message can be shown; it is never rounded and cannot be saved.
+        if (!Number.isInteger(requestedQuantity)) return { ...item, quantity: requestedQuantity };
 
         if (isProforma) {
           return {
@@ -1160,7 +1164,8 @@ const handleItemCreated = async (result, submitted) => {
         if (Number.isNaN(parsed) || parsed <= 0) {
           return { ...item, quantity: "" };
         }
-        const quantity = Math.floor(parsed);
+        if (!Number.isInteger(parsed)) return item;
+        const quantity = parsed;
 
         if (isProforma) {
           return {
@@ -1326,7 +1331,8 @@ const handleItemCreated = async (result, submitted) => {
   const [calcLoading, setCalcLoading] = useState(false);
 
   const [calcError, setCalcError] = useState("");
-  const mrpError = findMrpError(items, billDiscountPercent, isInvoiceEdit);
+  const quantityError = saleQuantityError(items);
+  const mrpError = quantityError || findMrpError(items, billDiscountPercent, isInvoiceEdit);
 
   const debounceRef = useRef(null);
 
@@ -1575,7 +1581,8 @@ const handleItemCreated = async (result, submitted) => {
           Number(item.mrp) > 0),
     );
 
-    if (!selectedStoreId || (!isInvoiceEdit && activeValidItems.length === 0)) {
+    if (!selectedStoreId || saleQuantityError(items) || (!isInvoiceEdit && activeValidItems.length === 0)) {
+      requestIdRef.current += 1;
       setCalculation(null);
       setCalcError("");
       setCalcLoading(false);

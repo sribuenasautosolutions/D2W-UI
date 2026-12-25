@@ -7,6 +7,7 @@ import Button from "../../../components/ui/Button";
 import FilterBar from "../../../components/ui/FilterBar";
 import { ALL, NO_FILTERS, KINDS, matchesFilters, valuesOf } from "./approvalFilters";
 import BulkApproveDialog from "./BulkApproveDialog";
+import AutoMergeDialog from "./AutoMergeDialog";
 import RejectProductsDialog from "./RejectProductsDialog";
 
 
@@ -25,6 +26,7 @@ function PendingApprovalSection({
     const [selectedIds, setSelectedIds] = useState(() => new Set());
     const [rejecting, setRejecting] = useState(null);
     const [bulkApproving, setBulkApproving] = useState(null);
+    const [autoMerging, setAutoMerging] = useState(false);
 
     useEffect(() => {
     setPageNumber(1);
@@ -85,6 +87,18 @@ const pagedProducts = filteredProducts.slice(
         setBulkApproving(null);
         setSelectedIds(new Set());
         onProcessed?.(`${count} product${count === 1 ? "" : "s"} ${verb}.`);
+    };
+    const matchedInCatalogueCount = pendingProducts.filter((product) => product.inCatalogue === true).length;
+    const finishAutoMerge = (summary) => {
+        setAutoMerging(false);
+        setSelectedIds(new Set());
+        const merged = summary?.mergedCount ?? 0;
+        const failed = summary?.failedCount ?? 0;
+        const unmatched = summary?.skippedNoMatch ?? 0;
+        const msg = failed > 0
+            ? `Auto-merge complete: ${merged} merged, ${unmatched} unmatched, ${failed} failed.`
+            : `Auto-merge complete: ${merged} merged, ${unmatched} unmatched left pending.`;
+        onProcessed?.(msg);
     };
 
     const statusTone = (status) => {
@@ -149,6 +163,14 @@ const pagedProducts = filteredProducts.slice(
                             <strong>{selectedProducts.length} selected</strong>
                             <Button small disabled={selectedProducts.length === 0} onClick={() => setBulkApproving(selectedProducts)}>Approve selected</Button>
                             <Button small variant="secondary" disabled={selectedProducts.length === 0} onClick={() => setRejecting(selectedProducts)}>Reject selected</Button>
+                            <Button
+                                small
+                                variant="secondary"
+                                disabled={matchedInCatalogueCount === 0}
+                                onClick={() => setAutoMerging(true)}
+                            >
+                                {`Auto-Merge Matching (${matchedInCatalogueCount})`}
+                            </Button>
                         </div>
                         <div className="pa-table-scroll">
                             <table className="pa-table">
@@ -259,6 +281,14 @@ const pagedProducts = filteredProducts.slice(
                     products={rejecting}
                     onClose={() => setRejecting(null)}
                     onDone={(count) => finish(count, "rejected")}
+                />
+            )}
+            {autoMerging && (
+                <AutoMergeDialog
+                    matchedCount={matchedInCatalogueCount}
+                    totalPending={pendingProducts.length}
+                    onClose={() => setAutoMerging(false)}
+                    onDone={finishAutoMerge}
                 />
             )}
         </div>

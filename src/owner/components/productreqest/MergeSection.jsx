@@ -26,7 +26,7 @@ function MergeSection({ reviewData, selectedApproval, onMerged }) {
         ["Part number", local.partNumber, existing.partNumber],
         ["Brand", local.brand, existing.brandName],
         ["Category", local.category, existing.categoryName],
-        ["Part type", local.master, existing.masterName],
+        ["Part class", local.master, existing.masterName],
         ["HSN code", local.hsnCode, existing.hsnCode],
     ].map(([label, a, b]) => ({ label, a: text(a) || "–", b: text(b) || "–", differs: !same(a, b) }));
     rows.push({

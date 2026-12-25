@@ -3,7 +3,9 @@ import { createLocalProduct, getMyLocalProducts } from "../../../services/localP
 import { getAllBrands } from "../../../services/brandService";
 import { searchProductByPartNumber } from "../../../services/productFitmentService";
 import ProductUnitFields from "../../../components/ProductUnitFields";
+import TablePagination from "../../../components/ui/TablePagination";
 import { stockPriceError } from "../../../utils/mrpLimit";
+import { wholeQuantityError } from "../../../utils/wholeQuantity";
 
 const OPENING_GST_PERCENTAGE = 18;
 
@@ -72,6 +74,8 @@ export default function OpeningStockManualEntry({
   const [unitLocked, setUnitLocked] = useState(false); // the part already exists and keeps its own unit
   const [brands, setBrands] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [reqPage, setReqPage] = useState(1);
+  const [reqPageSize, setReqPageSize] = useState(25);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -155,9 +159,8 @@ export default function OpeningStockManualEntry({
     }
 
     const quantity = Number(form.quantity);
-    if (!Number.isInteger(quantity) || quantity <= 0) {
-      errors.push("Opening Quantity must be a positive whole number");
-    }
+    const quantityError = String(form.quantity).trim() ? wholeQuantityError(form.quantity, 1) : "";
+    if (quantityError) errors.push(quantityError);
 
     for (const key of PRICE_FIELDS) {
       if (key === "purchasePrice" && !String(form[key]).trim()) continue;
@@ -291,7 +294,7 @@ export default function OpeningStockManualEntry({
                   value={form[key]}
                   type={isPrice || isQuantity ? "number" : "text"}
                   min={isPrice ? "0.01" : isQuantity ? "1" : undefined}
-                  step={isPrice ? "0.01" : isQuantity ? "1" : undefined}
+                  step={isPrice ? "0.01" : isQuantity ? "any" : undefined}
                   maxLength={
                     { partNumber: 100, productName: 200, brand: 150, hsnCode: 8 }[key]
                   }
@@ -318,7 +321,7 @@ export default function OpeningStockManualEntry({
           </datalist>
         </fieldset>
 
-        <p>Enter MRP, purchase price, and selling price manually. Prices are saved as entered. GST: 18%.</p>
+        <p>Enter MRP and selling price manually. Purchase price is optional. Prices are saved as entered. GST: 18%.</p>
         <button
           type="submit"
           className="bulk-button bulk-button--primary"
@@ -360,7 +363,10 @@ export default function OpeningStockManualEntry({
                 </tr>
               </thead>
               <tbody>
-                {requests.map((request) => {
+                {requests
+                  .slice((Math.min(reqPage, Math.max(1, Math.ceil(requests.length / reqPageSize))) - 1) * reqPageSize,
+                         Math.min(reqPage, Math.max(1, Math.ceil(requests.length / reqPageSize))) * reqPageSize)
+                  .map((request) => {
                   const status =
                     request.approvalStatus ||
                     (request.status === "MERGED" ? "APPROVED" : request.status);
@@ -402,6 +408,14 @@ export default function OpeningStockManualEntry({
               </tbody>
             </table>
           </div>
+          <TablePagination
+            totalItems={requests.length}
+            page={reqPage}
+            pageSize={reqPageSize}
+            onPageChange={setReqPage}
+            onPageSizeChange={setReqPageSize}
+            itemLabel="requests"
+          />
         </>
       )}
     </div>

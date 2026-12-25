@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import api from "../../../services/api";
 import { useAuth } from "../../../auth/AuthContext";
+import TablePagination from "../../../components/ui/TablePagination";
 
 function MastersSection() {
   const { hasPermission } = useAuth();
@@ -19,6 +20,8 @@ function MastersSection() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
@@ -66,6 +69,10 @@ function MastersSection() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [query]);
+
   const filteredMasters = useMemo(() => {
     if (!query.trim()) return masters;
     const q = query.trim().toLowerCase();
@@ -93,7 +100,7 @@ function MastersSection() {
       return;
     }
     if (!masterName.trim()) {
-      setToast({ type: "error", msg: "Part type name is required." });
+      setToast({ type: "error", msg: "Part class name is required." });
       return;
     }
 
@@ -112,8 +119,8 @@ function MastersSection() {
       resetAddModal();
       loadMasters();
     } catch (error) {
-      console.error("Failed to save part type", error);
-      setToast({ type: "error", msg: error.response?.data?.message || "Error saving part type." });
+      console.error("Failed to save part class", error);
+      setToast({ type: "error", msg: error.response?.data?.message || "Error saving part class." });
     }
     setSaving(false);
   };
@@ -178,7 +185,7 @@ function MastersSection() {
       <div style={S.headerRow}>
         <div>
           <div style={S.title}>
-            <Package size={20} style={{ color: "var(--c-primary)" }} /> Part Types
+            <Package size={20} style={{ color: "var(--c-primary)" }} /> Part Classes
           </div>
           <p style={S.subtitle}>The kind of part, such as Brake Pads, under a category or subcategory.</p>
         </div>
@@ -190,7 +197,7 @@ function MastersSection() {
           )}
           {canCreate && (
           <button style={S.primaryBtn} onClick={() => setShowAddModal(true)}>
-            <Plus size={15} /> Add Part Type
+            <Plus size={15} /> Add Part Class
           </button>
           )}
         </div>
@@ -198,7 +205,7 @@ function MastersSection() {
 
       {/* Stat cards */}
       <div style={S.statsGrid}>
-        <StatCard label="Total Part Types" value={masters.length} icon={<Package size={16} />} tint="var(--c-bg-soft)" iconColor="var(--c-primary)" />
+        <StatCard label="Total Part Classes" value={masters.length} icon={<Package size={16} />} tint="var(--c-bg-soft)" iconColor="var(--c-primary)" />
         <StatCard label="Active" value={activeCount} icon={<CheckCircle2 size={16} />} tint="var(--c-success-bg)" iconColor="var(--c-success-text)" />
         <StatCard label="Latest Added" value={latestMaster} icon={<Package size={16} />} tint="var(--c-primary-soft)" iconColor="var(--c-primary)" small />
       </div>
@@ -209,7 +216,7 @@ function MastersSection() {
           <Search size={15} style={{ color: "var(--c-text-faint)" }} />
           <input
             style={S.searchInput}
-            placeholder="Search part types, categories or subcategories..."
+            placeholder="Search part classes, categories or subcategories..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -220,16 +227,16 @@ function MastersSection() {
       <div style={S.tableCard}>
         {loading ? (
           <div style={S.emptyState}>
-            <Loader2 size={18} className="pc-spin" /> Loading part types…
+            <Loader2 size={18} className="pc-spin" /> Loading part classes…
           </div>
         ) : filteredMasters.length === 0 ? (
-          <div style={S.emptyState}>No part types found.</div>
+          <div style={S.emptyState}>No part classes found.</div>
         ) : (
           <>
             <table style={S.table}>
               <thead>
                 <tr>
-                  <th style={S.th}>Part Type</th>
+                  <th style={S.th}>Part Class</th>
                   <th style={S.th}>Category</th>
                   <th style={S.th}>Subcategory</th>
                   <th style={S.th}>Slug</th>
@@ -237,7 +244,10 @@ function MastersSection() {
                 </tr>
               </thead>
               <tbody>
-                {filteredMasters.map((master) => (
+                {filteredMasters
+                  .slice((Math.min(page, Math.max(1, Math.ceil(filteredMasters.length / pageSize))) - 1) * pageSize,
+                         Math.min(page, Math.max(1, Math.ceil(filteredMasters.length / pageSize))) * pageSize)
+                  .map((master) => (
                   <tr key={master.id} style={S.tr}>
                     <td style={S.tdStrong}>{master.masterName}</td>
                     <td style={S.td}>{master.categoryName}</td>
@@ -252,19 +262,24 @@ function MastersSection() {
                 ))}
               </tbody>
             </table>
-            <div style={S.tableFooter}>
-              {filteredMasters.length} of {masters.length} part types
-            </div>
+            <TablePagination
+              totalItems={filteredMasters.length}
+              page={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              itemLabel="part classes"
+            />
           </>
         )}
       </div>
 
-      {/* Add Part Type modal */}
+      {/* Add Part Class modal */}
       {showAddModal && (
         <div style={S.overlay} onClick={resetAddModal}>
           <div style={S.modal} onClick={(e) => e.stopPropagation()}>
             <div style={S.modalHeader}>
-              <span style={S.modalTitle}>Add Part Type</span>
+              <span style={S.modalTitle}>Add Part Class</span>
               <button style={S.iconBtn} onClick={resetAddModal}>
                 <X size={16} />
               </button>
@@ -306,7 +321,7 @@ function MastersSection() {
                 ))}
             </select>
 
-            <label style={{ ...S.label, marginTop: 14 }}>Part Type Name *</label>
+            <label style={{ ...S.label, marginTop: 14 }}>Part Class Name *</label>
             <input
               style={S.input}
               autoFocus
@@ -322,7 +337,7 @@ function MastersSection() {
               </button>
               <button style={S.primaryBtn} onClick={saveMaster} disabled={saving}>
                 {saving ? <Loader2 size={15} className="pc-spin" /> : <Package size={15} />}
-                {saving ? "Saving…" : "Save Part Type"}
+                {saving ? "Saving…" : "Save Part Class"}
               </button>
             </div>
           </div>
@@ -334,7 +349,7 @@ function MastersSection() {
         <div style={S.overlay} onClick={() => setShowBulkModal(false)}>
           <div style={S.modal} onClick={(e) => e.stopPropagation()}>
             <div style={S.modalHeader}>
-              <span style={S.modalTitle}>Bulk Upload Part Types</span>
+              <span style={S.modalTitle}>Bulk Upload Part Classes</span>
               <button style={S.iconBtn} onClick={() => setShowBulkModal(false)}>
                 <X size={16} />
               </button>

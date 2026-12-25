@@ -28,6 +28,7 @@ import {
 import api from "../../../services/api";
 import { getActiveStoresCached } from "../../../services/storeService";
 import { useAuth } from "../../../auth/AuthContext";
+import { costText } from "../../../utils/purchaseCost";
 import {
   getCurrentStockPage,
   getLocalStockFilterOptions,
@@ -435,7 +436,7 @@ export default function CurrentStockSection() {
   item.itemName,
   item.brandName,
   item.quantity,
-  item.purchasePrice,
+  costText(item.purchasePrice, String),
   item.sellingPrice,
   item.mrp,
   item.storeName,
@@ -753,7 +754,7 @@ export default function CurrentStockSection() {
                       <td title={item.brandName}>{display(item.brandName)}</td>
                       <td title={item.rackNumber}>{display(item.rackNumber)}</td>
                       <td className="stock-quantity-cell">{display(item.quantity)}</td>
-                      <td>{money(item.purchasePrice)}</td>
+                      <td>{costText(item.purchasePrice, money)}</td>
                       <td>{money(item.sellingPrice)}</td>
                       <td>{money(item.mrp)}</td>
                       {showStoreColumn && (
@@ -1049,7 +1050,7 @@ function BatchTable({ batches }) {
               <td><strong>{display(batch.batchNumber)}</strong></td>
               <td>{formatDate(batch.receivedDate, "-")}</td>
               <td>{display(batch.availableQuantity)}</td>
-              <td>{money(batch.purchasePrice)}</td>
+              <td>{costText(batch.purchasePrice, money)}</td>
               <td>{money(batch.sellingPrice)}</td>
               <td>{money(batch.mrp)}</td>
               <td>{display(batch.rackNumber)}</td>

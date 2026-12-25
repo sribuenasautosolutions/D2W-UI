@@ -371,18 +371,6 @@ export function SaleDocumentSheet({ doc, className = "", id, sheetRef, settings:
           </td>
         </tr>
       </tbody>
-      <tfoot>
-        <tr>
-          <td>
-            <div className="vy-page-footer">
-              <span className="vy-footer-left">This is a computer-generated invoice</span>
-              <span className="vy-footer-right">
-                {doc.invoiceNumber ? `Invoice ${doc.invoiceNumber}` : (doc.title || "Invoice")} | Page <span className="vy-page-num">1 of 1</span>
-              </span>
-            </div>
-          </td>
-        </tr>
-      </tfoot>
     </table>
   </article>;
 }

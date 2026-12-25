@@ -178,7 +178,7 @@ export default function VendorBillBulkUploader({ storeId, onBack, onParsed }) {
 
         <section style={S.rules}>
           <div style={S.rule}><CheckCircle2 size={16} /><span>Part Number and Quantity are required.</span></div>
-          <div style={S.rule}><CheckCircle2 size={16} /><span>Enter one of Purchase Price, MRP or Selling Price.</span></div>
+          <div style={S.rule}><CheckCircle2 size={16} /><span>Enter at least one of Purchase Price, MRP or Selling Price. Purchase Price is optional; blank stays unknown.</span></div>
           <div style={S.rule}><CheckCircle2 size={16} /><span>Existing products are filled automatically; new products stay editable in the bill table.</span></div>
           <div style={S.rule}><CheckCircle2 size={16} /><span>Uploading does not create stock. Stock changes only after Receive Stock.</span></div>
         </section>

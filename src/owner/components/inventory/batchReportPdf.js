@@ -18,7 +18,7 @@ export async function createBatchReportPdf(rows) {
       `${batch.batchNumber || ""}\n${formatDate(batch.receivedDate, "")}`,
       batch.storeName, `${batch.itemName || ""}\n${batch.brandName || ""}`,
       batch.partNumber, batch.categoryName, batch.receivedQuantity, batch.availableQuantity,
-      batch.consumedQuantity, batch.purchasePrice, batch.sellingPrice, batch.mrp, batch.rackNumber,
+      batch.consumedQuantity, costText(batch.purchasePrice, String), batch.sellingPrice, batch.mrp, batch.rackNumber,
     ];
     const lines = values.map((value,i) => pdf.splitTextToSize(String(value ?? ""), widths[i]-2));
     // Render wrapped cells in page-sized chunks, including unusually long part names.
@@ -37,4 +37,5 @@ export async function createBatchReportPdf(rows) {
   }
   return pdf;
 }import { formatDate } from "../../../utils/formatDate";
+import { costText } from "../../../utils/purchaseCost";
 

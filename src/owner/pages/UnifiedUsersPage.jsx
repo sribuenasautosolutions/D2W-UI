@@ -76,9 +76,22 @@ function UnifiedUsersPage() {
     const [statusFilter, setStatusFilter] = useState("");
     const [contextFilter, setContextFilter] = useState("ALL");
     const [organizationFilter, setOrganizationFilter] = useState("");
-    const [storeFilter, setStoreFilter] = useState("");
+    const [storeFilter, setStoreFilter] = useState(() =>
+        activeStoreId != null && !isPlatformOwner && !isPlatformAdmin ? String(activeStoreId) : ""
+    );
     const [roleFilter, setRoleFilter] = useState("");
     const [page, setPage] = useState(0);
+
+    const prevActiveStoreIdRef = useRef(activeStoreId);
+    useEffect(() => {
+        if (prevActiveStoreIdRef.current !== activeStoreId) {
+            prevActiveStoreIdRef.current = activeStoreId;
+            setPage(0);
+            setStoreFilter(
+                activeStoreId != null && !isPlatformOwner && !isPlatformAdmin ? String(activeStoreId) : ""
+            );
+        }
+    }, [activeStoreId, isPlatformOwner, isPlatformAdmin]);
 
     // Directory data
     const [directory, setDirectory] = useState({
