@@ -7,6 +7,7 @@ import { getCustomerByMobile } from "../../services/customerService";
 import PaymentPageor from "./PaymentPageor";
 import { getCalculationLinesForCartItem, sumCalculatedAmount } from "../utils/calculationLines";
 import { readHeldPayments, writeHeldPayments } from "../utils/heldPayments";
+import { saleQuantityError } from "../../utils/wholeQuantity";
 import { CreditCard, ReceiptText, ShoppingCart, Trash2, UserRound } from "lucide-react";
 import d2wLogo from "../../assets/logo.png";
 import "./CheckoutPage.css";
@@ -154,6 +155,12 @@ function CheckoutPage() {
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
     setCalculation(null);
+    const quantityError = saleQuantityError(cartItems);
+    if (quantityError) {
+      setCalcLoading(false);
+      setCalcError(quantityError);
+      return;
+    }
     setCalcLoading(true);
     setCalcError("");
 

@@ -12,20 +12,7 @@
 
 @page {
   size: A4 portrait;
-  margin: 12mm 10mm 14mm 10mm !important;
-  @bottom-left {
-    content: "This is a computer-generated invoice";
-    font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
-    font-size: 8.5pt;
-    color: #333333;
-  }
-  @bottom-right {
-    content: "Invoice " var(--inv-no, "") " | Page " counter(page) " of " counter(pages);
-    font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
-    font-size: 8.5pt;
-    font-weight: bold;
-    color: #111111;
-  }
+  margin: 0 !important;
 }
 
 /* Theme switcher UI (non-printable toolbar component) */

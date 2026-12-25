@@ -93,7 +93,7 @@ function ProductPage() {
         { id: "items",           label: "Items",            Icon: Boxes },
         { id: "brands",          label: "Brands",           Icon: Tag },
         { id: "categories",      label: "Categories",       Icon: LayoutGrid },
-       { id: "masters", label: "Part Types", Icon: Layers },
+       { id: "masters", label: "Part Classes", Icon: Layers },
         { id: "crossReferences", label: "Cross References", Icon: GitCompareArrows },
         { id: "fitments",        label: "Fitments",         Icon: Wrench },
         { id: "specifications", label: "Specifications", Icon: SlidersHorizontal },

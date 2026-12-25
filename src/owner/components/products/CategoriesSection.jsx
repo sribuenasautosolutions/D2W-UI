@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import api from "../../../services/api";
 import { useAuth } from "../../../auth/AuthContext";
+import TablePagination from "../../../components/ui/TablePagination";
 
 function CategoriesSection() {
   const { hasPermission } = useAuth();
@@ -18,6 +19,8 @@ function CategoriesSection() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
@@ -53,12 +56,23 @@ function CategoriesSection() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [query]);
+
   const filteredCategories = useMemo(() => {
     if (!query.trim()) return categories;
     const q = query.trim().toLowerCase();
     return categories.filter((c) =>
       c.categoryName?.toLowerCase().includes(q) || c.parentCategoryName?.toLowerCase().includes(q));
   }, [categories, query]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredCategories.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedCategories = useMemo(
+    () => filteredCategories.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filteredCategories, safePage, pageSize]
+  );
 
   const activeCount = useMemo(() => categories.filter((c) => c.active).length, [categories]);
   const latestCategory = categories.length ? categories[categories.length - 1].categoryName : "—";
@@ -211,7 +225,7 @@ function CategoriesSection() {
                 </tr>
               </thead>
               <tbody>
-                {filteredCategories.map((category) => (
+                {pagedCategories.map((category) => (
                   <tr key={category.id} style={S.tr}>
                     <td style={category.parentCategoryId ? S.td : S.tdStrong}>
                       {category.parentCategoryId ? category.parentCategoryName : category.categoryName}
@@ -229,9 +243,14 @@ function CategoriesSection() {
                 ))}
               </tbody>
             </table>
-            <div style={S.tableFooter}>
-              {filteredCategories.length} of {categories.length} categories
-            </div>
+            <TablePagination
+              totalItems={filteredCategories.length}
+              page={safePage}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              itemLabel="categories"
+            />
           </>
         )}
       </div>

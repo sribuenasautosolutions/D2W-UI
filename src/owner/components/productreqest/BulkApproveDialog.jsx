@@ -17,7 +17,7 @@ async function check(product, { brands, categories, masters }, requiredFieldsOf)
     if (!review.canCreate) return { reason: "This part number is already in the catalogue." };
     const missing = [
         ["name", p.productName], ["part number", p.partNumber], ["brand", p.brand],
-        ["category", p.category], ["part type", p.master], ["HSN code", p.hsnCode],
+        ["category", p.category], ["part class", p.master], ["HSN code", p.hsnCode],
     ].filter(([, value]) => !String(value || "").trim()).map(([label]) => label);
     if (missing.length) return { reason: `Missing: ${missing.join(", ")}.` };
     if (!/^\d{4,8}$/.test(p.hsnCode.trim())) return { reason: "The HSN code must be 4 to 8 digits." };
@@ -27,8 +27,8 @@ async function check(product, { brands, categories, masters }, requiredFieldsOf)
     const category = categories.find((c) => c.active !== false && !c.parentCategoryId && same(c.categoryName, p.category));
     if (!category) return { reason: `New category "${p.category}".` };
     const types = masters.filter((m) => m.active !== false && m.categoryId === category.id && same(m.masterName, p.master));
-    if (types.length === 0) return { reason: `New part type "${p.master}".` };
-    if (types.length > 1) return { reason: `More than one part type is named "${p.master}".` };
+    if (types.length === 0) return { reason: `New part class "${p.master}".` };
+    if (types.length > 1) return { reason: `More than one part class is named "${p.master}".` };
     const required = await requiredFieldsOf(types[0].subcategoryId || category.id);
     if (required.length) return { reason: `Needs: ${required.join(", ")}.` };
 

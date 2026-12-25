@@ -11,7 +11,9 @@ import {
 } from "lucide-react";
 import api from "../../../services/api";
 import { stockPriceError } from "../../../utils/mrpLimit";
+import { wholeQuantityError } from "../../../utils/wholeQuantity";
 import { useAuth } from "../../../auth/AuthContext";
+import { costText, hasCost } from "../../../utils/purchaseCost";
 import {
   getProductDetails,
   getManagementBatches,
@@ -118,7 +120,7 @@ const ProductManagePage = () => {
       gst: product.gst ?? product.gstPercentage ?? "",
       sellingPrice: product.sellingPrice ?? "",
       mrp: product.mrp ?? "",
-      purchasePrice: product.purchasePrice ?? "",
+      purchasePrice: hasCost(product.purchasePrice) ? product.purchasePrice : "",
     });
   }, [product]);
 
@@ -174,9 +176,26 @@ const ProductManagePage = () => {
     setSaveMessage("");
     setSaveError("");
 
-    // Checked before anything is saved; prices that were not changed are left alone.
-    const priceChanged = Number(formData.sellingPrice) !== Number(product.sellingPrice)
-      || Number(formData.mrp) !== Number(product.mrp)
+    // Checked before anything is saved. An emptied price is never sent as zero.
+    const isBlank = (value) => String(value ?? "").trim() === "";
+    const sellingChanged = Number(formData.sellingPrice) !== Number(product.sellingPrice);
+    const mrpChanged = Number(formData.mrp) !== Number(product.mrp);
+    // Purchase price is optional: left empty, the saved cost stays as it is.
+    const purchaseChanged = !isBlank(formData.purchasePrice)
+      && Number(formData.purchasePrice) !== Number(product.purchasePrice);
+    const pricesChanged = sellingChanged || mrpChanged || purchaseChanged;
+    const requiredPriceError =
+      isBlank(formData.sellingPrice) && (pricesChanged || !isBlank(product.sellingPrice)) ? "Selling price is required"
+      : pricesChanged && !(Number(formData.sellingPrice) > 0) ? "Selling price must be greater than zero"
+      : isBlank(formData.mrp) && (pricesChanged || !isBlank(product.mrp)) ? "MRP is required"
+      : pricesChanged && !(Number(formData.mrp) > 0) ? "MRP must be greater than zero"
+      : "";
+    if (requiredPriceError) {
+      setSaveError(requiredPriceError);
+      return;
+    }
+    // Prices that were not changed are left alone.
+    const priceChanged = sellingChanged || mrpChanged
       || Number(formData.gst || 0) !== Number(product.gst ?? product.gstPercentage ?? 0);
     const priceError = priceChanged
       ? stockPriceError(formData.sellingPrice, formData.gst, formData.mrp) : "";
@@ -207,11 +226,9 @@ const ProductManagePage = () => {
             sellingPrice: batch.sellingPrice, mrp: batch.mrp, rackNumber });
         }
       }
-      if (Number(formData.sellingPrice) !== Number(product.sellingPrice)
-          || Number(formData.mrp) !== Number(product.mrp)
-          || Number(formData.purchasePrice) !== Number(product.purchasePrice)) {
+      if (pricesChanged) {
         await updateInventoryPrices(inventoryId, {
-          purchasePrice: Number(formData.purchasePrice),
+          purchasePrice: isBlank(formData.purchasePrice) ? null : Number(formData.purchasePrice),
           sellingPrice: Number(formData.sellingPrice),
           mrp: Number(formData.mrp),
         });
@@ -235,8 +252,9 @@ const ProductManagePage = () => {
 
     try {
       const quantity = Number(adjustmentData.quantity);
-      if (!Number.isInteger(quantity) || quantity <= 0) {
-        setAdjustmentError("Enter a positive whole-number quantity."); return;
+      const quantityError = wholeQuantityError(adjustmentData.quantity, 1);
+      if (quantityError) {
+        setAdjustmentError(quantityError); return;
       }
       const adjustedQty = adjustmentData.adjustmentType === "add"
         ? Number(availableStock) + quantity
@@ -499,7 +517,7 @@ const ProductManagePage = () => {
                       type="number"
                       value={formData.purchasePrice}
                       onChange={handleInputChange}
-                      placeholder="Enter purchase price"
+                      placeholder={hasCost(product.purchasePrice) ? "Optional: empty keeps the saved cost" : "Unknown. Enter it when you know it"}
                     />
                   </div>
                 </div>
@@ -685,6 +703,7 @@ const ProductManagePage = () => {
                         name="quantity"
                         type="number"
                         min="1"
+                        step="any"
                         value={adjustmentData.quantity}
                         onChange={handleAdjustmentChange}
                         placeholder="Enter quantity"
@@ -767,7 +786,7 @@ const ProductManagePage = () => {
             <div className="manage-summary-row">
               <span>Purchase price</span>
               <strong>
-                ₹{formData.purchasePrice || "0.00"}
+                {costText(formData.purchasePrice || product.purchasePrice, (cost) => `₹${cost}`)}
               </strong>
             </div>
 

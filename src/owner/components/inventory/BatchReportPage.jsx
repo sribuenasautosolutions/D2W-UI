@@ -4,6 +4,7 @@ import { getBatchReport } from "../../../services/inventoryService";
 import { useAuth } from "../../../auth/AuthContext";
 import SelectStoreNotice from "../../../components/SelectStoreNotice";
 import { createBatchReportPdf } from "./batchReportPdf";
+import { costText, hasCost } from "../../../utils/purchaseCost";
 import BatchPdfPreview from "./BatchPdfPreview";
 
 /* ============================================================
@@ -346,6 +347,8 @@ function formatCurrency(value) {
     return "₹" + num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+const unknownCostNote = (count) => (count > 0 ? ` (${count} ${count === 1 ? "batch" : "batches"} with unknown cost not included)` : "");
+
 function getBatchStatus(batch) {
     const available = Number(batch.availableQuantity) || 0;
     if (!batch.active || available <= 0) {
@@ -388,7 +391,7 @@ function toCsv(rows) {
         const line = [
             b.batchNumber, b.storeName || "", b.brandName, b.categoryName || "", b.itemName,
             b.partNumber, b.receivedQuantity, b.availableQuantity, b.consumedQuantity,
-            b.purchasePrice, b.sellingPrice, b.mrp, b.rackNumber || "", b.receivedDate, status,
+            costText(b.purchasePrice, String), b.sellingPrice, b.mrp, b.rackNumber || "", b.receivedDate, status,
         ].map((val) => `"${String(val ?? "").replace(/"/g, '""')}"`);
         lines.push(line.join(","));
     });
@@ -678,7 +681,11 @@ function BatchReportPage() {
             (a, b) => a + (Number(b.receivedQuantity) || 0) * (Number(b.purchasePrice) || 0),
             0
         );
-        return { totalBatches, activeBatches, consumedBatches, availableQty, inventoryValue, purchaseValue };
+        // Batches with an unknown cost add nothing to the two values above, so they are named under them.
+        const unknownCost = batches.filter((b) => !hasCost(b.purchasePrice));
+        const unknownInStock = unknownCost.filter((b) => Number(b.availableQuantity) > 0).length;
+        return { totalBatches, activeBatches, consumedBatches, availableQty, inventoryValue, purchaseValue,
+            unknownInStock, unknownBatches: unknownCost.length };
     }, [batches]);
 
     /* ---- handlers ---- */
@@ -801,12 +808,12 @@ function BatchReportPage() {
                 <div style={S.kpiCard} className="kpi-card-hover">
                     <div style={S.kpiIconWrap(COLORS.warningBg, COLORS.warning)}><Icon.Rupee /></div>
                     <div style={S.kpiValue}>{formatCurrency(kpis.inventoryValue)}</div>
-                    <div style={S.kpiLabel}>Total Inventory Value</div>
+                    <div style={S.kpiLabel}>Total Inventory Value{unknownCostNote(kpis.unknownInStock)}</div>
                 </div>
                 <div style={S.kpiCard} className="kpi-card-hover">
                     <div style={S.kpiIconWrap(COLORS.successBg, COLORS.success)}><Icon.Tag /></div>
                     <div style={S.kpiValue}>{formatCurrency(kpis.purchaseValue)}</div>
-                    <div style={S.kpiLabel}>Total Batch Purchase Value</div>
+                    <div style={S.kpiLabel}>Total Batch Purchase Value{unknownCostNote(kpis.unknownBatches)}</div>
                 </div>
             </div>
 
@@ -953,7 +960,7 @@ function BatchReportPage() {
                                             <td style={{ ...S.td, textAlign: "center" }}>{batch.receivedQuantity}</td>
                                             <td style={{ ...S.td, textAlign: "center", fontWeight: 600 }}>{batch.availableQuantity}</td>
                                             <td style={{ ...S.td, textAlign: "center", color: COLORS.textSecondary }}>{batch.consumedQuantity}</td>
-                                            <td style={{ ...S.td, textAlign: "right" }}>{formatCurrency(batch.purchasePrice)}</td>
+                                            <td style={{ ...S.td, textAlign: "right" }}>{costText(batch.purchasePrice, formatCurrency)}</td>
                                             <td style={{ ...S.td, textAlign: "right" }}>{formatCurrency(batch.sellingPrice)}</td>
                                              <td style={{ ...S.td, textAlign: "right" }}>{formatCurrency(batch.mrp)}</td>
                                              <td style={S.td}>{batch.rackNumber || "—"}</td>
@@ -1143,7 +1150,7 @@ function ViewDetailsModal({ batch, hasStoreData, hasCategoryData, onClose, onPri
                     <Field label="Brand" value={batch.brandName} />
                     {hasCategoryData && <Field label="Category" value={batch.categoryName} />}
                     <Field label="Part Number" value={batch.partNumber} />
-                    <Field label="Purchase Price" value={formatCurrency(batch.purchasePrice)} />
+                    <Field label="Purchase Price" value={costText(batch.purchasePrice, formatCurrency)} />
                     <Field label="Selling Price" value={formatCurrency(batch.sellingPrice)} />
                     <Field label="MRP" value={formatCurrency(batch.mrp)} />
                     <Field label="Rack Number" value={batch.rackNumber || "—"} />

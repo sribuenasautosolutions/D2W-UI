@@ -216,7 +216,7 @@ const buildInvoiceSaleDoc = ({ invoice, items, payments, collectedBy, totals, ha
       totalDiscount > 0 && { label: "You Saved", value: totalDiscount },
     ].filter(Boolean),
     customerSignature: true,
-    footerNote: "This is a computer-generated invoice.",
+    footerNote: "",
   };
 };
 
@@ -280,23 +280,19 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
     return () => { currentOrder.current = null; };
   }, [orderId]);
 
-  const [includeDuplicate, setIncludeDuplicate] = useState(false);
-
   const handlePrint = useCallback(async () => {
     if (!invoiceSheet.current || printInProgress.current) return;
     printInProgress.current = true;
     setPdfLoading(true);
     setPdfError("");
-    const copies = includeDuplicate
-      ? ["Original for recipient", "Duplicate copy"]
-      : ["Original for recipient"];
+    const copies = ["Original for recipient"];
     try { await printDisplayedInvoice(invoiceSheet.current, copies); }
     catch (error) { setPdfError(error.message || "Unable to print invoice. Please retry."); }
     finally {
       printInProgress.current = false;
       setPdfLoading(false);
     }
-  }, [includeDuplicate]);
+  }, []);
 
   useEffect(() => {
     if (!location.state?.autoPrint || loading || error || !invoice
@@ -346,7 +342,7 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
     setPdfError("");
     try {
       const response = await api.get(`/orders/${orderId}/pdf`, {
-        params: { duplicate: includeDuplicate },
+        params: { duplicate: false },
         responseType: "blob",
         timeout: 20000,
       });
@@ -365,7 +361,7 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
       printInProgress.current = false;
       setPdfLoading(false);
     }
-  }, [orderId, includeDuplicate, invoice?.invoiceNumber]);
+  }, [orderId, invoice?.invoiceNumber]);
 
   useEffect(() => {
     if (loading || !invoice || new URLSearchParams(location.search).get("download") !== "1"
@@ -389,15 +385,6 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
         </button>
       ) : <div />}
       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", cursor: "pointer", userSelect: "none" }}>
-          <input
-            type="checkbox"
-            checked={includeDuplicate}
-            disabled={pdfLoading}
-            onChange={(e) => setIncludeDuplicate(e.target.checked)}
-          />
-          Include duplicate copy
-        </label>
         <button className="invoice-button invoice-button--quiet" disabled={pdfLoading} onClick={handlePrint}>
           <Printer size={16} /> {pdfLoading ? "Preparing…" : "Print"}
         </button>
@@ -563,7 +550,6 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
         <div><span>Customer Signature</span></div>
         <div><span>Authorized Signatory</span></div>
       </footer>
-      <p className="invoice-generated">This is a computer-generated invoice.</p>
             </td>
           </tr>
         </tbody>

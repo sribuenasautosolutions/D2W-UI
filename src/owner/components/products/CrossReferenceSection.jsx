@@ -16,6 +16,7 @@ import {
   Download,
 } from "lucide-react";
 import { useAuth } from "../../../auth/AuthContext";
+import TablePagination from "../../../components/ui/TablePagination";
 
 /* =========================================================================
    CONFIG
@@ -183,6 +184,12 @@ function CrossReferenceSection() {
   // Table filter
   const [searchQuery, setSearchQuery] = useState("");
   const [filterProductId, setFilterProductId] = useState("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, filterProductId]);
 
   // Bulk upload
   const [selectedFile, setSelectedFile] = useState(null);
@@ -584,7 +591,10 @@ function CrossReferenceSection() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredCrossRefs.map((cr) => (
+                  {filteredCrossRefs
+                    .slice((Math.min(page, Math.max(1, Math.ceil(filteredCrossRefs.length / pageSize))) - 1) * pageSize,
+                           Math.min(page, Math.max(1, Math.ceil(filteredCrossRefs.length / pageSize))) * pageSize)
+                    .map((cr) => (
                     <tr key={cr.id}>
                       <td>
                         <div style={{ fontWeight: 600, fontSize: 13.5, lineHeight: 1.3 }}>
@@ -616,9 +626,14 @@ function CrossReferenceSection() {
           )}
 
           {filteredCrossRefs.length > 0 && (
-            <div style={{ marginTop: 12, fontSize: 12, color: "var(--ink-soft)", fontFamily: "'JetBrains Mono', monospace" }}>
-              Showing {filteredCrossRefs.length} of {allCrossRefs.length} cross references
-            </div>
+            <TablePagination
+              totalItems={filteredCrossRefs.length}
+              page={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              itemLabel="cross references"
+            />
           )}
         </div>
       </div>

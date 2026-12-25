@@ -102,9 +102,10 @@ export default function InventoryReportPage() {
   return (
     <ReportPage title="Stock report" note="Quantity, value and profit">
       <div className="kpis">
-        <Kpi icon={IndianRupee} tone="blue" label="Stock value" value={rupees(inventoryReport?.inventoryValue)} note={`Can sell for ${rupees(inventoryReport?.potentialSalesValue)}`} />
+        <Kpi icon={IndianRupee} tone="blue" label="Stock value" value={rupees(inventoryReport?.inventoryValue)} note={`Can sell for ${rupees(inventoryReport?.potentialSalesValue)}${inventoryReport?.unknownCostQuantity > 0 ? `. Not included: ${inventoryReport.unknownCostQuantity} pieces with unknown cost` : ""}`} />
         <Kpi icon={Boxes} tone="violet" label="Parts" value={show(inventoryReport?.totalProducts)} note={`${show(inventoryReport?.totalStockQuantity)} pieces in stock`} />
         {profitReport && <Kpi icon={TrendingUp} tone={profit >= 0 ? "green" : "amber"} label={profit >= 0 ? "Profit" : "Loss"} value={rupees(Math.abs(profit))} note={`Without GST: sales ${rupees(profitReport.totalRevenue)}, cost ${rupees(profitReport.totalCost)}`} />}
+        {profitReport?.unknownCostSaleLines > 0 && <Kpi icon={TriangleAlert} tone="amber" label="Sales with unknown cost" value={rupees(profitReport.unknownCostRevenue)} note={`${profitReport.unknownCostSaleLines} sale ${profitReport.unknownCostSaleLines === 1 ? "line" : "lines"} without GST, not included in the profit`} />}
         <Kpi icon={TriangleAlert} tone="amber" label="Low stock" value={show(inventoryReport?.lowStockItems)} note="Buy these soon" />
         <Kpi icon={PackageX} tone="amber" label="Out of stock" value={show(inventoryReport?.outOfStockItems)} note="No pieces left" />
       </div>

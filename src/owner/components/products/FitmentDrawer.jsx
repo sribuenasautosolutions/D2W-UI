@@ -317,7 +317,7 @@ function FitmentDrawer({ part, unitLabel, canEdit = false, onEdit, onClose, onSa
         ["Unit", unitLabel],
         ["Brand", part?.brandName],
         ["Category", category],
-        ["Part type", part?.masterName],
+        ["Part class", part?.masterName],
     ];
     // Shown only when the product has them.
     const extraDetails = [

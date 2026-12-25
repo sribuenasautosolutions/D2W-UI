@@ -3,6 +3,7 @@ import { formatDate, formatDateTime } from "../../../utils/formatDate";
 import { useEffect, useRef } from "react";
 import { ArrowLeft, PackageCheck, Pencil, Printer } from "lucide-react";
 import { useInvoiceTheme, SaleDocumentSheet } from "../../../components/InvoiceThemeSwitch";
+import { costText, hasCost } from "../../../utils/purchaseCost";
 import { printDisplayedInvoice } from "../../../pos/utils/printInvoice";
 import "../../../pos/pages/InvoicePage.css";
 
@@ -43,7 +44,7 @@ function buildPurchaseBillDoc(bill, items) {
     gst: Number(item.gstAmount || 0),
     gstPct: Number(item.gstPercentage || 0),
     amount: computeLineAmount(item),
-    extras: [],
+    extras: hasCost(item.purchasePrice) ? [] : ["Purchase cost unknown, not in the total"],
   }));
 
   const totalDiscount = items.reduce(
@@ -328,7 +329,7 @@ export default function VendorPurchaseInvoiceView({
                                 <td className="invoice-num">
                                   {item.acceptedQuantity ?? item.receivedQuantity}
                                 </td>
-                                <td className="invoice-num">{formatMoney(item.purchasePrice)}</td>
+                                <td className="invoice-num">{costText(item.purchasePrice, formatMoney)}</td>
                                 <td className="invoice-num">{formatMoney(item.mrp)}</td>
                                 {hasDiscount && (
                                   <td className="invoice-num">

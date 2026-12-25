@@ -8,6 +8,7 @@ import {
 import api from "../../../services/api";
 import { useAuth } from "../../../auth/AuthContext";
 import { getActiveStoresCached } from "../../../services/storeService";
+import { hasCost } from "../../../utils/purchaseCost";
 import VendorBillBulkUploader from "./VendorBillBulkUploader";
 import VendorPurchaseInvoiceView from "./VendorPurchaseInvoiceView";
 import "./VendorPurchasesSection.css";
@@ -113,7 +114,9 @@ function computeRowAmounts(row, columnMode = "GST_INCLUSIVE") {
    Auto price calculation between MRP / Purchase Price / Selling Price
    ---------------------------------------------------------
    When the user types a value into ANY of the three and all three
-   were previously blank, the other two are auto-filled.
+   were previously blank, the others are auto-filled, except the
+   Purchase Price: it is optional and only ever typed. The MRP, the
+   Selling Price and the Discount % are not what was paid to the vendor.
    After that, editing one field only changes that field.
    ========================================================= */
 function isPriceGroupEmpty(row) {
@@ -148,12 +151,9 @@ function calculatePricesFromSource(row, source, sourceValue) {
   if (source === "SELLING_PRICE") {
     sellingPrice = sourcePrice;
     mrp = Number((sourcePrice * gstFactor).toFixed(2));
-    const discountAmount = Number((sellingPrice * discount / 100).toFixed(2));
-    purchasePrice = Number((sellingPrice - discountAmount).toFixed(2)) * gstFactor;
   } else if (source === "MRP") {
     mrp = sourcePrice;
     sellingPrice = sourcePrice / gstFactor;
-    purchasePrice = sourcePrice - Number((sourcePrice * discount / 100).toFixed(2));
   } else if (source === "PURCHASE_PRICE") {
     purchasePrice = sourcePrice;
     mrp = Number((sourcePrice / discountFactor).toFixed(2));
@@ -165,7 +165,7 @@ function calculatePricesFromSource(row, source, sourceValue) {
   return {
     mrp: Number(mrp || 0).toFixed(2),
     sellingPrice: Number(sellingPrice || 0).toFixed(2),
-    purchasePrice: Number(purchasePrice || 0).toFixed(2),
+    ...(purchasePrice === undefined ? {} : { purchasePrice: Number(purchasePrice).toFixed(2) }),
   };
 }
 
@@ -176,7 +176,7 @@ function isCompleteRow(row) {
     && row.brandName.trim()
     && Number(row.quantity) > 0
     && Number(row.damagedQuantity || 0) + Number(row.rejectedQuantity || 0) < Number(row.quantity)
-    && row.purchasePrice !== "" && Number(row.purchasePrice) > 0
+    && (row.purchasePrice === "" || Number(row.purchasePrice) > 0)
     && Number(row.mrp) > 0
     && Number(row.sellingPrice) > 0
   );
@@ -557,7 +557,7 @@ function ManualStockReceipt() {
   /* ------------------------------------------------------
      updatePriceRow — the core pricing engine.
      - When all three prices are blank, typing into any one of them
-       auto-calculates the other two via calculatePricesFromSource.
+       auto-calculates the others via calculatePricesFromSource (never the purchase price).
      - Once any price has a value, only that field is changed.
      - Editing Discount% or GST% recalculates from the tracked source.
      ------------------------------------------------------ */
@@ -593,7 +593,7 @@ function ManualStockReceipt() {
                 ...row,
                 mrp: "",
                 sellingPrice: "",
-                purchasePrice: "",
+                ...(source === "PURCHASE_PRICE" ? { purchasePrice: "" } : {}),
                 priceSource: source,
               };
             }
@@ -714,7 +714,7 @@ function ManualStockReceipt() {
           oemNumber: product.oemNumber || "",
           gstPercentage: product.gstPercentage ?? row.gstPercentage,
           hsnCode: product.hsnCode || "",
-          purchasePrice: product.purchasePrice ?? "",
+          purchasePrice: hasCost(product.purchasePrice) ? product.purchasePrice : "",
           sellingPrice: product.sellingPrice ?? "",
           mrp: product.mrp ?? "",
           priceSource: product.priceSource || "MANUAL",
@@ -752,7 +752,7 @@ function ManualStockReceipt() {
       if (!Number.isSafeInteger(Number(row.quantity)) || Number(row.quantity) <= 0) return `${label}: Quantity must be a positive whole number`;
       const unavailable = Number(row.damagedQuantity || 0) + Number(row.rejectedQuantity || 0);
       if (unavailable >= Number(row.quantity)) return `${label}: accepted quantity must be greater than zero`;
-      if (Number(row.purchasePrice) <= 0 || row.purchasePrice === "") return `${label}: Purchase Price must be greater than zero`;
+      if (row.purchasePrice !== "" && !(Number(row.purchasePrice) > 0)) return `${label}: Purchase Price must be greater than zero, or leave it blank if you do not know it`;
       const discountPct = Number(row.discountPercentage || 0);
       if (Number.isNaN(discountPct) || discountPct < 0 || discountPct >= 100) return `${label}: Discount % must be at least 0 and below 100`;
       if (Number(row.mrp) <= 0) return `${label}: MRP must be greater than zero`;
@@ -797,7 +797,7 @@ function ManualStockReceipt() {
             receivedQuantity: Number(row.quantity),
             damagedQuantity: Number(row.damagedQuantity || 0),
             rejectedQuantity: Number(row.rejectedQuantity || 0),
-            purchasePrice: Number(row.purchasePrice),
+            purchasePrice: row.purchasePrice === "" ? null : Number(row.purchasePrice),
             discountPercentage: Number(row.discountPercentage || 0),
             discountAmount: amounts.discountAmount,
             sellingPrice: Number(row.sellingPrice),
@@ -1104,6 +1104,7 @@ function ManualStockReceipt() {
 
   const purchaseSummary = (() => {
     let totalItems = 0;
+    let unknownCostItems = 0;
     let taxableAmount = 0;
     let cgstAmount = 0;
     let sgstAmount = 0;
@@ -1114,6 +1115,7 @@ function ManualStockReceipt() {
       if (isEmptyRow(row)) return;
       const a = computeRowAmounts(row, columnPriceMode);
       totalItems += 1;
+      if (row.purchasePrice === "") unknownCostItems += 1;
       taxableAmount += a.taxableAmount;
       grandTotal += a.lineTotal;
 
@@ -1129,6 +1131,7 @@ function ManualStockReceipt() {
 
     return {
       totalItems,
+      unknownCostItems,
       taxableAmount: Number(taxableAmount.toFixed(2)),
       cgstAmount: Number(cgstAmount.toFixed(2)),
       sgstAmount: Number(sgstAmount.toFixed(2)),
@@ -1869,7 +1872,7 @@ function ManualStockReceipt() {
                               onChange={(e) =>
                                 updatePriceRow(row.key, "purchasePrice", e.target.value)
                               }
-                              placeholder="0.00"
+                              placeholder={isEmptyRow(row) ? "0.00" : "Unknown"}
                             />
                           </td>
 
@@ -1934,7 +1937,7 @@ function ManualStockReceipt() {
                           </td>
 
                           <td className="vp-amount-cell">
-                            {formatMoney(
+                            {row.purchasePrice === "" && !isEmptyRow(row) ? "Unknown" : formatMoney(
                               computeRowAmounts(row, columnPriceMode).lineTotal
                             )}
                           </td>
@@ -1976,6 +1979,12 @@ function ManualStockReceipt() {
                       <span>Total Items</span>
                       <strong>{purchaseSummary.totalItems}</strong>
                     </div>
+                    {purchaseSummary.unknownCostItems > 0 && (
+                      <div className="vp-summary-row">
+                        <span>Items with unknown cost (not in the total)</span>
+                        <strong>{purchaseSummary.unknownCostItems}</strong>
+                      </div>
+                    )}
                     <div className="vp-summary-row">
                       <span>Taxable Amount</span>
                       <strong>{formatMoney(purchaseSummary.taxableAmount)}</strong>

@@ -315,7 +315,7 @@ export default function BulkUploadSection({ onClose, hideTitle = false }) {
       aria-label={`${label}, row ${row.rowNumber}`} title={label}
       type={numeric ? "number" : "text"} min={numeric ? "0" : undefined}
       step={numeric && field !== "quantity" ? "0.01" : undefined}
-      value={row[field] ?? ""} placeholder={label} disabled={busy || row.status === "IMPORTED"}
+      value={row[field] ?? ""} placeholder={field === "purchasePrice" ? "Unknown" : label} disabled={busy || row.status === "IMPORTED"}
       onFocus={() => {
         activeCell.current = { rowNumber: row.rowNumber, original: { ...row }, wasDirty: dirtyRows.current.has(row.rowNumber) };
         setEditing({ rowNumber: row.rowNumber, field });

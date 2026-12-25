@@ -4,6 +4,7 @@ import {
     CheckCircle2, Sparkles,
 } from "lucide-react";
 import api from "../../../services/api";
+import TablePagination from "../../../components/ui/TablePagination";
 import "./BrandSection.css";
 
 function BrandsSection({
@@ -13,6 +14,8 @@ function BrandsSection({
 }) {
     const [brands, setBrands] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(25);
 
     const [showAddModal, setShowAddModal] = useState(false);
     const [showBulkModal, setShowBulkModal] = useState(false);
@@ -55,6 +58,8 @@ function BrandsSection({
     }, [toast]);
 
     /* Filter uses the parent's query (navbar search) */
+    useEffect(() => { setPage(1); }, [query]);
+
     const filteredBrands = useMemo(() => {
         const q = String(query || "").trim().toLowerCase();
         if (!q) return brands;
@@ -200,7 +205,10 @@ function BrandsSection({
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredBrands.map((brand) => (
+                                {filteredBrands
+                                    .slice((Math.min(page, Math.max(1, Math.ceil(filteredBrands.length / pageSize))) - 1) * pageSize,
+                                           Math.min(page, Math.max(1, Math.ceil(filteredBrands.length / pageSize))) * pageSize)
+                                    .map((brand) => (
                                     <tr key={brand.id} className="brands-tr">
                                         <td className="brands-td-strong">{brand.brandName}</td>
                                         <td className="brands-td">{brand.slug}</td>
@@ -215,9 +223,14 @@ function BrandsSection({
                                 ))}
                             </tbody>
                         </table>
-                        <div className="brands-table-footer">
-                            {filteredBrands.length} of {brands.length} brands
-                        </div>
+                        <TablePagination
+                            totalItems={filteredBrands.length}
+                            page={page}
+                            pageSize={pageSize}
+                            onPageChange={setPage}
+                            onPageSizeChange={setPageSize}
+                            itemLabel="brands"
+                        />
                     </>
                 )}
             </div>

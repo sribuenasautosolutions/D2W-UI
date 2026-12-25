@@ -313,7 +313,7 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
             !formData.categoryName.trim() ||
             !formData.masterName.trim()
         ) {
-            setToast({ type: "error", msg: "Item name, part number, brand, category and part type are required." });
+            setToast({ type: "error", msg: "Item name, part number, brand, category and part class are required." });
             return;
         }
 
@@ -466,7 +466,7 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                                 <col className="w-[9%]" />    {/* Unit */}
                                 <col className="w-[13%]" />   {/* Brand */}
                                 <col className="w-[14%]" />   {/* Category */}
-                                <col className="w-[13%]" />   {/* Part Type */}
+                                <col className="w-[13%]" />   {/* Part Class */}
                                 <col className="w-[13%]" />   {/* Fitment */}
                             </colgroup>
                             <thead>
@@ -476,7 +476,7 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                                     <th className={TH}>Unit</th>
                                     <th className={TH}>Brand</th>
                                     <th className={TH}>Category</th>
-                                    <th className={TH}>Part Type</th>
+                                    <th className={TH}>Part Class</th>
                                     <th className={TH}>Fitment</th>
                                 </tr>
                             </thead>
@@ -563,74 +563,116 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
             {/* ADD ITEM MODAL */}
             {showAddModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color-mix(in_srgb,_var(--c-text)_40%,_transparent)] p-4" onClick={resetAddModal}>
-                    <div className="box-border max-h-[82vh] w-[520px] max-w-full overflow-y-auto rounded-xl bg-surface p-5 shadow-[0_10px_30px_color-mix(in_srgb,_var(--c-text)_15%,_transparent)]" onClick={(e) => e.stopPropagation()}>
+                    <div className="box-border max-h-[85vh] w-[560px] max-w-full overflow-y-auto rounded-xl bg-surface p-5 shadow-[0_10px_30px_color-mix(in_srgb,_var(--c-text)_15%,_transparent)]" onClick={(e) => e.stopPropagation()}>
                         <div className="mb-4 flex items-center justify-between">
-                            <span className="text-[15px] font-semibold text-ink">{editingItemId ? "Edit Item" : "Add Item"}</span>
+                            <span className="text-[16px] font-semibold text-ink">{editingItemId ? "Edit Part" : "Add Part"}</span>
                             <button className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-ink-faint transition-colors hover:bg-line-soft hover:text-ink" onClick={resetAddModal}>
                                 <X size={16} />
                             </button>
                         </div>
 
-                        <label className={LABEL}>Part Name *</label>
-                        <input
-                            className={INPUT}
-                            autoFocus
-                            placeholder="e.g. Brake Pad Set — Front"
-                            name="itemName"
-                            value={formData.itemName}
-                            onChange={handleInputChange}
-                        />
-
-                        <label className={`${LABEL} mt-3`}>Part Number *</label>
-                        <input
-                            className={INPUT}
-                            placeholder="PN-00123"
-                            name="partNumber"
-                            value={formData.partNumber}
-                            onChange={handleInputChange}
-                        />
-
                         <div className={FIELD_ROW}>
                             <div>
-                                <label className={LABEL}>Brand *</label>
+                                <label className={LABEL}>Part Name *</label>
                                 <input
                                     className={INPUT}
-                                    list="brand-options"
-                                    name="brandName"
-                                    value={formData.brandName}
+                                    autoFocus
+                                    placeholder="e.g. Front Brake Pad Set"
+                                    name="itemName"
+                                    value={formData.itemName}
                                     onChange={handleInputChange}
-                                    placeholder="Type or pick"
-                                    autoComplete="off"
                                 />
-                                <datalist id="brand-options">
-                                    {brandOptions.map((b) => <option key={b} value={b} />)}
-                                </datalist>
                             </div>
                             <div>
-                                <label className={LABEL}>Category *</label>
-                                <select className={INPUT} name="categoryId" value={formData.categoryId} onChange={handleInputChange}>
-                                    <option value="">Select category</option>
-                                    {topCategories.filter((category) => category.active !== false).map((category) =>
-                                        <option key={category.id} value={category.id}>{category.categoryName}</option>)}
-                                </select>
+                                <label className={LABEL}>Part Number *</label>
+                                <input
+                                    className={INPUT}
+                                    placeholder="PN-00123"
+                                    name="partNumber"
+                                    value={formData.partNumber}
+                                    onChange={handleInputChange}
+                                />
                             </div>
                         </div>
 
-                        <label className={`${LABEL} mt-3`}>Subcategory (optional)</label>
-                        <select className={INPUT} name="subcategoryId" value={formData.subcategoryId} onChange={handleInputChange}
-                            disabled={!selectedCategory || subcategoryOptions.length === 0}>
-                            <option value="">{selectedCategory && subcategoryOptions.length === 0 ? "No subcategories in this category" : "None"}</option>
-                            {subcategoryOptions.map((subcategory) =>
-                                <option key={subcategory.id} value={subcategory.id}>{subcategory.categoryName}</option>)}
-                        </select>
+                        <div className="mt-3">
+                            <label className={LABEL}>Brand *</label>
+                            <input
+                                className={INPUT}
+                                list="brand-options"
+                                name="brandName"
+                                value={formData.brandName}
+                                onChange={handleInputChange}
+                                placeholder="Type or pick brand"
+                                autoComplete="off"
+                            />
+                            <datalist id="brand-options">
+                                {brandOptions.map((b) => <option key={b} value={b} />)}
+                            </datalist>
+                        </div>
 
-                        <label className={`${LABEL} mt-3`}>Part Type *</label>
-                        <select className={INPUT} name="masterId" value={formData.masterId} onChange={handleInputChange}>
-                            <option value="">Select part type</option>
-                            {masterOptions.map((master) => <option key={master.id} value={master.id}>
-                                {master.masterName}{!formData.subcategoryId && master.subcategoryName ? ` · ${master.subcategoryName}` : ""}
-                            </option>)}
-                        </select>
+                        <div className="mt-4 rounded-[10px] border border-line bg-surface-soft p-3.5">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+                                    Category &amp; Part Class
+                                </span>
+                                {(() => {
+                                    const pathParts = [
+                                        selectedCategory?.categoryName || formData.categoryName,
+                                        subcategoryOptions.find((s) => String(s.id) === String(formData.subcategoryId))?.categoryName || formData.subcategoryName,
+                                        masters.find((m) => String(m.id) === String(formData.masterId))?.masterName || formData.masterName,
+                                    ].filter(Boolean);
+                                    if (pathParts.length === 0) return null;
+                                    return (
+                                        <span className="inline-flex max-w-full items-center truncate rounded-full bg-primary-soft px-2.5 py-0.5 text-[11.5px] font-medium text-brand">
+                                            {pathParts.join(" › ")}
+                                        </span>
+                                    );
+                                })()}
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+                                <div>
+                                    <label className={LABEL}>Category *</label>
+                                    <select className={INPUT} name="categoryId" value={formData.categoryId} onChange={handleInputChange}>
+                                        <option value="">Select category</option>
+                                        {topCategories.filter((category) => category.active !== false).map((category) =>
+                                            <option key={category.id} value={category.id}>{category.categoryName}</option>)}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className={LABEL}>
+                                        Subcategory <span className="font-normal text-ink-faint">(optional)</span>
+                                    </label>
+                                    <select
+                                        className={INPUT}
+                                        name="subcategoryId"
+                                        value={formData.subcategoryId}
+                                        onChange={handleInputChange}
+                                        disabled={!selectedCategory || subcategoryOptions.length === 0}
+                                    >
+                                        <option value="">None</option>
+                                        {subcategoryOptions.map((subcategory) =>
+                                            <option key={subcategory.id} value={subcategory.id}>{subcategory.categoryName}</option>)}
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="mt-3">
+                                <label className={LABEL}>Part Class *</label>
+                                <select className={INPUT} name="masterId" value={formData.masterId} onChange={handleInputChange}>
+                                    <option value="">Select part class</option>
+                                    {masterOptions.map((master) => (
+                                        <option key={master.id} value={master.id}>
+                                            {master.masterName}
+                                        </option>
+                                    ))}
+                                </select>
+                                <p className="mt-1 mb-0 text-[11.5px] text-ink-faint">
+                                    Groups the same part across different brands
+                                </p>
+                            </div>
+                        </div>
 
                         <div className={FIELD_ROW}>
                             <div>
@@ -708,9 +750,9 @@ const pageItems = filteredItems.slice(startIndex, startIndex + pageSize);
                         <p className="mb-4 text-[12.5px] leading-normal text-ink-muted">
                             Accepts .csv or .xlsx/.xls files with these columns in order: Brand, Category, Part
                             Type, Product Name, Description, Part Number, OEM Number, EAN, HSN Code, and an
-                            optional 10th column, Subcategory. Brand, Category, Part Type, Product Name and Part
+                            optional 10th column, Subcategory. Brand, Category, Part Class, Product Name and Part
                             Number are required. The Category (and Subcategory, if given) must already exist; a
-                            new Brand or Part Type is created automatically. Pricing isn't supported in bulk
+                            new Brand or Part Class is created automatically. Pricing isn't supported in bulk
                             upload.
                         </p>
 

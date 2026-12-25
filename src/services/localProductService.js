@@ -63,6 +63,20 @@ export const mergeLocalProduct = async (approvalRequestId, globalProductId) => {
 };
 
 /* =========================
+   AUTO-MERGE MATCHING
+========================= */
+
+export const autoMergeMatchingProducts = async (storeId) => {
+    const response = await api.post(
+        "/local-products/auto-merge-matching",
+        null,
+        storeId != null ? { params: { storeId } } : undefined
+    );
+
+    return response.data;
+};
+
+/* =========================
    REJECT PRODUCT
 ========================= */
 

@@ -4,6 +4,7 @@ import api from "../../../services/api";
 import { useAuth } from "../../../auth/AuthContext";
 import { getActiveStoresCached } from "../../../services/storeService";
 import { createInventoryAdjustment } from "../../../services/inventoryTransactionService";
+import { wholeQuantityError } from "../../../utils/wholeQuantity";
 
 const reasons = ["DAMAGED", "LOST", "PHYSICAL_COUNT", "MANUAL_CORRECTION"];
 
@@ -73,8 +74,9 @@ export default function InventoryAdjustmentSection() {
       setMessage({ type: "error", text: "Select an available inventory item" });
       return;
     }
-    if (adjustedQty === "" || Number(adjustedQty) < 0) {
-      setMessage({ type: "error", text: "Adjusted quantity must be zero or greater" });
+    const quantityError = wholeQuantityError(adjustedQty, 0);
+    if (quantityError) {
+      setMessage({ type: "error", text: quantityError });
       return;
     }
     setSaving(true);
@@ -112,7 +114,7 @@ export default function InventoryAdjustmentSection() {
         {!isPlatformAdmin && <Field label="Store"><input style={S.readonly} value={openStoreName || (storeId ? `Store ${storeId}` : "Select a store at the top")} readOnly /></Field>}
         <Field label="Available stock item"><select style={S.input} value={inventoryId} disabled={!storeId || loading} onChange={(e) => { setInventoryId(e.target.value); const item = inventory.find((entry) => String(entry.inventoryId) === e.target.value); setAdjustedQty(item ? String(item.quantity) : ""); }}><option value="">{loading ? "Loading stock..." : "Select inventory item"}</option>{inventory.map((item) => <option key={item.inventoryId} value={item.inventoryId}>{item.itemName} | {item.partNumber} | Available: {item.quantity}</option>)}</select></Field>
         <Field label="Current quantity"><input style={S.readonly} value={selected?.quantity ?? ""} readOnly placeholder="Select stock" /></Field>
-        <Field label="New physical quantity"><input style={S.input} type="number" min="0" value={adjustedQty} onChange={(e) => setAdjustedQty(e.target.value)} placeholder="0" /></Field>
+        <Field label="New physical quantity"><input style={S.input} type="number" min="0" step="1" value={adjustedQty} onChange={(e) => setAdjustedQty(e.target.value)} placeholder="0" /></Field>
         <Field label="Reason"><select style={S.input} value={reason} onChange={(e) => setReason(e.target.value)}>{reasons.map((value) => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</select></Field>
         <Field label="Remarks"><input style={S.input} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Optional note" /></Field>
       </div>
