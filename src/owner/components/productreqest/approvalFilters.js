@@ -4,6 +4,7 @@ export const ALL = "ALL";
 export const NO_FILTERS = { brand: ALL, category: ALL, kind: ALL };
 export const KINDS = [
   { value: ALL, label: "New and existing parts" },
+  { value: "READY", label: "Ready to approve (all details)" },
   { value: "NEW", label: "New to the catalogue" },
   { value: "MERGE", label: "Already in the catalogue (merge)" },
   { value: "MISSING", label: "Details missing" },
@@ -11,7 +12,7 @@ export const KINDS = [
 
 const key = (value) => String(value ?? "").trim().toLowerCase();
 const NONE = "NONE";
-const REQUIRED = ["productName", "partNumber", "brand", "category", "master", "hsnCode"]; // what bulk approval asks for
+const REQUIRED = ["productName", "partNumber", "brand", "category", "master"]; // HSN is optional
 
 /** The different values of one field with their counts, ignoring capitals. Missing values come last. */
 export function valuesOf(products, field) {
@@ -32,6 +33,13 @@ export function matchesFilters(product, { brand, category, kind }) {
   if (category !== ALL && (key(product.category) || NONE) !== category) return false;
   if (kind === "MERGE") return product.inCatalogue === true;
   if (kind === "NEW") return product.inCatalogue !== true;
-  if (kind === "MISSING") return REQUIRED.some((field) => !key(product[field]));
+  if (kind === "READY") {
+    if (product.inCatalogue === true) return false;
+    return product.fetchStatus === "FETCHED" || REQUIRED.every((field) => Boolean(key(product[field])));
+  }
+  if (kind === "MISSING") {
+    if (product.fetchStatus === "FETCHED") return false;
+    return REQUIRED.some((field) => !key(product[field]));
+  }
   return true;
 }

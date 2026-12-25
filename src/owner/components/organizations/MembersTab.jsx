@@ -169,7 +169,20 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
                 </span>
             ),
         },
-        { key: "roles", header: "Role", render: (m) => (m.roles?.length ? m.roles.map(words).join(", ") : m.isPrimaryAdmin ? "Primary Admin" : "None") },
+        {
+            key: "roles",
+            header: "Role",
+            render: (m) => {
+                if (m.isPrimaryAdmin) return "Organization Admin";
+                if (!m.roles?.length) return "None";
+                return m.roles
+                    .map((r) => {
+                        const label = words(r);
+                        return label.toLowerCase() === "manager" && m.stores?.length ? "Store Manager" : label;
+                    })
+                    .join(", ");
+            },
+        },
         { key: "stores", header: "Stores", render: (m) => (m.isPrimaryAdmin ? "All stores" : m.stores?.length ? m.stores.join(", ") : "None") },
         {
             key: "status",

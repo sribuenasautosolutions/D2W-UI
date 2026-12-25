@@ -77,6 +77,54 @@ export const autoMergeMatchingProducts = async (storeId) => {
 };
 
 /* =========================
+   BOODMO APPROVAL ENRICHMENT
+========================= */
+
+export const fetchMissingEnrichment = async (storeId, limit = 200) => {
+    const params = { limit };
+    if (storeId != null) params.storeId = storeId;
+    const response = await api.post("/local-products/enrichment/fetch-missing", null, { params });
+    return response.data;
+};
+
+export const fetchSingleEnrichment = async (approvalRequestId) => {
+    const response = await api.post(`/local-products/${approvalRequestId}/fetch-enrichment`);
+    return response.data;
+};
+
+export const getEnrichmentStatus = async () => {
+    const response = await api.get("/local-products/enrichment/status");
+    return response.data;
+};
+
+export const getEnrichmentFailures = async (limit = 50) => {
+    const response = await api.get("/local-products/enrichment/failures", { params: { limit } });
+    return response.data;
+};
+
+export const pauseEnrichment = async () => {
+    const response = await api.post("/local-products/enrichment/pause");
+    return response.data;
+};
+
+export const resumeEnrichment = async () => {
+    const response = await api.post("/local-products/enrichment/resume");
+    return response.data;
+};
+
+export const retryEnrichmentFitments = async (limit = 50) => {
+    const response = await api.post("/local-products/enrichment/retry-fitments", null, { params: { limit } });
+    return response.data;
+};
+
+export const bulkApproveReadyProducts = async (storeId, limit = 100) => {
+    const params = { limit };
+    if (storeId != null) params.storeId = storeId;
+    const response = await api.post("/local-products/bulk-approve-ready", null, { params });
+    return response.data;
+};
+
+/* =========================
    REJECT PRODUCT
 ========================= */
 
