@@ -1,5 +1,6 @@
 import api, { isNetworkError, isTimeoutError } from "./api";
 import { clearStoresCache } from "./storeService";
+import { fetchOwnerOrganizations, invalidateOwnerOrganizations } from "../utils/ownerWorkspace";
 
 /*
  * API calls of the Organizations workspace. The backend authorizes every one of them;
@@ -18,8 +19,14 @@ export function apiError(error, fallback = "Request failed") {
     return data?.message || data?.error || fallback;
 }
 
+const changingOrganizations = async (request) => {
+    const response = await request;
+    invalidateOwnerOrganizations();
+    return response;
+};
+
 // Organizations
-export const listAllOrganizations = async () => list(await api.get(ORGS)); // Platform Owner only
+export const listAllOrganizations = () => fetchOwnerOrganizations(); // Platform Owner only
 export const listMyMemberships = async () => list(await api.get(`${ORGS}/my-memberships`));
 /** ORG_* codes the caller holds in this organization. Someone without any gets 404, so that means none. */
 export const listMyOrganizationPermissions = async (id) => {
@@ -33,8 +40,8 @@ export const listMyOrganizationPermissions = async (id) => {
 export const getOrganizationActivity = async (id, { page = 0, size = 20 } = {}) =>
     (await api.get(`${ORGS}/${id}/activity`, { params: { page, size } })).data;
 export const getOrganization = async (id) => (await api.get(`${ORGS}/${id}`)).data;
-export const createOrganization = async (body) => (await api.post(ORGS, body)).data;
-export const updateOrganization = async (id, body) => (await api.put(`${ORGS}/${id}`, body)).data;
+export const createOrganization = async (body) => (await changingOrganizations(api.post(ORGS, body))).data;
+export const updateOrganization = async (id, body) => (await changingOrganizations(api.put(`${ORGS}/${id}`, body))).data;
 export const getQuota = async (id) => (await api.get(`${ORGS}/${id}/quotas`)).data;
 export const updateQuota = async (id, body) => (await api.put(`${ORGS}/${id}/quotas`, body)).data;
 
@@ -105,7 +112,7 @@ export const listPermissionCatalogue = async () => list(await api.get("/access-c
 
 // Platform Owner with STORES.UPDATE only. The backend refuses organizations that still have
 // active stores or memberships, or that a Platform Admin scope ever referenced.
-export const deleteOrganization = async (id) => api.delete(`${ORGS}/${id}`);
+export const deleteOrganization = async (id) => changingOrganizations(api.delete(`${ORGS}/${id}`));
 
 /** Platform Owner only: one page of organizations with usage and Primary Admin per row. */
 export const listOrganizationPage = async ({ page = 0, size = 25, search = "", status = "ALL" } = {}) =>

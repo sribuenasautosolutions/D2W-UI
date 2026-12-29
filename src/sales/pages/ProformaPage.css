@@ -219,11 +219,11 @@
 .proforma-filters select{height:40px;padding:0 28px 0 12px;border:1px solid var(--c-border);border-radius:10px;background:var(--c-surface);color:var(--c-text-soft);font-size:13.5px;cursor:pointer;box-shadow:0 1px 3px rgba(15,23,42,.02)}
 
 /* Table with Soft, Balanced Row and Column Borders */
-.proforma-card{padding:0;border:1px solid #e2e8f0;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(15,23,42,.03);overflow:hidden}
+.proforma-card{padding:0;border:1px solid #e2e8f0;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(15,23,42,.03);overflow:visible}
 .proforma-card table{width:100%;border-collapse:collapse}
 .proforma-card th{color:#000000;font-size:11.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;padding:12px 14px;background:#f8fafc;border-top:none;border-bottom:1px solid #e2e8f0;border-left:1px solid #eef2f6;border-right:1px solid #eef2f6;text-align:left}
-.proforma-card th:first-child{border-left:none}
-.proforma-card th:last-child{border-right:none}
+.proforma-card th:first-child{border-left:none;border-top-left-radius:11px}
+.proforma-card th:last-child{border-right:none;border-top-right-radius:11px}
 .proforma-card td{color:#1e293b;font-size:13px;padding:12px 14px;border-top:1px solid #eef2f6;border-bottom:1px solid #eef2f6;border-left:1px solid #f1f5f9;border-right:1px solid #f1f5f9}
 .proforma-card td:first-child{border-left:none}
 .proforma-card td:last-child{border-right:none}
@@ -236,7 +236,7 @@
 .proforma-row-actions{position:relative;display:inline-flex}
 .proforma-page .proforma-kebab{width:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--c-text-muted)}
 .proforma-page .proforma-kebab:hover,.proforma-page .proforma-kebab[aria-expanded=true]{border-color:var(--c-border);background:var(--c-border-soft);color:var(--c-primary-dark)}
-.proforma-action-menu{position:absolute;right:0;top:40px;z-index:30;width:190px;padding:var(--sp-2);border:1px solid var(--c-border);border-radius:10px;background:var(--c-surface);box-shadow:0 14px 35px rgba(15,23,42,.16)}
+.proforma-action-menu{position:absolute;right:0;top:40px;z-index:50;width:190px;padding:var(--sp-2);border:1px solid var(--c-border);border-radius:10px;background:var(--c-surface);box-shadow:0 14px 35px rgba(15,23,42,.16)}
 .proforma-page .proforma-action-menu button{width:100%;display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-radius:7px;background:transparent;color:var(--c-text-soft);font-size:12.5px;font-weight:600;text-align:left}
 .proforma-page .proforma-action-menu button:hover{background:var(--c-bg-soft)}
 .proforma-page .proforma-action-menu button.danger{color:var(--c-danger-text)}
@@ -246,7 +246,7 @@
 .proforma-status.converted{background:var(--c-success-bg);color:var(--c-success-text)}
 
 /* Pagination controls */
-.proforma-pagination{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px 8px;border-top:1px solid var(--c-border);flex-wrap:wrap;font-size:13px;color:var(--c-text-muted)}
+.proforma-pagination{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px 8px;border-top:1px solid var(--c-border);border-radius:0 0 11px 11px;flex-wrap:wrap;font-size:13px;color:var(--c-text-muted)}
 .proforma-pagination strong{color:var(--c-text)}
 .proforma-pagination-controls{display:flex;align-items:center;gap:10px}
 .proforma-page-size-select{height:32px;padding:0 10px;border:1px solid var(--c-border);border-radius:6px;background:var(--c-surface);color:var(--c-text-soft);font-size:12.5px;cursor:pointer}
@@ -574,3 +574,14 @@
 .proforma-invoice-sheet .proforma-invoice-table th{padding-left:5px;padding-right:5px}
 .proforma-invoice-sheet .proforma-invoice-table tbody td{padding-left:5px;padding-right:5px}
 .proforma-invoice-table td.item-description{overflow-wrap:anywhere}
+
+/* ===== Space above and below every printed proforma page =====
+   cleanPrint.css has no page margin and puts 10mm around the whole document, so pages 2 onwards had no
+   space at the top. Here the space is in the heading and in an empty footer, which repeat on every page. */
+.proforma-invoice-sheet > table > tfoot.proforma-page-space{display:none !important}
+@media print{
+  body:has(.proforma-invoice-page){padding:0 10mm !important}
+  .proforma-invoice-page .proforma-invoice-sheet > table > thead > tr > td{padding-top:10mm !important}
+  .proforma-invoice-page .proforma-invoice-sheet > table > tfoot.proforma-page-space{display:table-footer-group !important}
+  .proforma-invoice-page .proforma-page-space > tr > td{height:10mm;padding:0 !important;border:0 !important}
+}

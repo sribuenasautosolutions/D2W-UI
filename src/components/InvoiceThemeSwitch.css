@@ -75,7 +75,7 @@
   background: #ffffff;
   color: #111111;
   font-family: Arial, Helvetica, "Liberation Sans", sans-serif !important;
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   line-height: 1.4;
   border: 1px solid #c5cae9;
   border-radius: 0;
@@ -99,7 +99,7 @@
 .vy-store h1 {
   margin: 0 0 2px;
   font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
-  font-size: 16px;
+  font-size: calc(16px * var(--doc-scale, 1));
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.3px;
@@ -107,7 +107,7 @@
 }
 .vy-store p {
   margin: 1.5px 0;
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   line-height: 1.4;
   color: #222222;
   font-weight: 400;
@@ -130,7 +130,7 @@
   margin: 0;
   text-align: center;
   font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
-  font-size: 16px;
+  font-size: calc(16px * var(--doc-scale, 1));
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.3px;
@@ -140,7 +140,7 @@
   margin: 2px 0 0;
   text-align: center;
   color: #b42318;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--doc-scale, 1));
   font-weight: 700;
   letter-spacing: 0.3px;
 }
@@ -171,7 +171,7 @@
 }
 .vy-party h3 {
   margin: 0 0 4px;
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   font-weight: 700;
   letter-spacing: 0.3px;
   text-transform: uppercase;
@@ -180,7 +180,7 @@
 .vy-party p {
   margin: 1.5px 0;
   color: #222222;
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   line-height: 1.4;
   font-weight: 400;
   overflow-wrap: break-word;
@@ -189,7 +189,7 @@
 .vy-name {
   display: block;
   margin-bottom: 2px;
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   font-weight: 700;
   color: #111111;
 }
@@ -200,7 +200,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 2px 0;
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   line-height: 1.4;
 }
 .vy-detail-row span {
@@ -219,7 +219,7 @@
   display: inline-block;
   padding: 1px 6px;
   border-radius: 2px;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--doc-scale, 1));
   font-weight: 700;
   line-height: 1.4;
   -webkit-print-color-adjust: exact;
@@ -258,14 +258,14 @@
   table-layout: fixed;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
+  font-size: calc(11px * var(--doc-scale, 1));
   margin-top: 4px;
 }
 .vy-table th {
   padding: 5px 6px;
   background: var(--vy, #5c6bc0) !important;
   color: #ffffff !important;
-  font-size: 11px;
+  font-size: calc(11px * var(--doc-scale, 1));
   font-weight: 700;
   text-align: left;
   letter-spacing: 0.3px;
@@ -286,7 +286,7 @@
   padding: 5px 6px;
   vertical-align: top;
   border-bottom: 1px solid #999999;
-  font-size: 11px;
+  font-size: calc(11px * var(--doc-scale, 1));
   line-height: 1.4;
   color: #111111;
   overflow-wrap: break-word;
@@ -321,7 +321,7 @@
   display: block;
   margin-top: 1px;
   color: #333333;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--doc-scale, 1));
   line-height: 1.3;
   font-weight: 400;
 }
@@ -335,7 +335,7 @@
 }
 .vy-partno-col {
   font-weight: 400;
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   color: #111111;
   text-align: left;
   overflow-wrap: break-word;
@@ -348,7 +348,7 @@
 .vy-table tfoot td {
   padding: 5px 6px;
   font-weight: 700;
-  font-size: 11px;
+  font-size: calc(11px * var(--doc-scale, 1));
   border-top: 1.5px solid #000000 !important;
   border-bottom: 2px solid var(--vy, #5c6bc0) !important;
   background: #eeeeee !important;
@@ -359,7 +359,7 @@
 .vy-count {
   padding: 4px 2px 0;
   color: #333333;
-  font-size: 9px;
+  font-size: calc(9px * var(--doc-scale, 1));
   font-weight: 400;
 }
 
@@ -384,7 +384,7 @@
 }
 .vy-block h3 {
   margin: 0 0 3px;
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.3px;
@@ -393,7 +393,7 @@
 .vy-block p {
   margin: 0 0 2px;
   color: #222222;
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   line-height: 1.4;
   font-weight: 400;
 }
@@ -405,7 +405,7 @@
   margin: 0;
   padding-left: 14px;
   color: #222222;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--doc-scale, 1));
   line-height: 1.4;
   font-weight: 400;
 }
@@ -416,7 +416,7 @@
   gap: 8px;
   padding: 2px 0;
   border-bottom: 1px solid #999999;
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   line-height: 1.4;
 }
 .vy-pay-row span {
@@ -430,7 +430,7 @@
 .vy-pay-row small {
   display: block;
   color: #444444;
-  font-size: 9px;
+  font-size: calc(9px * var(--doc-scale, 1));
 }
 
 /* Totals block: right-aligned labels/values, thin border, Grand Total row emphasized */
@@ -447,7 +447,7 @@
   gap: 8px;
   padding: 4px 8px;
   border-bottom: 1px solid #999999;
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   line-height: 1.4;
 }
 .vy-sum-row:last-child {
@@ -479,7 +479,7 @@
 .vy-sum-row.is-bar strong {
   color: #ffffff !important;
   font-weight: 700 !important;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--doc-scale, 1));
 }
 
 /* Signatures: Solid 1px border (not dashed), labels centered below, "For : [Store]" directly above */
@@ -489,7 +489,7 @@
 }
 .vy-sign p:not(.vy-sign-label) {
   margin: 0 0 3px;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--doc-scale, 1));
   font-weight: 700;
   color: #111111;
   text-align: right;
@@ -503,7 +503,7 @@
 }
 .vy-sign-label {
   text-align: center;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--doc-scale, 1));
   font-weight: 400;
   color: #111111;
   margin: 2px 0 0;
@@ -562,7 +562,7 @@
   padding-top: 6px;
   margin-top: 8px;
   border-top: 1px solid #555555;
-  font-size: 9px;
+  font-size: calc(9px * var(--doc-scale, 1));
   color: #333333;
 }
 .vy-footer-left {
@@ -663,18 +663,10 @@
   }
 }
 
-/* Text size variants controlled by Print Settings */
+/* Text size variants controlled by Print Settings (all invoice themes) */
 .vy-sheet--text-sm {
-  font-size: 11px;
-}
-.vy-sheet--text-sm .vy-table th,
-.vy-sheet--text-sm .vy-table td {
-  font-size: 10px;
+  --doc-scale: 0.9;
 }
 .vy-sheet--text-lg {
-  font-size: 13px;
-}
-.vy-sheet--text-lg .vy-table th,
-.vy-sheet--text-lg .vy-table td {
-  font-size: 12px;
+  --doc-scale: 1.1;
 }

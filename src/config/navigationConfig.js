@@ -197,7 +197,7 @@ export const NAVIGATION_SECTIONS = [
                 basePath: (flags) => (flags.isSystemWorkspace ? "/owner/sales" : "/store/sales"),
                 visibility: {
                     requiresOperationalStore: true,
-                    anyPermissions: ["SALES.VIEW", "SALES.CREATE", "PROFORMA.VIEW", "LEADS.VIEW"],
+                    anyPermissions: ["SALES.VIEW", "SALES.CREATE", "PROFORMA.VIEW", "LEADS.VIEW", "INVOICE_SETTINGS.MANAGE", "ORG_STORES.UPDATE"],
                 },
                 children: [
                     {
@@ -230,6 +230,14 @@ export const NAVIGATION_SECTIONS = [
                         icon: ClipboardList,
                         to: (flags) => `${flags.isSystemWorkspace ? "/owner/sales" : "/store/sales"}/leads`,
                         visibility: { allPermissions: ["LEADS.VIEW"] },
+                    },
+                    {
+                        key: "invoice-settings",
+                        label: "Invoice Settings",
+                        icon: Settings,
+                        to: (flags) => `${flags.isSystemWorkspace ? "/owner/sales" : "/store/sales"}/invoice-settings`,
+                        // The same people the backend lets read or change a store's invoice settings.
+                        visibility: { anyPermissions: ["SALES.VIEW", "INVOICE_SETTINGS.MANAGE", "ORG_STORES.UPDATE"] },
                     },
                 ],
             },

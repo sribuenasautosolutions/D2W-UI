@@ -3,8 +3,9 @@ import { AlertTriangle, Boxes, Building2, CalendarCheck, ChevronLeft, ChevronRig
 import { useAuth } from "../../auth/AuthContext";
 import SelectStoreNotice from "../../components/SelectStoreNotice";
 import { getDashboard, getStoreDashboard, getStorePerformance } from "../../services/dashboardService";
-import { getOwnPlatformScope } from "../../services/platformAdminService";
+import { listMyMemberships } from "../../services/organizationService";
 import { count } from "../../utils/count";
+import useLoad from "../components/organizations/useLoad";
 import MyPlatformScopePanel from "../components/platformAdmins/MyPlatformScopePanel";
 import StoreQuickActions from "../components/simple/StoreQuickActions";
 import "./DashboardHome.css";
@@ -12,25 +13,35 @@ import "./DashboardHome.css";
 const number = (value) => Number(value || 0).toLocaleString("en-IN");
 const money = (value) => `₹ ${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
+const isPrimaryAdminIn = (memberships) =>
+  (memberships || []).some((m) => m?.status === "ACTIVE" && m.isPrimaryAdmin === true);
+
 export default function DashboardHome() {
-  const { user, hasPermission, activeStoreId, accessibleStores } = useAuth();
+  const { user, hasPermission, activeStoreId, accessibleStores, platformScope } = useAuth();
   // P1: no legacy role-name identity. Cross-store performance is shown to the Platform Owner, and to a
   // Platform Admin whose backend-resolved scope (/platform-admins/me/scope) reaches stores and who
   // holds DASHBOARD.VIEW; the backend aggregates only over that scope and enforces it.
   const isPlatformOwner = user?.platformOwner === true;
-  const [ownScope, setOwnScope] = useState(null);
-  useEffect(() => {
-    if (!user || isPlatformOwner) { setOwnScope(null); return undefined; }
-    let cancelled = false;
-    getOwnPlatformScope()
-      .then((data) => { if (!cancelled) setOwnScope(data); })
-      .catch(() => { if (!cancelled) setOwnScope(null); });
-    return () => { cancelled = true; };
-  }, [user, isPlatformOwner]);
+  // AuthContext already loaded it, and the route shows this page only once it has. It is null for the
+  // Platform Owner and when it could not be loaded.
+  const ownScope = isPlatformOwner ? null : platformScope;
   // A Primary Admin compares all stores of their organization; the server sends only those.
-  const isPrimaryAdmin = (user?.organizationMemberships || []).some((m) => m?.status === "ACTIVE" && m.isPrimaryAdmin === true);
-  const canViewStorePerformance = isPlatformOwner || isPrimaryAdmin
-    || ((ownScope?.stores?.length || 0) > 0 && hasPermission?.("DASHBOARD.VIEW") === true);
+  // The sign-in answer can be out of date, so it is asked again, but only of someone it can be true for: a
+  // Primary Admin always holds ORG_REPORTS.VIEW in their organization. Holding it does not make one.
+  const wasPrimaryAdmin = isPrimaryAdminIn(user?.organizationMemberships);
+  const hasPlatformStores = (ownScope?.stores?.length || 0) > 0;
+  const askPrimaryAdmin = !isPlatformOwner && !hasPlatformStores
+    && (wasPrimaryAdmin || hasPermission?.("ORG_REPORTS.VIEW") === true);
+  const loadPrimaryAdmin = useCallback(
+    async () => askPrimaryAdmin && isPrimaryAdminIn(await listMyMemberships()),
+    [askPrimaryAdmin]
+  );
+  const primaryAdmin = useLoad(loadPrimaryAdmin);
+  const checkingPrimaryAdmin = askPrimaryAdmin && primaryAdmin.loading;
+  const isPrimaryAdmin = primaryAdmin.error ? wasPrimaryAdmin : primaryAdmin.data === true;
+  // Who gets the comparison; the permission itself is always DASHBOARD.VIEW in the open store.
+  const canViewStorePerformance = hasPermission?.("DASHBOARD.VIEW") === true
+    && (isPlatformOwner || isPrimaryAdmin || hasPlatformStores);
   const [dashboard, setDashboard] = useState(null);
   const [stores, setStores] = useState([]);
   // The store chosen in the top bar; store-level totals need the store performance view.
@@ -46,6 +57,7 @@ export default function DashboardHome() {
   const pageSize = 10;
 
   const loadDashboard = useCallback(async () => {
+    if (checkingPrimaryAdmin) return;
     setLoading(true);
     setError("");
     try {
@@ -65,7 +77,7 @@ export default function DashboardHome() {
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Unable to load dashboard data.");
     } finally { setLoading(false); }
-  }, [canViewStorePerformance, activeStoreId]);
+  }, [checkingPrimaryAdmin, canViewStorePerformance, activeStoreId]);
 
   useEffect(() => { loadDashboard(); }, [loadDashboard]);
   useEffect(() => { setPage(0); }, [search, type, sort]);

@@ -19,7 +19,7 @@ import JobAccess from "../simple/JobAccess";
 import Kpi from "../simple/Kpi";
 import { money } from "../simple/money";
 import StoreCards from "../simple/StoreCards";
-import { getStorePerformance } from "../../../services/dashboardService";
+import { getPermittedStorePerformance } from "../../../services/dashboardService";
 import { count } from "../../../utils/count";
 import StoreFormDrawer from "../stores/StoreFormDrawer";
 import { deleteStoreQuestion } from "../stores/storeShared";
@@ -46,7 +46,7 @@ const STORE_COLUMNS = [
     { key: "storeCode", header: "Code" },
     { key: "storeType", header: "Type", render: (s) => (s.storeType === "WAREHOUSE" ? "Warehouse" : "Main store") },
 ];
-const loadSales = () => getStorePerformance().catch(() => []);
+const NO_SALES = [];
 const VIEWS = { jobs: "jobs", roles: "detailed permissions", permissions: "store features" };
 
 /**
@@ -56,7 +56,6 @@ const VIEWS = { jobs: "jobs", roles: "detailed permissions", permissions: "store
 export default function StoresTab({ organization, quota, access, onChanged, isPlatformOwner, canAddStaff }) {
     const [form, setForm] = useState(null); // { store } while the form is open
     const [params, setParams] = useSearchParams();
-    const sales = useLoad(loadSales);
     const show = (view, store) => setParams(view ? { store: String(store.id), view } : {});
     const [confirm, confirmDialog] = useConfirm();
     const { openStore } = useOwnerStoreSwitch();
@@ -65,6 +64,14 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
 
     const load = useCallback(() => listOrganizationStores(organization.id), [organization.id]);
     const { data: stores = [], loading, error, reload } = useLoad(load, "Unable to load stores");
+
+    const storeKey = stores.map((s) => String(s.id)).join(",");
+    const loadSales = useCallback(
+        async () => (storeKey ? getPermittedStorePerformance(storeKey.split(",")) : NO_SALES),
+        [storeKey]
+    );
+    const sales = useLoad(loadSales);
+
     const blocked = createBlockedReason(organization, quota, access.canEditQuotas);
     const loadInactive = useCallback(
         () => (access.canChangeStoreStatus ? listInactiveStores(organization.id) : Promise.resolve([])),
@@ -208,6 +215,7 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
                     {shown.length > 0 && <Kpi icon={PackageSearch} tone="amber" label="Low stock items" value={total("lowStockItems")} note={`${total("outOfStockItems")} out of stock`} />}
                 </div>
             )}
+            {sales.error && <ErrorState message="Could not load the store sales. Please try again." onRetry={sales.reload} />}
             <div className="org-bar">
                 <h2 className="org-title">Stores</h2>
                 {access.canCreateStore &&

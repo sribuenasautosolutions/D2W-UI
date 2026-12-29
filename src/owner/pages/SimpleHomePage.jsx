@@ -1,13 +1,12 @@
 import { formatDate, formatDateTime } from "../../utils/formatDate";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Building2, DoorOpen, IndianRupee, Plus, Store, TriangleAlert, UserRound, UserRoundPlus, UsersRound } from "lucide-react";
 import { useAuth } from "../../auth/AuthContext";
 import Button from "../../components/ui/Button";
 import Dialog from "../../components/ui/Dialog";
 import { ErrorState, LoadingState } from "../../components/ui/StateViews";
-import api from "../../services/api";
-import { getStorePerformance } from "../../services/dashboardService";
+import { getPermittedStorePerformance } from "../../services/dashboardService";
 import { getOrganizationActivity, listLimitRequests, listOrganizationPage } from "../../services/organizationService";
 import { count } from "../../utils/count";
 import { useOwnerStoreSwitch } from "../../utils/ownerWorkspace";
@@ -71,18 +70,17 @@ const sum = (rows, key) => rows.reduce((total, row) => total + (Number(row[key])
 const today = new Intl.DateTimeFormat("en-IN", { weekday: "long" });
 
 async function loadHome() {
-    const [first, stores, sales, requests] = await Promise.all([
+    const [first, requests] = await Promise.all([
         listOrganizationPage({ page: 0, size: 100 }),
-        api.get("/access-control/stores").then((r) => r.data || [], () => []),
-        // The backend gives sales only for stores where this person has a role, and refuses when there are none.
-        getStorePerformance().catch(() => []),
         listLimitRequests().catch(() => []),
     ]);
     const companies = [...(first.content || [])];
     for (let page = 1; page < (first.totalPages || 1); page += 1) companies.push(...((await listOrganizationPage({ page, size: 100 })).content || []));
-    const companyOf = Object.fromEntries(stores.map((s) => [String(s.id), companies.find((c) => String(c.id) === String(s.organizationId))]));
-    return { companies, requests, sales: (sales || []).map((s) => ({ ...s, companyId: companyOf[String(s.storeId)]?.id, companyName: companyOf[String(s.storeId)]?.name })) };
+    return { companies, requests };
 }
+
+/** Sales of the stores where a role gives the Platform Owner DASHBOARD.VIEW; none without such a role. */
+const loadSales = () => getPermittedStorePerformance();
 
 /** Latest changes in the newest companies; one company that cannot be read does not hide the others. */
 async function loadActivity(companies) {
@@ -147,10 +145,20 @@ function Companies({ companies, sales }) {
 /** Platform Owner home: the numbers, sales by store, what needs attention, the companies and the latest changes. */
 export default function SimpleHomePage() {
     const { openStore } = useOwnerStoreSwitch();
-    const { data, loading, error, reload } = useLoad(loadHome, "Unable to load organizations");
+    const { accessibleStores, storesLoading } = useAuth();
+    const { data, loading: homeLoading, error, reload } = useLoad(loadHome, "Unable to load organizations");
+    const { data: ownSales, loading: salesLoading, error: salesError, reload: reloadSales } = useLoad(loadSales);
+    // The stores give each sale its organization.
+    const loading = homeLoading || (!error && (salesLoading || storesLoading));
     const [picking, setPicking] = useState("");
     const companies = data?.companies || NONE;
-    const sales = data?.sales || NONE;
+    const sales = useMemo(() => {
+        const companyOf = (storeId) => {
+            const store = accessibleStores.find((s) => String(s.id) === String(storeId));
+            return companies.find((c) => String(c.id) === String(store?.organizationId));
+        };
+        return (ownSales || NONE).map((s) => ({ ...s, companyId: companyOf(s.storeId)?.id, companyName: companyOf(s.storeId)?.name }));
+    }, [ownSales, accessibleStores, companies]);
     const steps = companies.map((c) => ({ id: c.id, company: c.name, ...nextStep(c) })).filter((t) => t.action);
     const asked = (data?.requests || NONE).map((r) => ({
         id: r.organizationId,
@@ -183,6 +191,7 @@ export default function SimpleHomePage() {
                         <Kpi icon={Store} tone="green" label="Stores" value={sum(companies, "storesUsed")} note={`${sum(companies, "maxStores")} allowed in total`} />
                         <Kpi icon={UsersRound} tone="amber" label="People" value={sum(companies, "membersUsed")} note={`${sum(companies, "maxMembers")} allowed in total`} />
                     </div>
+                    {salesError && <ErrorState message="Could not load the store sales. Please try again." onRetry={reloadSales} />}
                     <div className="split">
                         {sales.length > 0 && (
                             <section className="panel">

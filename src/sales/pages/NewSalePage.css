@@ -465,7 +465,7 @@
   border-radius: 8px;
 }
 .ns-seg button {
-  height: 28px;
+  min-height: 28px;
   padding: 0 14px;
   border: 0;
   border-radius: 6px;
@@ -500,6 +500,11 @@
   background: var(--c-danger-bg);
   color: var(--c-danger-text);
 }
+.ns-bulk.is-info {
+  border-color: var(--c-border);
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+}
 .ns-bulk-head {
   display: flex;
   justify-content: space-between;
@@ -521,6 +526,9 @@
   gap: 12px;
   margin: 0;
   padding: 2px 0;
+}
+.ns-bulk.is-info .ns-bulk-errors p {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
 }
 
 /* grid table */
@@ -1116,6 +1124,39 @@
 .ns-form .ns-check input {
   width: 15px;
   height: 15px;
+}
+.ns-form .ns-wide,
+.ns-form .ns-more {
+  grid-column: 1/-1;
+}
+.ns-form .ns-more {
+  justify-self: start;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ns-gstin {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: end;
+}
+.ns-gstin > span {
+  grid-column: 1/-1;
+}
+.ns-field-error,
+.ns-field-note {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.ns-field-error {
+  color: var(--c-danger-text, #b91c1c);
 }
 .ns-modal-foot {
   display: flex;

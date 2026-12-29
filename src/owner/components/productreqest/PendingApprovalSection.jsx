@@ -15,7 +15,7 @@ import "./styles/product-approval.css";
 import { Inbox, CheckCircle2, Clock, AlertCircle } from "lucide-react";
 import Button from "../../../components/ui/Button";
 import FilterBar from "../../../components/ui/FilterBar";
-import { ALL, NO_FILTERS, KINDS, matchesFilters, valuesOf } from "./approvalFilters";
+import { ALL, NO_FILTERS, KINDS, canFetch, matchesFilters, newestFirst, valuesOf } from "./approvalFilters";
 import BulkApproveDialog from "./BulkApproveDialog";
 import AutoMergeDialog from "./AutoMergeDialog";
 import BulkApproveReadyDialog from "./BulkApproveReadyDialog";
@@ -44,6 +44,7 @@ function PendingApprovalSection({
     const [enrichmentStatus, setEnrichmentStatus] = useState(null);
     const [fetchingAll, setFetchingAll] = useState(false);
     const [fetchingId, setFetchingId] = useState(null);
+    const [fetchingSelected, setFetchingSelected] = useState(false);
     const [togglingPause, setTogglingPause] = useState(false);
     const [failureRows, setFailureRows] = useState(null);
     const [loadingFailures, setLoadingFailures] = useState(false);
@@ -57,15 +58,16 @@ function PendingApprovalSection({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [refreshSignal]);
 
-    const loadPendingProducts = async () => {
+    /** quiet: keeps the table on screen while the list is loaded again. */
+    const loadPendingProducts = async ({ quiet = false } = {}) => {
         try {
-            setLoading(true);
+            if (!quiet) setLoading(true);
             const response = await getPendingApprovalRequests();
-            setPendingProducts(response);
+            setPendingProducts(newestFirst(response));
         } catch (error) {
             console.error("Error loading pending products:", error);
         } finally {
-            setLoading(false);
+            if (!quiet) setLoading(false);
         }
     };
 
@@ -82,9 +84,17 @@ function PendingApprovalSection({
         loadEnrichmentStatus();
     }, [refreshSignal]);
 
-    // Poll only while jobs are actively queued/running.
+    // The list holds each product's fetch status, so load it again whenever a fetch moves on.
+    const fetchProgress = enrichmentStatus
+        ? [enrichmentStatus.queued, enrichmentStatus.running, enrichmentStatus.fetched, enrichmentStatus.notFound, enrichmentStatus.failed].join("|")
+        : "";
+    useEffect(() => {
+        if (fetchProgress) loadPendingProducts({ quiet: true });
+    }, [fetchProgress]);
+
+    // Poll only while jobs are actively queued/running. A pause stops new jobs, but a running one still finishes.
     const activeEnrichment =
-        enrichmentStatus && (enrichmentStatus.queued > 0 || enrichmentStatus.running > 0) && !enrichmentStatus.paused;
+        enrichmentStatus && (enrichmentStatus.running > 0 || (enrichmentStatus.queued > 0 && !enrichmentStatus.paused));
     useEffect(() => {
         if (!activeEnrichment) return undefined;
         const timer = setInterval(loadEnrichmentStatus, 7000);
@@ -128,6 +138,32 @@ function PendingApprovalSection({
         } finally {
             setFetchingId(null);
         }
+    };
+
+    /** Queues only the ticked parts, one after the other. One that fails does not stop the rest. */
+    const handleFetchSelected = async (products) => {
+        if (fetchingSelected || products.length === 0) return;
+        setFetchingSelected(true);
+        const failed = [];
+        for (const product of products) {
+            try {
+                await fetchSingleEnrichment(product.approvalRequestId);
+            } catch (error) {
+                console.error(`Failed to queue fetch for ${product.partNumber}`, error);
+                failed.push(product);
+            }
+        }
+        await loadEnrichmentStatus();
+        // Those that could not be queued stay ticked, to try again.
+        setSelectedIds(new Set(failed.map((product) => product.approvalRequestId)));
+        setFetchingSelected(false);
+        const queued = products.length - failed.length;
+        onToast?.(
+            failed.length > 0
+                ? `${queued} queued, ${failed.length} could not be queued.`
+                : `Fetch queued for ${queued} selected part${queued === 1 ? "" : "s"}.`,
+            failed.length > 0 ? "error" : "success"
+        );
     };
 
     const handleTogglePause = async () => {
@@ -200,6 +236,7 @@ const pagedProducts = filteredProducts.slice(
 );
     // Only ticked rows that are on screen count, so nothing hidden is approved or rejected.
     const selectedProducts = pagedProducts.filter((product) => selectedIds.has(product.approvalRequestId));
+    const fetchableSelected = selectedProducts.filter(canFetch);
     const allOnPageSelected = pagedProducts.length > 0 && selectedProducts.length === pagedProducts.length;
     const toggleOne = (id) => setSelectedIds((before) => {
         const next = new Set(before);
@@ -364,6 +401,14 @@ const pagedProducts = filteredProducts.slice(
                                 <strong>{selectedProducts.length} selected</strong>
                                 <Button small disabled={selectedProducts.length === 0} onClick={() => setBulkApproving(selectedProducts)}>Approve selected</Button>
                                 <Button small variant="secondary" disabled={selectedProducts.length === 0} onClick={() => setRejecting(selectedProducts)}>Reject selected</Button>
+                                <Button
+                                    small
+                                    variant="secondary"
+                                    disabled={fetchingSelected || fetchableSelected.length === 0}
+                                    onClick={() => handleFetchSelected(fetchableSelected)}
+                                >
+                                    {fetchingSelected ? "Queueing…" : `Fetch selected (${fetchableSelected.length})`}
+                                </Button>
                             </div>
                             <div className="pa-toolbar-group">
                                 <Button

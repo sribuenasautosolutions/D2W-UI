@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAuth } from "../auth/AuthContext";
@@ -12,34 +12,100 @@ import api from "../services/api";
  * needs its own permission, and the backend checks every request.
  */
 
-// Organization names change rarely; keep the last list so the bar and sidebar do not flicker.
-let organizationCache = { userId: null, list: [] };
+// Organization names change rarely; one list is shared by the bar, the store picker and the organization pages.
+const NO_ORGANIZATIONS = [];
+const EMPTY_CACHE = { userId: null, list: NO_ORGANIZATIONS, fresh: false };
+let organizationCache = EMPTY_CACHE;
+let organizationRequest = null; // { userId, promise } of the request in progress
+let organizationSession = null; // AuthContext's user object; every sign-in makes a new one
 const listeners = new Set();
+
+const setOrganizationCache = (next) => {
+    organizationCache = next;
+    listeners.forEach((notify) => notify());
+};
+
+const signedInUserId = () => {
+    try {
+        return JSON.parse(localStorage.getItem("user") || "null")?.userId ?? null;
+    } catch {
+        return null;
+    }
+};
+
+/**
+ * GET /access-control/organizations (owner-only) for the signed-in user. Callers at the same time share one
+ * request. A failed request is not kept, so the next call tries again.
+ */
+export function fetchOwnerOrganizations() {
+    const userId = signedInUserId();
+    if (organizationRequest?.userId === userId) return organizationRequest.promise;
+
+    const request = { userId };
+    request.promise = api
+        .get("/access-control/organizations")
+        .then((response) => {
+            const list = Array.isArray(response.data) ? response.data : [];
+            // Late answers are not kept: the list changed, or someone else signed in, since this request started.
+            if (organizationRequest === request && signedInUserId() === userId) {
+                setOrganizationCache({ userId, list, fresh: true });
+            }
+            return list;
+        })
+        .finally(() => {
+            if (organizationRequest === request) organizationRequest = null;
+        });
+    organizationRequest = request;
+    return request.promise;
+}
+
+// Stores are still listed without the names, under their organization number.
+const ignoreFailure = () => {};
+
+/** After an organization is created, changed or deleted. The old names stay on screen until the new list arrives. */
+export function invalidateOwnerOrganizations() {
+    organizationRequest = null;
+    organizationCache = { ...organizationCache, fresh: false };
+    // Without a listener nobody shows the list now; the next page that does loads it.
+    if (listeners.size > 0) fetchOwnerOrganizations().catch(ignoreFailure);
+}
+
+const forgetOrganizations = () => {
+    organizationRequest = null;
+    setOrganizationCache(EMPTY_CACHE);
+};
+window.addEventListener("auth:logout", forgetOrganizations);
+
+const subscribe = (notify) => {
+    listeners.add(notify);
+    return () => listeners.delete(notify);
+};
+const subscribeToNothing = () => () => {};
 
 /** Organization names for the Platform Owner (GET /access-control/organizations is owner-only). */
 export function useOwnerOrganizations() {
     const { user } = useAuth();
     const isPlatformOwner = user?.platformOwner === true;
-    const [list, setList] = useState(() => (organizationCache.userId === user?.userId ? organizationCache.list : []));
+    const userId = user?.userId ?? null;
+    const list = useSyncExternalStore(isPlatformOwner ? subscribe : subscribeToNothing, () =>
+        isPlatformOwner && organizationCache.userId === userId ? organizationCache.list : NO_ORGANIZATIONS
+    );
 
     useEffect(() => {
+        // Some pages without the bar can also sign out, so a new sign-in never starts with an old list.
+        if (organizationSession && organizationSession !== user) forgetOrganizations();
+        organizationSession = user;
         if (!isPlatformOwner) return undefined;
-        listeners.add(setList);
-        api.get("/access-control/organizations")
-            .then((response) => {
-                const next = Array.isArray(response.data) ? response.data : [];
-                organizationCache = { userId: user.userId, list: next };
-                listeners.forEach((set) => set(next));
-            })
-            .catch(() => {
-                // Stores are still listed, under their organization number.
-            });
+        if (!(organizationCache.fresh && organizationCache.userId === userId)) {
+            fetchOwnerOrganizations().catch(ignoreFailure);
+        }
         return () => {
-            listeners.delete(setList);
+            // Signing out clears the stored user before this runs. Plain page changes keep the list.
+            if (signedInUserId() !== userId) forgetOrganizations();
         };
-    }, [isPlatformOwner, user?.userId]);
+    }, [user, isPlatformOwner, userId]);
 
-    return isPlatformOwner ? list : [];
+    return list;
 }
 
 // Same order as the store menu; every path's route guard asks for the permission next to it.

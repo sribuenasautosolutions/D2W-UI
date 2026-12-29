@@ -3,36 +3,39 @@ import toast from "react-hot-toast";
 import Button from "../../components/ui/Button";
 import Dialog from "../../components/ui/Dialog";
 import FormField from "../../components/ui/FormField";
+import useGstLookup from "../../components/useGstLookup";
 import { updateCustomer } from "../../services/customerService";
+import { customerFormErrors, customerPayload, customerToForm, isRegistered } from "../../utils/customerForm";
+import { STATE_NAMES } from "../../utils/gstin";
 
 const TYPES = [["WALK_IN", "Walk-in"], ["RETAIL", "Retail"], ["GARAGE", "Garage"], ["B2B", "Business (B2B)"]];
-const FIELDS = ["customerName", "legalName", "mobileNumber", "email", "customerType", "gstRegistrationType", "gstin", "state", "billingAddress", "shippingAddress"];
 
 /** Edits a saved customer. The server replaces the whole record, so every field is sent back. Issued bills keep their own copy. */
 export default function EditCustomerDialog({ customer, storeId, onClose, onSaved }) {
-    const [form, setForm] = useState(() => Object.fromEntries(FIELDS.map((key) => [key, customer[key] ?? ""])));
+    const [form, setForm] = useState(() => ({ ...customerToForm(customer), customerType: customer.customerType ?? "WALK_IN" }));
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
-    const registered = form.gstRegistrationType === "REGISTERED";
+    const { lookup, fetchDetails, clearLookup } = useGstLookup(form, setForm);
+    const registered = isRegistered(form);
+    const change = (key, value) => {
+        setForm((old) => ({ ...old, [key]: value }));
+        if (key === "gstin" || key === "gstRegistrationType") clearLookup();
+    };
     const field = (key) => ({
         value: form[key],
         error: errors[key],
-        onChange: (event) => setForm((old) => ({ ...old, [key]: event.target.value })),
+        onChange: (event) => change(key, event.target.value),
     });
 
     const save = async (event) => {
         event.preventDefault();
-        const wrong = {};
-        if (!form.customerName.trim()) wrong.customerName = "Enter the customer name.";
-        if (!/^\d{10}$/.test(form.mobileNumber.trim())) wrong.mobileNumber = "Enter a 10-digit mobile number.";
-        if (registered && !/^[0-9A-Za-z]{15}$/.test(form.gstin.trim())) wrong.gstin = "Enter the 15-character GSTIN.";
+        const wrong = customerFormErrors(form, customer);
         setErrors(wrong);
         if (Object.keys(wrong).length) return;
 
-        const values = Object.fromEntries(FIELDS.map((key) => [key, String(form[key]).trim() || null]));
         setBusy(true);
         try {
-            await updateCustomer(customer.id, { ...values, gstin: values.gstin?.toUpperCase() ?? null, storeId: Number(storeId) });
+            await updateCustomer(customer.id, { ...customerPayload(form, customer), customerType: form.customerType, storeId: Number(storeId) });
             toast.success("Customer updated");
             onSaved();
         } catch (failure) {
@@ -54,21 +57,47 @@ export default function EditCustomerDialog({ customer, storeId, onClose, onSaved
             }
         >
             <form id="edit-customer-form" className="customers-page__form" onSubmit={save} noValidate>
-                <FormField label="Name" maxLength={150} {...field("customerName")} />
-                <FormField label="Mobile number" inputMode="numeric" maxLength={10} {...field("mobileNumber")} />
-                <FormField label="Legal name" maxLength={200} {...field("legalName")} />
-                <FormField label="Email" type="email" maxLength={254} {...field("email")} />
+                <FormField label="Customer name *" maxLength={150} {...field("customerName")} />
+                <FormField label="Mobile number *" inputMode="numeric" maxLength={10} {...field("mobileNumber")} />
                 <FormField label="Type" as="select" {...field("customerType")}>
                     {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </FormField>
-                <FormField label="GST registration" as="select" {...field("gstRegistrationType")}>
-                    <option value="UNREGISTERED">Not registered</option>
+                <FormField label="GST registration type *" as="select" {...field("gstRegistrationType")}>
+                    <option value="UNREGISTERED">Unregistered</option>
                     <option value="REGISTERED">Registered</option>
                 </FormField>
-                <FormField label="GSTIN" maxLength={15} {...field("gstin")} />
-                <FormField label="State" maxLength={100} {...field("state")} />
-                <FormField label="Billing address" as="textarea" rows={2} maxLength={500} {...field("billingAddress")} />
-                <FormField label="Shipping address" as="textarea" rows={2} maxLength={500} {...field("shippingAddress")} />
+                {registered && (
+                    <>
+                        <FormField
+                            label="GSTIN *"
+                            maxLength={15}
+                            autoComplete="off"
+                            {...field("gstin")}
+                            onChange={(event) => change("gstin", event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ""))}
+                        />
+                        <div className="customers-page__lookup">
+                            <Button variant="secondary" onClick={fetchDetails} loading={lookup.busy} disabled={form.gstin.length !== 15}>
+                                Fetch GST Details
+                            </Button>
+                            {lookup.message && <span className={lookup.failed ? "ui-field__error" : undefined} role="status">{lookup.message}</span>}
+                        </div>
+                        <FormField label="Legal name *" maxLength={200} {...field("legalName")} />
+                        <FormField label="Trade name (optional)" maxLength={200} {...field("tradeName")} />
+                    </>
+                )}
+                <FormField label="State (optional)" maxLength={100} list="edit-customer-states" {...field("state")} />
+                <datalist id="edit-customer-states">
+                    {STATE_NAMES.map((name) => <option key={name} value={name} />)}
+                </datalist>
+                <FormField label="Email (optional)" type="email" maxLength={150} {...field("email")} />
+                <FormField label="Billing address (optional)" as="textarea" rows={2} maxLength={500} {...field("billingAddress")} />
+                <label className="customers-page__check">
+                    <input type="checkbox" checked={form.differentShipping} onChange={(event) => change("differentShipping", event.target.checked)} />
+                    Ship to a different address
+                </label>
+                {form.differentShipping && (
+                    <FormField label="Shipping address (optional)" as="textarea" rows={2} maxLength={500} {...field("shippingAddress")} />
+                )}
                 {errors.form && <p className="ui-field__error" role="alert">{errors.form}</p>}
             </form>
         </Dialog>

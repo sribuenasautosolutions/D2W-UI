@@ -343,6 +343,7 @@ const EMPTY_EDIT_CUSTOMER = {
     customerType: "WALK_IN",
     gstRegistrationType: "UNREGISTERED",
     gstin: "",
+    legalName: "",
 };
 
 function EditLeadModal({ lead, initialMode = "edit", canEdit = true, onClose, onSaved }) {
@@ -652,6 +653,8 @@ function EditLeadModal({ lead, initialMode = "edit", canEdit = true, onClose, on
             customerForm.gstRegistrationType === "REGISTERED";
         if (requiresGst && !/^[0-9A-Za-z]{15}$/.test(customerForm.gstin.trim()))
             return toast.error("A valid 15-character GSTIN is required.");
+        if (requiresGst && !customerForm.legalName.trim())
+            return toast.error("Legal name is required for registered customers.");
         setSavingCustomer(true);
         try {
             const saved = await saveCustomer({
@@ -665,6 +668,7 @@ function EditLeadModal({ lead, initialMode = "edit", canEdit = true, onClose, on
                 gstin: requiresGst
                     ? customerForm.gstin.trim().toUpperCase()
                     : null,
+                legalName: requiresGst ? customerForm.legalName.trim() : null,
                 storeId: Number(storeId),
             });
             setSelectedCustomer(saved);
@@ -980,6 +984,17 @@ function EditLeadModal({ lead, initialMode = "edit", canEdit = true, onClose, on
                                                         e.target.value.toUpperCase()
                                                     )
                                                 }
+                                            />
+                                            <label>
+                                                Legal Name <span>*</span>
+                                            </label>
+                                            <input
+                                                value={customerForm.legalName}
+                                                maxLength={200}
+                                                onChange={(e) =>
+                                                    updateCustomerForm("legalName", e.target.value)
+                                                }
+                                                aria-label="Legal Name"
                                             />
                                         </div>
                                     )}

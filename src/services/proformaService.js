@@ -48,6 +48,8 @@ const toProformaSaleSource = (record, previewMap = null) => ({
       availableQuantity: previewItem?.availableQuantity ?? null,
       stockAvailable: previewItem?.stockAvailable ?? true,
       stockWarning: previewItem?.warning || null,
+      priceChanged: previewItem?.priceChanged === true,
+      currentUnitPrice: previewItem?.currentUnitPrice ?? null,
       quantity: Number(item.quantity),
       sellingPrice: item.unitPrice,
       batchId: null,

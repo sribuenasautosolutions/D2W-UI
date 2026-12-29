@@ -20,3 +20,10 @@
     print-color-adjust: exact !important;
   }
 }
+
+/* Chrome lets the plain @page above win over a named page from an earlier style sheet, and this sheet is
+   added last. So the Landscape theme's page (InvoiceThemeSwitch.css) is repeated here. */
+@page vy-landscape-page {
+  size: A4 landscape;
+  margin: 0;
+}

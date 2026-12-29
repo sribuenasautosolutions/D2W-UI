@@ -16,3 +16,17 @@
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 12px;
 }
+
+.customers-page__lookup {
+    display: grid;
+    align-content: end;
+    justify-items: start;
+    gap: 4px;
+}
+
+.customers-page__check {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}

@@ -9,8 +9,9 @@ export const calculatePayment = async (salesPaymentCalculationRequestDTO) => {
   return response.data;
 };
 
-export const addPayment = async (salesPaymentCreateDTO) => {
-  const response = await apiclient.post("/sales-payments", salesPaymentCreateDTO);
+// paymentKey: one key per payment, so a retry after a lost reply does not record the money twice.
+export const addPayment = async (salesPaymentCreateDTO, paymentKey) => {
+  const response = await apiclient.post("/sales-payments", salesPaymentCreateDTO, saleKeyConfig(paymentKey));
   return response.data;
 };
 
