@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   searchProducts, // partial-match search, e.g. /products/search?text=254&storeId=...
   getVehicleMakes,
@@ -6,7 +6,7 @@ import {
   getYearsByModel,
   getVariants,
   saveFitment,
-  getFitments,
+  getFitmentPage,
   bulkUploadFitments,
   downloadFitmentTemplate,
   downloadFailedReport,
@@ -16,6 +16,7 @@ const ALLOWED_EXTENSIONS = [".csv", ".xls", ".xlsx"];
 const PAGE_SIZE = 8;
 const SUGGEST_MIN_CHARS = 1;
 const SUGGEST_DEBOUNCE_MS = 300;
+const FITMENT_SEARCH_DEBOUNCE_MS = 300;
 
 function hasAllowedExtension(filename) {
   const lower = filename.toLowerCase();
@@ -31,19 +32,6 @@ function triggerBlobDownload(blob, filename) {
   link.click();
   link.remove();
   window.URL.revokeObjectURL(url);
-}
-
-function fitmentVehicleLabel(f) {
-  // The server sends the names with this spelling.
-  return f.vehicleVariant?.veachilefullName || f.vehicleVariant?.variantfullname || "—";
-}
-
-function fitmentProductName(f) {
-  return f.productItem?.itemName || "—";
-}
-
-function fitmentPartNumber(f) {
-  return f.productItem?.partNumber || "—";
 }
 
 /* Normalizes whatever the search API returns into an array of candidate
@@ -204,17 +192,17 @@ export default function ProductFitmentEnterprise() {
   const fileInputRef = useRef(null);
 
   /* ---------------- Existing fitments ---------------- */
-  const [fitments, setFitments] = useState([]);
-  const [fitmentsLoading, setFitmentsLoading] = useState(false);
+  const [fitmentPage, setFitmentPage] = useState(null);
+  // What the list shows. Setting it, even to the same values, loads the list again.
+  const [fitmentQuery, setFitmentQuery] = useState({ page: 0, search: "" });
   const [fitmentsError, setFitmentsError] = useState("");
   const [fitmentSearchTerm, setFitmentSearchTerm] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
+  const fitmentSearchDebounceRef = useRef(null);
 
-  /* ---------------- Load makes + fitments on mount ---------------- */
+  /* ---------------- Load makes on mount ---------------- */
 
   useEffect(() => {
     loadMakes();
-    loadFitments();
   }, []);
 
   async function loadMakes() {
@@ -275,19 +263,6 @@ export default function ProductFitmentEnterprise() {
       setVariantsError(error.message);
     } finally {
       if (requestId === variantsRequestRef.current) setVariantsLoading(false);
-    }
-  }
-
-  async function loadFitments() {
-    setFitmentsLoading(true);
-    setFitmentsError("");
-    try {
-      const data = await getFitments();
-      setFitments(data || []);
-    } catch (error) {
-      setFitmentsError(error.message);
-    } finally {
-      setFitmentsLoading(false);
     }
   }
 
@@ -492,7 +467,7 @@ export default function ProductFitmentEnterprise() {
       await saveFitment(foundProduct.id, selectedVariantId, notes.trim());
       setSaveSuccessMessage("Fitment saved successfully.");
       resetManualForm();
-      loadFitments();
+      showFirstFitmentPage();
     } catch (error) {
       setSaveError(error.message);
     } finally {
@@ -535,7 +510,7 @@ export default function ProductFitmentEnterprise() {
       setUploadResult(result);
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      loadFitments();
+      showFirstFitmentPage();
     } catch (error) {
       setUploadError(error.message);
     } finally {
@@ -573,31 +548,51 @@ export default function ProductFitmentEnterprise() {
   /* ---------------- Existing fitments: search + pagination ---------------- */
 
   useEffect(() => {
-    setCurrentPage(1);
-  }, [fitmentSearchTerm]);
+    let outdated = false; // a newer page or search was asked for since
+    getFitmentPage(fitmentQuery.page, PAGE_SIZE, fitmentQuery.search)
+      .then((data) => {
+        if (outdated) return;
+        setFitmentPage(data);
+        setFitmentsError("");
+      })
+      .catch((error) => {
+        if (outdated) return;
+        setFitmentPage((shown) => shown || { content: [], totalPages: 0, number: 0 });
+        setFitmentsError(error.message);
+      });
+    return () => {
+      outdated = true;
+    };
+  }, [fitmentQuery]);
 
-  const filteredFitments = useMemo(() => {
-    const term = fitmentSearchTerm.trim().toLowerCase();
-    if (!term) return fitments;
-    return fitments.filter((f) => {
-      const haystack = [
-        fitmentProductName(f),
-        fitmentPartNumber(f),
-        fitmentVehicleLabel(f),
-        f.notes || "—",
-      ]
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(term);
+  useEffect(() => () => clearTimeout(fitmentSearchDebounceRef.current), []);
+
+  function handleFitmentSearchChange(event) {
+    const value = event.target.value;
+    setFitmentSearchTerm(value);
+    clearTimeout(fitmentSearchDebounceRef.current);
+    fitmentSearchDebounceRef.current = setTimeout(
+      () => setFitmentQuery({ page: 0, search: value.trim() }),
+      FITMENT_SEARCH_DEBOUNCE_MS
+    );
+  }
+
+  // New fitments come first, so the first page shows what was just added.
+  function showFirstFitmentPage() {
+    setFitmentQuery((query) => ({ ...query, page: 0 }));
+  }
+
+  const fitments = fitmentPage?.content || [];
+  const totalPages = Math.max(1, fitmentPage?.totalPages || 0);
+  const currentPage = (fitmentPage?.number || 0) + 1;
+
+  // Counts from the page last asked for, so quick clicks are not lost while a page loads.
+  function moveFitmentPage(step) {
+    setFitmentQuery((query) => {
+      const last = totalPages - 1;
+      return { ...query, page: Math.max(0, Math.min(last, Math.min(last, query.page) + step)) };
     });
-  }, [fitments, fitmentSearchTerm]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredFitments.length / PAGE_SIZE));
-  const currentPageSafe = Math.min(currentPage, totalPages);
-  const pagedFitments = filteredFitments.slice(
-    (currentPageSafe - 1) * PAGE_SIZE,
-    currentPageSafe * PAGE_SIZE
-  );
+  }
 
   /* ============================================================
      Render
@@ -943,18 +938,18 @@ export default function ProductFitmentEnterprise() {
               className="pf-input"
               placeholder="Search by product, part number, or vehicle…"
               value={fitmentSearchTerm}
-              onChange={(e) => setFitmentSearchTerm(e.target.value)}
+              onChange={handleFitmentSearchChange}
               style={{ ...styles.input, maxWidth: 320 }}
             />
           </div>
 
           <Banner tone="error">{fitmentsError}</Banner>
 
-          {fitmentsLoading ? (
+          {!fitmentPage ? (
             <div style={styles.centeredRow}>
               <Spinner size={20} />
             </div>
-          ) : filteredFitments.length === 0 ? (
+          ) : fitments.length === 0 ? (
             <div style={styles.emptyState}>No fitments found.</div>
           ) : (
             <>
@@ -969,11 +964,11 @@ export default function ProductFitmentEnterprise() {
                     </tr>
                   </thead>
                   <tbody>
-                    {pagedFitments.map((f) => (
+                    {fitments.map((f) => (
                       <tr key={f.id} style={styles.tr}>
-                        <td style={styles.td}>{fitmentProductName(f)}</td>
-                        <td style={styles.td}>{fitmentPartNumber(f)}</td>
-                        <td style={styles.td}>{fitmentVehicleLabel(f)}</td>
+                        <td style={styles.td}>{f.itemName || "—"}</td>
+                        <td style={styles.td}>{f.partNumber || "—"}</td>
+                        <td style={styles.td}>{f.vehicleName || "—"}</td>
                         <td style={styles.td}>{f.notes || "—"}</td>
                       </tr>
                     ))}
@@ -984,20 +979,20 @@ export default function ProductFitmentEnterprise() {
               <div style={styles.paginationRow}>
                 <button
                   type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPageSafe === 1}
-                  style={currentPageSafe === 1 ? styles.disabledPageButton : styles.pageButton}
+                  onClick={() => moveFitmentPage(-1)}
+                  disabled={currentPage === 1}
+                  style={currentPage === 1 ? styles.disabledPageButton : styles.pageButton}
                 >
                   Previous
                 </button>
                 <span style={styles.pageInfo}>
-                  Page {currentPageSafe} of {totalPages}
+                  Page {currentPage} of {totalPages}
                 </span>
                 <button
                   type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={currentPageSafe === totalPages}
-                  style={currentPageSafe === totalPages ? styles.disabledPageButton : styles.pageButton}
+                  onClick={() => moveFitmentPage(1)}
+                  disabled={currentPage === totalPages}
+                  style={currentPage === totalPages ? styles.disabledPageButton : styles.pageButton}
                 >
                   Next
                 </button>

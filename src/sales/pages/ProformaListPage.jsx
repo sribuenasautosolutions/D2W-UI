@@ -24,10 +24,10 @@ export default function ProformaListPage() {
   // FND-20: PROFORMA.CREATE is a store permission; Platform Owner/Platform Admin reach does not imply it.
   const canCreateProforma = hasPermission?.("PROFORMA.CREATE") === true;
   // Store RBAC F2: match the backend. Edit and Cancel are PROFORMA.CREATE; Convert needs
-  // PROFORMA.CONVERT and SALES.CREATE (conversion places a sale). The backend re-checks each.
+  // PROFORMA.CONVERT, SALES.CREATE and SALES.VIEW (conversion places a sale). The backend re-checks each.
   const canEditProforma = hasPermission?.("PROFORMA.CREATE") === true;
   const canCancelProforma = canEditProforma;
-  const canConvertProforma = hasPermission?.("PROFORMA.CONVERT") === true && hasPermission?.("SALES.CREATE") === true;
+  const canConvertProforma = ["PROFORMA.CONVERT", "SALES.CREATE", "SALES.VIEW"].every((code) => hasPermission?.(code) === true);
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -188,6 +188,7 @@ export default function ProformaListPage() {
       </label>
       <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
         <option value="ALL">All statuses</option>
+        <option value="DRAFT">Draft</option>
         <option value="SAVED">Open</option>
         <option value="CONVERTED">Converted</option>
         <option value="CANCELLED">Cancelled</option>
@@ -200,7 +201,7 @@ export default function ProformaListPage() {
           <thead><tr><th>Number</th><th>Date</th><th>Party</th><th>Store</th><th>Total</th><th>Status</th><th className="action-heading">Actions</th></tr></thead>
           <tbody>{pagedRecords.map((record) => <tr key={record.id} onClick={() => navigate(`${base}/proforma/${record.id}`)} style={{ cursor: "pointer" }}>
             <td><strong>{displayNumber(record)}</strong></td><td>{displayDate(record)}</td><td>{record.customerName}</td><td>{record.storeName}</td><td>{money(record.netPayable)}</td><td><span className={`proforma-status ${String(record.status).toLowerCase()}`}>{record.status}</span></td>
-            <td className="proforma-actions-cell"><div className="proforma-row-actions"><button className="proforma-kebab" aria-label={`Actions for ${record.proformaNumber}`} aria-expanded={openMenuId === record.id} onClick={(event) => { event.stopPropagation(); setOpenMenuId(openMenuId === record.id ? null : record.id); }}><MoreHorizontal size={19}/></button>{openMenuId === record.id && <div className="proforma-action-menu" onClick={(event) => event.stopPropagation()}><button onClick={() => navigate(`${base}/proforma/${record.id}`)}><FileText size={15}/><span>View invoice</span></button>{record.status === "SAVED" && <>{canEditProforma && <button onClick={() => navigate(`${base}/proforma/${record.id}/edit`)}><Pencil size={15}/><span>Edit proforma</span></button>}{canConvertProforma && <button onClick={() => convert(record.id)}><ArrowRight size={15}/><span>Convert to sale</span></button>}{canCancelProforma && <button className="danger" onClick={() => cancel(record.id)}><Ban size={15}/><span>Cancel proforma</span></button>}</>}</div>}</div></td>
+            <td className="proforma-actions-cell"><div className="proforma-row-actions"><button className="proforma-kebab" aria-label={`Actions for ${record.proformaNumber}`} aria-expanded={openMenuId === record.id} onClick={(event) => { event.stopPropagation(); setOpenMenuId(openMenuId === record.id ? null : record.id); }}><MoreHorizontal size={19}/></button>{openMenuId === record.id && <div className="proforma-action-menu" onClick={(event) => event.stopPropagation()}><button onClick={() => navigate(`${base}/proforma/${record.id}`)}><FileText size={15}/><span>View invoice</span></button>{(record.status === "SAVED" || record.status === "DRAFT") && <>{canEditProforma && <button onClick={() => navigate(`${base}/proforma/${record.id}/edit`)}><Pencil size={15}/><span>Edit proforma</span></button>}{canConvertProforma && <button onClick={() => convert(record.id)}><ArrowRight size={15}/><span>Convert to sale</span></button>}{canCancelProforma && <button className="danger" onClick={() => cancel(record.id)}><Ban size={15}/><span>Cancel proforma</span></button>}</>}</div>}</div></td>
           </tr>)}</tbody>
         </table>
         {visibleRecords.length > 0 && (

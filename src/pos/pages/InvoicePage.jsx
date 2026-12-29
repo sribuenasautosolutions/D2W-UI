@@ -1,11 +1,14 @@
 import { formatDate, formatDateTime } from "../../utils/formatDate";
-import { ProductUnitLabel } from "../../components/ProductUnitFields";
-import { useInvoiceTheme, SaleDocumentSheet } from "../../components/InvoiceThemeSwitch";
+import InvoiceItemsTable from "../../components/InvoiceItemsTable";
+import { invoiceTextSizeClass, SaleDocumentSheet } from "../../components/InvoiceThemeSwitch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Download, Printer } from "lucide-react";
+import { ArrowLeft, Download, Printer, Settings, Wallet } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import api from "../../services/api";
-import { printDisplayedInvoice } from "../utils/printInvoice";
+import { useAuth } from "../../auth/AuthContext";
+import { invoiceStoreBlock } from "../../components/invoiceCompanyDetails";
+import { documentLayout } from "../../components/invoiceLayout";
+import { printInvoicePages, saveInvoicePagesAsPdf } from "../utils/invoicePages";
 import d2wLogo from "../../assets/deals2wheels-logo100.png";
 import "./InvoicePage.css";
 
@@ -47,23 +50,18 @@ const amountInWords = (value) => {
 const text = (value) => value === null || value === undefined || value === "" ? "-" : value;
 const qtyText = (qty, unit) => `${qty} ${unit || "PCS"}`;
 
-const paymentSummary = (payments) => {
+const paymentSummary = (payments, invoice) => {
   const methods = [...new Set((payments || []).map((payment) => payment.paymentMethod).filter(Boolean))];
-  return methods.length ? methods.map((method) => method.replaceAll("_", " ")).join(" + ") : "Not paid";
+  return methods.length ? methods.map((method) => method.replaceAll("_", " ")).join(" + ")
+    // An old paid invoice may have no payment rows; it still has the method stored on it.
+    : invoice.paymentStatus === "PAID" && invoice.paymentMethod && invoice.paymentMethod !== "PENDING"
+      ? String(invoice.paymentMethod).replaceAll("_", " ") : "Not paid";
 };
 
-// Reads the currently logged-in user's name, as stored by LoginPage.jsx
-// (localStorage.setItem("user", JSON.stringify(loginResponse))).
-const loggedInUserName = () => {
-  try {
-    const raw = localStorage.getItem("user");
-    if (!raw) return null;
-    const user = JSON.parse(raw);
-    return user.name || null;
-  } catch {
-    return null;
-  }
-};
+// The people who took the payments of this invoice, oldest payment first. Never the person viewing it.
+// Empty (shown as "-") when nothing is paid or an old payment has no name saved.
+const paymentCollectors = (payments) =>
+  [...new Set((payments || []).map((payment) => String(payment.collectedBy || "").trim()).filter(Boolean))].join(", ");
 
 // Per-item taxable amount: use the value from the API if present,
 // otherwise derive it from rate * qty minus the discount.
@@ -81,6 +79,9 @@ const itemHsn = (item) => item.hsncode ?? item.hsnCode ?? item.hsn_code ?? item.
 const lineGst = (item) => Number(item.totalPrice || 0) - Number(itemTaxable(item) || 0);
 
 // Colour name for the status badge (styles live in InvoicePage.css: .doc-badge--*).
+// The same status the sales list shows: PAID, PARTIALLY_PAID, UNPAID, ...
+const invoiceStatus = (invoice) => invoice.paymentStatus || invoice.orderStatus;
+
 const statusTone = (status) => {
   const s = String(status || "").toUpperCase();
   if (s.includes("CANCEL") || s.includes("VOID")) return "danger";
@@ -129,15 +130,7 @@ const buildInvoiceSaleDoc = ({ invoice, items, payments, collectedBy, totals, ha
     logo: d2wLogo,
     detailsTitle: "Invoice Details",
     invoiceNumber: invoice.invoiceNumber || "",
-    store: {
-      name: text(invoice.storeName),
-      lines: [
-        invoice.storeAddress,
-        [invoice.storePhone && `Phone: ${invoice.storePhone}`, invoice.storeEmail && `Email: ${invoice.storeEmail}`].filter(Boolean).join("  |  "),
-        `GSTIN: ${text(invoice.storeGstno)}`,
-        invoice.storeState && `State: ${invoice.storeState}`,
-      ].filter(Boolean),
-    },
+    store: invoiceStoreBlock(invoice, invoice.companyDetails),
     billTo: {
       name: text(invoice.customerLegalName || invoice.customerName),
       lines: [
@@ -161,8 +154,8 @@ const buildInvoiceSaleDoc = ({ invoice, items, payments, collectedBy, totals, ha
       { label: "Order No.", value: `#${invoice.orderId}` },
       { label: "Order Date", value: date(invoice.orderDate, true) },
       invoice.dueDate && { label: "Due Date", value: date(invoice.dueDate) },
-      { label: "Payment", value: paymentSummary(payments) },
-      { label: "Status", value: invoice.orderStatus ? String(invoice.orderStatus).replaceAll("_", " ") : "-", tone: statusTone(invoice.orderStatus) },
+      { label: "Payment", value: paymentSummary(payments, invoice) },
+      { label: "Status", value: invoiceStatus(invoice) ? String(invoiceStatus(invoice)).replaceAll("_", " ") : "-", tone: statusTone(invoiceStatus(invoice)) },
       { label: "Collected By", value: text(collectedBy) },
     ].filter(Boolean),
     showDiscount: hasDiscount,
@@ -174,7 +167,9 @@ const buildInvoiceSaleDoc = ({ invoice, items, payments, collectedBy, totals, ha
       partNo: item.partNumber,
       hsn: itemHsn(item),
       brand: item.brandName,
+      batchNo: item.batchNumber,
       qty: qtyText(text(item.quantity), item.stockUnit),
+      qtyOnly: text(item.quantity),
       mrp: item.mrp ?? item.sellingPrice,
       rate: item.sellingPrice,
       discountAmount: Number(item.discountAmount || 0),
@@ -184,7 +179,7 @@ const buildInvoiceSaleDoc = ({ invoice, items, payments, collectedBy, totals, ha
       gstPct: Number(item.gstPercentage || 0),
       amount: item.totalPrice,
     })),
-    totals: { qty: totals.qty, discount: totals.discount, taxable: totals.taxable, gst: sum(lineGst), amount: totals.amount },
+    totals: { qty: totals.qty, qtyOnly: totals.qtyOnly, discount: totals.discount, taxable: totals.taxable, gst: sum(lineGst), amount: totals.amount },
     payments: payments.map((payment, index) => ({
       key: payment.id || index,
       label: `${date(payment.paymentDate)} - ${String(text(payment.paymentMethod)).replaceAll("_", " ")}`,
@@ -221,25 +216,24 @@ const buildInvoiceSaleDoc = ({ invoice, items, payments, collectedBy, totals, ha
 };
 
 /* ------------------------------------------------------------------ */
-/* 4. Table column widths (percent). Each array adds up to 100.        */
+/* 4. The page                                                         */
 /* ------------------------------------------------------------------ */
-// HSN is folded into the Item Description cell rather than given its own column.
-const COLUMN_WIDTHS_WITH_DISCOUNT = [4, 23, 13, 5, 8, 8, 10, 8, 9, 12];
-const COLUMN_WIDTHS_NO_DISCOUNT = [5, 30, 11, 6, 10, 10, 10, 8, 10];
+const COPY_LABEL = "Original for recipient";
 
-/* ------------------------------------------------------------------ */
-/* 5. The page                                                         */
-/* ------------------------------------------------------------------ */
 export default function InvoicePage({ orderIdOverride, embedded = false }) {
   const { orderId: routeOrderId } = useParams();
   const orderId = orderIdOverride || routeOrderId;
   const navigate = useNavigate();
   const location = useLocation();
-  const { themeKey } = useInvoiceTheme();
+  const { hasPermission } = useAuth();
   const printedOrder = useRef(null);
   const invoiceSheet = useRef(null);
   const printInProgress = useRef(false);
   const [invoice, setInvoice] = useState(null);
+  // The layout of the invoice's own store, whichever store is selected.
+  const settings = useMemo(() => documentLayout(invoice?.invoiceLayout), [invoice]);
+  const { themeKey } = settings;
+  const sheetClass = settings.orientation === "landscape" ? "invoice-sheet vy-sheet--landscape" : "invoice-sheet";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pdfError, setPdfError] = useState("");
@@ -285,14 +279,13 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
     printInProgress.current = true;
     setPdfLoading(true);
     setPdfError("");
-    const copies = ["Original for recipient"];
-    try { await printDisplayedInvoice(invoiceSheet.current, copies); }
+    try { await printInvoicePages(invoiceSheet.current, COPY_LABEL, settings); }
     catch (error) { setPdfError(error.message || "Unable to print invoice. Please retry."); }
     finally {
       printInProgress.current = false;
       setPdfLoading(false);
     }
-  }, []);
+  }, [settings]);
 
   useEffect(() => {
     if (!location.state?.autoPrint || loading || error || !invoice
@@ -313,15 +306,13 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
 
   const items = useMemo(() => invoice?.items || [], [invoice]);
   const payments = useMemo(() => invoice?.payments || [], [invoice]);
-  const collectedBy = useMemo(() => invoice?.collectedByName || loggedInUserName(), [invoice]);
+  const collectedBy = useMemo(() => paymentCollectors(payments), [payments]);
 
   // Only show the Discount column if at least one line item actually has a discount.
   const hasDiscount = useMemo(
     () => items.some((item) => Number(item.discountAmount || 0) > 0),
     [items]
   );
-  const colWidths = hasDiscount ? COLUMN_WIDTHS_WITH_DISCOUNT : COLUMN_WIDTHS_NO_DISCOUNT;
-  const columnCount = colWidths.length;
 
   // Totals row under the items table.
   const totals = useMemo(() => {
@@ -329,6 +320,7 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
     const sum = (fn) => items.reduce((total, item) => total + Number(fn(item) || 0), 0);
     return {
       qty: units.size === 1 ? qtyText(sum((item) => item.quantity), [...units][0]) : "",
+      qtyOnly: units.size === 1 ? sum((item) => item.quantity) : "",
       discount: sum((item) => item.discountAmount),
       taxable: sum(itemTaxable),
       amount: sum((item) => item.totalPrice),
@@ -336,32 +328,20 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
   }, [items]);
 
   const handleSavePdf = useCallback(async () => {
-    if (!orderId || printInProgress.current) return;
+    if (!invoiceSheet.current || printInProgress.current) return;
     printInProgress.current = true;
     setPdfLoading(true);
     setPdfError("");
     try {
-      const response = await api.get(`/orders/${orderId}/pdf`, {
-        params: { duplicate: false },
-        responseType: "blob",
-        timeout: 20000,
-      });
-      const blobUrl = window.URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
-      const link = document.createElement("a");
-      link.href = blobUrl;
       const safeName = String(invoice?.invoiceNumber || `INV-${orderId}`).replace(/[^A-Za-z0-9._-]/g, "_");
-      link.download = `${safeName}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(blobUrl);
+      await saveInvoicePagesAsPdf(invoiceSheet.current, COPY_LABEL, `${safeName}.pdf`, settings);
     } catch (error) {
-      setPdfError(error.response?.data?.message || error.message || "Unable to download PDF. Please retry.");
+      setPdfError(error.message || "Unable to download PDF. Please retry.");
     } finally {
       printInProgress.current = false;
       setPdfLoading(false);
     }
-  }, [orderId, invoice?.invoiceNumber]);
+  }, [orderId, invoice?.invoiceNumber, settings]);
 
   useEffect(() => {
     if (loading || !invoice || new URLSearchParams(location.search).get("download") !== "1"
@@ -377,6 +357,19 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
   if (loading) return <div className="invoice-state">Loading invoice...</div>;
   if (error || !invoice) return <div className="invoice-state invoice-state--error"><div>{error || "Invoice not found."}<br /><button className="invoice-button" onClick={loadInvoice}>Retry</button></div></div>;
 
+  // The settings page opens from the store and owner invoice pages, not from the POS or a pop-up invoice.
+  const workspace = location.pathname.match(/^\/(owner|store)\//)?.[1];
+  const settingsPath = !embedded && workspace ? `/${workspace}/sales/invoice-settings` : "";
+
+  const canCollect = !embedded && workspace && hasPermission?.("SALES.PAYMENT")
+    && ["UNPAID", "PARTIALLY_PAID"].includes(invoice.paymentStatus);
+
+  const billingAddress = String(invoice.billingAddress || invoice.customerAddress || "").trim();
+  const shipTo = String(invoice.shippingAddress || "").trim();
+  const shippingAddress = settings.showShipTo !== false && shipTo.toLowerCase() !== billingAddress.toLowerCase() ? shipTo : "";
+
+  const saleDoc = buildInvoiceSaleDoc({ invoice, items, payments, collectedBy, totals, hasDiscount });
+
   return <main className="invoice-page">
     <nav className="invoice-toolbar" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
       {!embedded ? (
@@ -385,6 +378,12 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
         </button>
       ) : <div />}
       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        {canCollect && <button className="invoice-button" onClick={() => navigate(`/${workspace}/sales/payment/${orderId}`)}>
+          <Wallet size={16} /> Collect Payment
+        </button>}
+        {settingsPath && <button className="invoice-button invoice-button--quiet" onClick={() => navigate(settingsPath, { state: { fromInvoice: true } })}>
+          <Settings size={16} /> Settings
+        </button>}
         <button className="invoice-button invoice-button--quiet" disabled={pdfLoading} onClick={handlePrint}>
           <Printer size={16} /> {pdfLoading ? "Preparing…" : "Print"}
         </button>
@@ -397,12 +396,13 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
     {pdfError && <div className="invoice-pdf-error" role="alert">{pdfError}</div>}
 
     {(themeKey === "sale" || themeKey === "landscape" || themeKey === "charcoal") && <SaleDocumentSheet
-      className={themeKey === "landscape" ? "invoice-sheet vy-sheet--landscape" : "invoice-sheet"}
+      className={sheetClass}
       id="invoice-export-sheet"
       sheetRef={invoiceSheet}
+      settings={settings}
       doc={{
-        ...buildInvoiceSaleDoc({ invoice, items, payments, collectedBy, totals, hasDiscount }),
-        landscape: themeKey === "landscape",
+        ...saleDoc,
+        landscape: settings.orientation === "landscape",
         charcoal: themeKey === "charcoal"
       }}
     />}
@@ -410,34 +410,31 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
       className="invoice-sheet"
       id="invoice-export-sheet"
       sheetRef={invoiceSheet}
-      doc={buildInvoiceSaleDoc({ invoice, items, payments, collectedBy, totals, hasDiscount })}
+      doc={saleDoc}
     />}
 
-    {(themeKey === "navy" || themeKey === "soft") && <article className="invoice-sheet" id="invoice-export-sheet" ref={invoiceSheet} data-template={themeKey}>
+    {(themeKey === "navy" || themeKey === "soft") && <article className={`${sheetClass}${invoiceTextSizeClass(settings)}`} id="invoice-export-sheet" ref={invoiceSheet} data-template={themeKey}>
       <table className="invoice-page-container">
         <thead>
           <tr>
             <td>
               <header className="invoice-header">
                 <div className="invoice-store-copy">
-                  <h1>{text(invoice.storeName)}</h1>
-                  {invoice.storeAddress && <p>{text(invoice.storeAddress)}</p>}
-                  <p>{invoice.storePhone && `Phone: ${invoice.storePhone}`}{invoice.storePhone && invoice.storeEmail && "  |  "}{invoice.storeEmail && `Email: ${invoice.storeEmail}`}</p>
-                  <p className="invoice-gstin"><span>GSTIN:</span> {text(invoice.storeGstno)}</p>
-                  {invoice.storeState && <p><span>State:</span> {text(invoice.storeState)}</p>}
+                  {!saleDoc.store.hideName && <h1>{saleDoc.store.name}</h1>}
+                  {saleDoc.store.lines.map((line) => <p key={line}>{line}</p>)}
                 </div>
-                <img className="invoice-brand-logo" src={d2wLogo} alt="Deals2Wheels" />
+                {settings.showLogo !== false && <img className="invoice-brand-logo" src={d2wLogo} alt="Deals2Wheels" />}
               </header>
               </td></tr></thead><tbody><tr><td>
               <div className="invoice-titlebox">
                 <h2 className="invoice-title">TAX INVOICE</h2>
               </div>
-              <section className={`invoice-party-grid ${Boolean(invoice.shippingAddress && String(invoice.shippingAddress).trim() && String(invoice.shippingAddress).trim().toLowerCase() !== String(invoice.billingAddress || invoice.customerAddress || "").trim().toLowerCase()) ? "invoice-party-grid--three" : "invoice-party-grid--two"}`}>
+              <section className={`invoice-party-grid ${shippingAddress ? "invoice-party-grid--three" : "invoice-party-grid--two"}`}>
         <div className="invoice-party">
           <h3>BILL TO</h3>
           <strong className="invoice-customer-name">{text(invoice.customerLegalName || invoice.customerName)}</strong>
           {invoice.customerLegalName && invoice.customerName && invoice.customerLegalName.trim().toLowerCase() !== invoice.customerName.trim().toLowerCase() && (
-            <p className="invoice-customer-trade-name" style={{ fontSize: "12px", color: "#64748b", margin: "2px 0 4px" }}>
+            <p className="invoice-customer-trade-name" style={{ fontSize: "calc(12px * var(--doc-scale, 1))", color: "#64748b", margin: "2px 0 4px" }}>
               Trade Name: {text(invoice.customerName)}
             </p>
           )}
@@ -449,76 +446,30 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
             <p>Billing Address: {text(invoice.billingAddress || invoice.customerAddress)}</p>
             {invoice.customerEmail && <p>Email: {invoice.customerEmail}</p>}
           </>}
+          {invoice.saleType !== "B2B" && billingAddress && <p>Billing Address: {billingAddress}</p>}
         </div>
+        {shippingAddress && <div className="invoice-party">
+          <h3>SHIP TO</h3>
+          <p>{shippingAddress}</p>
+        </div>}
         <div className="invoice-meta">
           <h3>INVOICE DETAILS</h3>
           <InfoLine label="Invoice No." value={invoice.invoiceNumber} />
           <InfoLine label="Invoice Date" value={date(invoice.orderDate)} />
           <InfoLine label="Order No." value={`#${invoice.orderId}`} />
-          <InfoLine label="Payment" value={paymentSummary(payments)} />
-          <StatusLine label="Status" value={invoice.orderStatus} />
+          <InfoLine label="Payment" value={paymentSummary(payments, invoice)} />
+          <StatusLine label="Status" value={invoiceStatus(invoice)} />
           <InfoLine label="Collected By" value={collectedBy} />
         </div>
       </section>
 
       <section className="invoice-items-wrap">
-        <table className="invoice-items">
-          <colgroup>
-            {colWidths.map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}
-          </colgroup>
-          <thead>
-            <tr>
-              <th>Sl No</th>
-              <th>Item Description</th>
-              <th>Brand</th>
-              <th className="invoice-num">Qty</th>
-              <th className="invoice-num">MRP</th>
-              <th className="invoice-num">Rate</th>
-              {hasDiscount && <th className="invoice-num">Discount</th>}
-              <th className="invoice-num">Taxable</th>
-              <th className="invoice-num">GST %</th>
-              <th className="invoice-num">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item, index) => <tr key={`${item.batchId || "item"}-${index}`}>
-              <td>{index + 1}</td>
-              <td>
-                <strong>{text(item.itemName || item.productName)}</strong>
-                {item.stockUnit && item.stockUnit !== "PCS" && <ProductUnitLabel product={item} />}
-                <small className="invoice-partno"><span>Part No: {text(item.partNumber)}</span><span>HSN: {text(itemHsn(item))}</span></small>
-              </td>
-              <td>{text(item.brandName)}</td>
-              <td className="invoice-num">{qtyText(text(item.quantity), item.stockUnit)}</td>
-              <td className="invoice-num">{money(item.mrp ?? item.sellingPrice)}</td>
-              <td className="invoice-num">{money(item.sellingPrice)}</td>
-              {hasDiscount && (
-                <td className="invoice-num">{Number(item.discountAmount || 0) > 0
-                  ? <><span>{money(item.discountAmount)}</span><small className="invoice-sub">({Number(item.discountPercentage || 0)}%)</small></>
-                  : "-"}</td>
-              )}
-              <td className="invoice-num">{money(itemTaxable(item))}</td>
-              <td className="invoice-num">{Number(item.gstPercentage || 0)}%</td>
-              <td className="invoice-num"><strong>{money(item.totalPrice)}</strong></td>
-            </tr>)}
-            {!items.length && <tr><td colSpan={columnCount} className="invoice-empty">No invoice items found.</td></tr>}
-          </tbody>
-          {items.length > 0 && <tfoot>
-            <tr>
-              <td></td><td>Total</td><td></td>
-              <td className="invoice-num">{totals.qty}</td><td></td><td></td>
-              {hasDiscount && <td className="invoice-num">{money(totals.discount)}</td>}
-              <td className="invoice-num">{money(totals.taxable)}</td><td></td>
-              <td className="invoice-num">{money(totals.amount)}</td>
-            </tr>
-          </tfoot>}
-        </table>
-        <div className="invoice-items-count">Total Items: {items.length}</div>
+        <InvoiceItemsTable bordered items={saleDoc.items} totals={saleDoc.totals} hasDiscount={hasDiscount} settings={settings} />
       </section>
 
       <section className="invoice-summary-grid">
         <div className="invoice-lower-left">
-          {payments.length > 0 && <div className="invoice-payment-block">
+          {payments.length > 0 && settings.showPayments !== false && <div className="invoice-payment-block">
             <h3>PAYMENT DETAILS</h3>
             {payments.map((payment, index) => <div className="invoice-payment-row" key={payment.id || index}>
               <span>{date(payment.paymentDate)} - {text(payment.paymentMethod)?.replaceAll?.("_", " ") || "-"}</span>
@@ -526,8 +477,8 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
               {payment.transactionNumber && <small>{payment.transactionNumber}</small>}
             </div>)}
           </div>}
-          <div className="invoice-words"><h3>AMOUNT IN WORDS</h3><p>{amountInWords(invoice.totalAmount)}</p></div>
-          <div className="invoice-terms"><h3>TERMS &amp; CONDITIONS</h3><ol><li>Returns and exchanges are subject to store approval.</li><li>Warranty is subject to the manufacturer or brand policy.</li><li>Disputes are subject to the store's local jurisdiction.</li></ol></div>
+          {settings.showAmountInWords !== false && <div className="invoice-words"><h3>AMOUNT IN WORDS</h3><p>{amountInWords(invoice.totalAmount)}</p></div>}
+          {settings.showTerms !== false && <div className="invoice-terms"><h3>TERMS &amp; CONDITIONS</h3><ol><li>Returns and exchanges are subject to store approval.</li><li>Warranty is subject to the manufacturer or brand policy.</li><li>Disputes are subject to the store's local jurisdiction.</li></ol></div>}
         </div>
         <div className="invoice-totals">
           <h3>BILL SUMMARY</h3>
@@ -547,7 +498,7 @@ export default function InvoicePage({ orderIdOverride, embedded = false }) {
       </section>
 
       <footer className="invoice-footer">
-        <div><span>Customer Signature</span></div>
+        <div style={settings.showCustomerSignature === false ? { visibility: "hidden" } : undefined}><span>Customer Signature</span></div>
         <div><span>Authorized Signatory</span></div>
       </footer>
             </td>

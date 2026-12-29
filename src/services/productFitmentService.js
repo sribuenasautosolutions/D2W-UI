@@ -148,9 +148,12 @@ export async function saveFitment(
    Existing Fitments
 =========================================== */
 
-export async function getFitments() {
+// One page of the list, newest first: { content, totalElements, totalPages, number, size }. Pages start at 0.
+export async function getFitmentPage(page, size, search) {
   try {
-    const response = await api.get("/product-fitments");
+    const response = await api.get("/product-fitments/page", {
+      params: { page, size, search },
+    });
 
     return response.data;
   } catch (error) {

@@ -1,39 +1,50 @@
 // Each cart item is one displayed row. Batch allocation remains a stock concern.
-export function saleCalculationRows(items, calculation, isInvoiceEdit = false) {
+const isRealInventoryItem = (item) =>
+    Boolean(item?.inventoryId) &&
+    !String(item.inventoryId).startsWith("row-") &&
+    !String(item.inventoryId).startsWith("item-");
+
+const hasPositiveQtyAndPrice = (item) =>
+    Number(item?.quantity) > 0 && Number(item?.sellingPrice) > 0;
+
+/** A row sent to the proforma calculation. Saved and typed rows have no stock record. */
+export const isProformaLine = (item) =>
+    Boolean(item?.partNumber?.trim() || item?.itemName?.trim() ||
+        Number(item?.sellingPrice) > 0 || Number(item?.mrp) > 0) &&
+    Number(item?.quantity) > 0;
+
+export function saleCalculationRows(items, calculation, isInvoiceEdit = false, isProforma = false) {
     const lines = calculation?.items || [];
     const used = new Set();
-    const activeIndices = items
+
+    const isSent = isProforma ? isProformaLine : isRealInventoryItem;
+
+    // Matches the exact filtering used by buildCalculationRequest / buildAmendmentRequest /
+    // buildProformaCalculationRequest
+    // in NewSalePage.jsx so requestIdx always equals the backend's requestLineIndex.
+    const requestIndices = items
         .map((it, idx) => ({ it, idx }))
-        .filter(({ it }) =>
-            it.inventoryId &&
-            !String(it.inventoryId).startsWith("row-") &&
-            !String(it.inventoryId).startsWith("item-") &&
-            Number(it.quantity) > 0 &&
-            Number(it.sellingPrice) > 0
-        )
+        .filter(({ it }) => isSent(it) && (!isInvoiceEdit || hasPositiveQtyAndPrice(it)))
         .map(({ idx }) => idx);
 
     return items.map((item, itemIndex) => {
-        if (
-            !item.inventoryId ||
-            String(item.inventoryId).startsWith("row-") ||
-            String(item.inventoryId).startsWith("item-") ||
-            Number(item.quantity) <= 0 ||
-            Number(item.sellingPrice) <= 0
-        ) {
+        if (!isSent(item) || !hasPositiveQtyAndPrice(item)) {
             return { item, itemIndex, line: null };
         }
         const allocations = [];
         let quantity = 0;
-        const requestIdx = activeIndices.indexOf(itemIndex);
+        const requestIdx = requestIndices.indexOf(itemIndex);
         for (let index = 0; index < lines.length; index++) {
             const line = lines[index];
             if (used.has(index)) continue;
-            const matches = isInvoiceEdit ? index === itemIndex
-                : line.requestLineIndex != null ? line.requestLineIndex === itemIndex
-                : (line.inventoryId != null && item.inventoryId != null && !String(item.inventoryId).startsWith("row-") && !String(item.inventoryId).startsWith("item-") && !String(item.inventoryId).startsWith("manual-"))
-                    ? String(line.inventoryId) === String(item.inventoryId) && (item.batchId == null || String(line.batchId) === String(item.batchId))
-                    : index === itemIndex;
+            const matches = isInvoiceEdit
+                ? (requestIdx !== -1 && index === requestIdx)
+                : line.requestLineIndex != null
+                    ? (requestIdx !== -1 && line.requestLineIndex === requestIdx)
+                    : (!isProforma && line.inventoryId != null && !String(item.inventoryId).startsWith("manual-"))
+                        ? String(line.inventoryId) === String(item.inventoryId)
+                            && (item.batchId == null || String(line.batchId) === String(item.batchId))
+                        : (requestIdx !== -1 && index === requestIdx);
             if (!matches) continue;
             used.add(index);
             allocations.push(line);

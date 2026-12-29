@@ -25,6 +25,7 @@ const EMPTY_CUSTOMER = {
     customerType: "WALK_IN",
     gstRegistrationType: "UNREGISTERED",
     gstin: "",
+    legalName: "",
 };
 
 const EMPTY_SALESPERSON = {
@@ -413,6 +414,10 @@ function LeadCreateForm({
             toast.error("A valid 15-character GSTIN is required.");
             return;
         }
+        if (requiresGst && !customerForm.legalName.trim()) {
+            toast.error("Legal name is required for registered customers.");
+            return;
+        }
 
         const payload = {
             customerName: name,
@@ -423,6 +428,7 @@ function LeadCreateForm({
                     ? "UNREGISTERED"
                     : customerForm.gstRegistrationType,
             gstin: requiresGst ? customerForm.gstin.trim().toUpperCase() : null,
+            legalName: requiresGst ? customerForm.legalName.trim() : null,
             storeId: Number(selectedStoreId),
         };
 
@@ -1034,6 +1040,18 @@ function LeadCreateForm({
                                                     )
                                                 }
                                                 placeholder="15-character GSTIN"
+                                                className="lead-input"
+                                            />
+                                            <label className="lead-label">
+                                                Legal Name <span className="lead-req">*</span>
+                                            </label>
+                                            <input
+                                                value={customerForm.legalName}
+                                                maxLength={200}
+                                                onChange={(event) =>
+                                                    handleCustomerFormChange("legalName", event.target.value)
+                                                }
+                                                aria-label="Legal Name"
                                                 className="lead-input"
                                             />
                                         </div>

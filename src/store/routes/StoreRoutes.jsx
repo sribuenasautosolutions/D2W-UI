@@ -34,6 +34,10 @@ const InvoicePage = lazy(
   () => import("../../pos/pages/InvoicePage")
 );
 
+const InvoiceTemplateSettings = lazy(
+  () => import("../../owner/components/settings/InvoiceTemplateSettings")
+);
+
 const SalesPage = lazy(
   () => import("../../sales/pages/SalesPage")
 );
@@ -273,6 +277,17 @@ function StoreRoutes() {
         />
 
         <Route
+          path="/sales/proforma/import-items"
+          element={
+            <ProtectedRoute requiredPermissions={["PROFORMA.CREATE"]}>
+              <DashboardLayout>
+                <SaleBulkUploadPage documentMode="PROFORMA" />
+              </DashboardLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
           path="/sales/proforma/:id/edit"
           element={
             <ProtectedRoute requiredPermissions={["PROFORMA.CREATE"]}>
@@ -295,6 +310,17 @@ function StoreRoutes() {
           element={
             <ProtectedRoute requiredPermissions={["SALES.VIEW"]}>
               <InvoicePage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/sales/invoice-settings"
+          element={
+            <ProtectedRoute requiredPermissions={["SALES.VIEW", "INVOICE_SETTINGS.MANAGE", "ORG_STORES.UPDATE"]}>
+              <DashboardLayout>
+                <InvoiceTemplateSettings />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />

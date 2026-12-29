@@ -1,6 +1,7 @@
 import { formatDate } from "../../utils/formatDate";
 import { ProductUnitLabel } from "../../components/ProductUnitFields";
-import { useInvoiceTheme, SaleDocumentSheet } from "../../components/InvoiceThemeSwitch";
+import { SaleDocumentSheet } from "../../components/InvoiceThemeSwitch";
+import { documentLayout } from "../../components/invoiceLayout";
 import { printCleanDocument } from "../../utils/cleanPrint";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -44,12 +45,13 @@ const qtyText = (qty, unit) => `${qty} ${unit || "PCS"}`;
 /* ------------------------------------------------------------------ */
 /* 2. Data for the "Sale" layout (drawn by SaleDocumentSheet)          */
 /* ------------------------------------------------------------------ */
-const buildProformaSaleDoc = ({ record, items, maskPartNos, showDiscount, totalMrp, totalItemDiscount, grandTotal }) => {
+const buildProformaSaleDoc = ({ record, items, maskPartNos, showDiscount, totalMrp, totalItemDiscount, grandTotal, advanceRows }) => {
   const gstin = String(record.customerGstin || "").trim();
   const gstType = String(record.customerGstRegistrationType || "").trim();
   const hasCustomerGst = Boolean(gstin) && !/^unregistered/i.test(gstin) && !/^unregistered/i.test(gstType);
 
   return {
+    pageSpace: true,
     tableVariant: "proforma", // keeps the proforma's own columns inside the Sale layout
     title: "Proforma Invoice",
     notice: "NOT A TAX INVOICE",
@@ -119,6 +121,7 @@ const buildProformaSaleDoc = ({ record, items, maskPartNos, showDiscount, totalM
       Number(record.igstAmount || 0) > 0 && { label: "IGST", value: record.igstAmount },
       { label: "Round Off", value: record.roundOffAmount },
       { label: "Grand Total", value: grandTotal, bar: true },
+      ...advanceRows,
     ].filter(Boolean),
     customerSignature: false,
     footerNote: "",
@@ -133,11 +136,10 @@ export default function ProformaViewPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const base = location.pathname.startsWith("/owner/") ? "/owner/sales" : "/store/sales";
-  // Store RBAC F2: Edit needs PROFORMA.CREATE; Convert needs PROFORMA.CONVERT and SALES.CREATE.
+  // Store RBAC F2: Edit needs PROFORMA.CREATE; Convert needs PROFORMA.CONVERT, SALES.CREATE and SALES.VIEW.
   const { hasPermission } = useAuth();
   const canEditProforma = hasPermission?.("PROFORMA.CREATE") === true;
-  const canConvertProforma = hasPermission?.("PROFORMA.CONVERT") === true && hasPermission?.("SALES.CREATE") === true;
-  const { themeKey } = useInvoiceTheme();
+  const canConvertProforma = ["PROFORMA.CONVERT", "SALES.CREATE", "SALES.VIEW"].every((code) => hasPermission?.(code) === true);
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -152,6 +154,10 @@ export default function ProformaViewPage() {
   if (loading) return <div className="proforma-page"><div className="proforma-empty">Loading invoice…</div></div>;
   if (!record) return <div className="proforma-page"><div className="proforma-empty">{error}</div></div>;
 
+  // The layout of the proforma's own store, whichever store is selected.
+  const settings = documentLayout(record.invoiceLayout);
+  const { themeKey } = settings;
+
   const convert = async () => {
     try { navigate(`${base}/new`, { state: { proforma: await loadProformaSaleSource(record) } }); }
     catch (requestError) { alert(requestError?.response?.data?.message || "Unable to open this proforma for conversion."); }
@@ -160,12 +166,21 @@ export default function ProformaViewPage() {
   const gstin = String(record.customerGstin || "").trim();
   const gstType = String(record.customerGstRegistrationType || "").trim();
   const hasCustomerGst = Boolean(gstin) && !/^unregistered/i.test(gstin) && !/^unregistered/i.test(gstType);
-  const showDiscount = items.some((item) => Number(item.discountPercentage || 0) > 0 || Number(item.discountAmount || 0) > 0);
+  const showDiscount = settings.showDiscountCol && items.some((item) => Number(item.discountPercentage || 0) > 0 || Number(item.discountAmount || 0) > 0);
   const colWidths = showDiscount ? COLUMN_WIDTHS_WITH_DISCOUNT : COLUMN_WIDTHS_NO_DISCOUNT;
 
   const totalMrp = items.reduce((sum, item) => sum + Number(item.mrp || 0) * Number(item.quantity || 0), 0);
   const totalItemDiscount = items.reduce((sum, item) => sum + Number(item.discountAmount || 0), 0);
   const grandTotal = Number(record.netPayable || 0);
+  // Saved and draft proformas can still be edited or converted.
+  const isOpen = record.status === "SAVED" || record.status === "DRAFT";
+  const advance = Number(record.advanceAmount || 0);
+  const advanceNote = [record.paymentMethod, record.paymentMethod !== "CASH" && record.paymentReference && `Ref ${record.paymentReference}`].filter(Boolean).join(", ");
+  // After conversion the balance is on the sale, so it is not shown here.
+  const advanceRows = advance > 0 ? [
+    { label: advanceNote ? `Advance Paid (${advanceNote})` : "Advance Paid", value: advance },
+    isOpen && { label: "Balance Due", value: Number(record.balanceDue || 0), strong: true },
+  ].filter(Boolean) : [];
 
   return <div className="proforma-invoice-page">
     <header className="proforma-view-header">
@@ -179,15 +194,16 @@ export default function ProformaViewPage() {
           Mask part numbers
         </label>
         <button className="quiet" onClick={() => printCleanDocument()}><Printer size={15}/> PDF / Print</button>
-        {canEditProforma && record.status === "SAVED" && <button className="quiet" onClick={() => navigate(`${base}/proforma/${record.id}/edit`)}><Pencil size={15}/> Edit</button>}
-        {canConvertProforma && record.status === "SAVED" && <button onClick={convert}>Convert to Sale</button>}
+        {canEditProforma && isOpen && <button className="quiet" onClick={() => navigate(`${base}/proforma/${record.id}/edit`)}><Pencil size={15}/> Edit</button>}
+        {canConvertProforma && isOpen && <button onClick={convert}>Convert to Sale</button>}
       </div>
     </header>
 
     {(themeKey === "sale" || themeKey === "landscape" || themeKey === "charcoal") && <SaleDocumentSheet
       className={themeKey === "landscape" ? "proforma-invoice-sheet vy-sheet--landscape" : "proforma-invoice-sheet"}
+      settings={settings}
       doc={{
-        ...buildProformaSaleDoc({ record, items, maskPartNos, showDiscount, totalMrp, totalItemDiscount, grandTotal }),
+        ...buildProformaSaleDoc({ record, items, maskPartNos, showDiscount, totalMrp, totalItemDiscount, grandTotal, advanceRows }),
         landscape: themeKey === "landscape",
         charcoal: themeKey === "charcoal",
       }}
@@ -200,7 +216,7 @@ export default function ProformaViewPage() {
             <td>
               <header className="proforma-letterhead">
                 <div className="proforma-brand">
-                  <img className="proforma-brand-logo" src={d2wLogo} alt="Deals2Wheels"/>
+                  {settings.showLogo && <img className="proforma-brand-logo" src={d2wLogo} alt="Deals2Wheels"/>}
                   <div className="proforma-entity">
                     <strong>{record.storeName}</strong>
                     <span><MapPin size={12}/>{record.storeAddress || "Address not available"}</span>
@@ -294,6 +310,7 @@ export default function ProformaViewPage() {
           {Number(record.igstAmount || 0) > 0 && <div><span>IGST</span><strong>{money(record.igstAmount)}</strong></div>}
           <div><span>Round Off</span><strong>{money(record.roundOffAmount)}</strong></div>
           <div className="grand-total"><span>GRAND TOTAL</span><strong>{money(grandTotal)}</strong></div>
+          {advanceRows.map((row) => <div key={row.label}><span>{row.label}</span><strong>{money(row.value)}</strong></div>)}
         </div>
       </section>
 
@@ -301,6 +318,7 @@ export default function ProformaViewPage() {
             </td>
           </tr>
         </tbody>
+        <tfoot className="proforma-page-space" aria-hidden="true"><tr><td /></tr></tfoot>
       </table>
     </article>}
   </div>;

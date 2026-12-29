@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ProductUnitLabel } from "./ProductUnitFields";
+import InvoiceItemsTable from "./InvoiceItemsTable";
+import { DEFAULT_COLUMN_SETTINGS } from "./invoiceColumns";
 import "./InvoiceThemeSwitch.css";
 
 // To add a theme: add an entry here and a matching [data-template="<key>"]
@@ -27,12 +29,12 @@ export const DEFAULT_PRINT_SETTINGS = {
   textSize: "medium",
   showLogo: true,
   showShipTo: true,
-  showDiscountCol: true,
   showPayments: true,
   showAmountInWords: true,
   showTerms: true,
   showCustomerSignature: true,
   showFooterNote: true,
+  ...DEFAULT_COLUMN_SETTINGS, // item table columns, sales invoices only (showDiscountCol also covers proforma and vendor bills)
 };
 
 const readTheme = () => {
@@ -59,6 +61,7 @@ export const readPrintSettings = () => {
     const themeKey = isValid(parsed?.themeKey) ? parsed.themeKey : fallbackTheme;
     return {
       ...DEFAULT_PRINT_SETTINGS,
+      orientation: themeKey === "landscape" ? "landscape" : "portrait",
       ...parsed,
       themeKey,
     };
@@ -66,6 +69,9 @@ export const readPrintSettings = () => {
     return { ...DEFAULT_PRINT_SETTINGS, themeKey: fallbackTheme };
   }
 };
+
+export const invoiceTextSizeClass = ({ textSize }) =>
+  textSize === "small" ? " vy-sheet--text-sm" : textSize === "large" ? " vy-sheet--text-lg" : "";
 
 export function usePrintSettings() {
   const [settings, setSettings] = useState(readPrintSettings);
@@ -161,14 +167,15 @@ export default function InvoiceThemeSwitch({ themeKey, onChange, themes = INVOIC
 //
 // doc = {
 //   title, notice, logo, detailsTitle,
-//   store: { name, lines: [string] },
+//   pageSpace?,                                  // proforma: empty footer repeated on each printed page
+//   store: { name, hideName?, lines: [string] },
 //   billTo: { name, lines: [string] },
 //   shipTo: { lines: [string] },
 //   details: [{ label, value, tone? }],          // tone => status badge
 //   showDiscount,
-//   items: [{ key, raw, name, showUnit, partNo, hsn, brand, qty, mrp, rate,
+//   items: [{ key, raw, name, showUnit, partNo, hsn, brand, batchNo?, qty, qtyOnly?, mrp, rate,
 //             discountAmount, discountPct, taxable, gst, gstPct, amount, extras? }],
-//   totals: { qty, discount, taxable, gst, amount },
+//   totals: { qty, qtyOnly?, discount, taxable, gst, amount },
 //   payments: [{ key, label, amount, ref }],
 //   description, words, dueDate, terms: [string], bank: [string],
 //   summary: [{ label, value, subtract?, strong?, bar? }],
@@ -180,9 +187,7 @@ const saleDash = (value) => value === null || value === undefined || value === "
 const SALE_RUPEE = "\u20B9";
 
 // Column widths (percent). Each array adds up to 100.
-// Tax invoice: #, Item Description, Brand, Qty, MRP, Rate, [Discount], Taxable, GST, Amount
-const SALE_WIDTHS_WITH_DISCOUNT = [5, 21, 10, 6, 9, 9, 11, 9, 10, 10];
-const SALE_WIDTHS_NO_DISCOUNT = [5, 28, 11, 6, 10, 10, 10, 10, 10];
+// The tax invoice table and its widths are in InvoiceItemsTable.jsx and invoiceColumns.js.
 // Proforma: S.No, Part Details, Brand, HSN, Qty, Rate, MRP, [Discount], GST, Amount
 const SALE_WIDTHS_PROFORMA_WITH_DISCOUNT = [4, 24, 10, 8, 6, 10, 10, 9, 8, 11];
 const SALE_WIDTHS_PROFORMA_NO_DISCOUNT = [4, 29, 11, 9, 7, 11, 11, 8, 10];
@@ -194,12 +199,10 @@ export function SaleDocumentSheet({ doc, className = "", id, sheetRef, settings:
   const isLandscape = doc.landscape || doc.tableVariant === "landscape";
   const isProforma = doc.tableVariant === "proforma";
   const showDiscount = Boolean(doc.showDiscount) && s.showDiscountCol !== false;
-  const widths = isProforma
-    ? (showDiscount ? SALE_WIDTHS_PROFORMA_WITH_DISCOUNT : SALE_WIDTHS_PROFORMA_NO_DISCOUNT)
-    : (showDiscount ? SALE_WIDTHS_WITH_DISCOUNT : SALE_WIDTHS_NO_DISCOUNT);
+  const widths = showDiscount ? SALE_WIDTHS_PROFORMA_WITH_DISCOUNT : SALE_WIDTHS_PROFORMA_NO_DISCOUNT;
   const hasItems = doc.items.length > 0;
   const hasShipTo = Boolean(doc.shipTo?.lines?.length) && s.showShipTo !== false;
-  const textSizeClass = s.textSize === "small" ? " vy-sheet--text-sm" : s.textSize === "large" ? " vy-sheet--text-lg" : "";
+  const textSizeClass = invoiceTextSizeClass(s);
   const customStyle = !doc.charcoal && s.accentColor ? { "--vy": s.accentColor } : undefined;
 
   return <article className={`${className} vy-sheet${isLandscape ? " vy-sheet--landscape" : ""}${doc.charcoal ? " vy-sheet--charcoal" : ""}${textSizeClass}`} style={customStyle} id={id} data-template={isLandscape ? "landscape" : "sale"} ref={sheetRef}>
@@ -209,7 +212,7 @@ export function SaleDocumentSheet({ doc, className = "", id, sheetRef, settings:
           <td>
             <header className="vy-header">
               <div className="vy-store">
-                <h1>{saleDash(doc.store.name)}</h1>
+                {!doc.store.hideName && <h1>{saleDash(doc.store.name)}</h1>}
                 {doc.store.lines.map((line, index) => <p key={index}>{line}</p>)}
               </div>
               {doc.logo && s.showLogo !== false && <img className="vy-logo" src={doc.logo} alt="Deals2Wheels" />}
@@ -279,52 +282,7 @@ export function SaleDocumentSheet({ doc, className = "", id, sheetRef, settings:
       </tbody>
     </table>
     ) : (
-    <>
-    <table className="vy-table">
-      <colgroup>
-        {widths.map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}
-      </colgroup>
-      <thead>
-        <tr>
-          <th>Sl No</th><th>Item Description</th><th>Part No</th>
-          <th className="num">Qty</th><th className="num">MRP</th><th className="num">Rate</th>
-          {showDiscount && <th className="num">Discount</th>}
-          <th className="num">Taxable</th><th className="num">GST</th><th className="num">Amount</th>
-        </tr>
-      </thead>
-      <tbody>
-        {doc.items.map((item, index) => <tr key={item.key}>
-          <td>{index + 1}</td>
-          <td>
-            <strong>{saleDash(item.name)}</strong>
-            {item.showUnit && <ProductUnitLabel product={item.raw} />}
-            <small className="vy-partno"><span>Brand: {saleDash(item.brand)}</span><span>HSN: {saleDash(item.hsn)}</span></small>
-            {item.extras?.map((line, extraIndex) => line ? <small className="vy-extra" key={extraIndex}>{line}</small> : null)}
-          </td>
-          <td className="vy-partno-col">{saleDash(item.partNo)}</td>
-          <td className="num">{item.qty}</td>
-          <td className="num">{saleMoney(item.mrp)}</td>
-          <td className="num">{saleMoney(item.rate)}</td>
-          {showDiscount && <td className="num">{item.discountAmount > 0 ? <><span>{saleMoney(item.discountAmount)}</span><small>({item.discountPct}%)</small></> : "-"}</td>}
-          <td className="num">{saleMoney(item.taxable)}</td>
-          <td className="num"><span>{saleMoney(item.gst)}</span><small>({item.gstPct}%)</small></td>
-          <td className="num"><strong>{saleMoney(item.amount)}</strong></td>
-        </tr>)}
-        {!hasItems && <tr><td colSpan={widths.length} style={{ textAlign: "center" }}>No items found.</td></tr>}
-      </tbody>
-      {hasItems && <tfoot>
-        <tr>
-          <td></td><td>Total</td><td></td>
-          <td className="num">{doc.totals.qty}</td><td></td><td></td>
-          {showDiscount && <td className="num">{saleMoney(doc.totals.discount)}</td>}
-          <td className="num">{saleMoney(doc.totals.taxable)}</td>
-          <td className="num">{saleMoney(doc.totals.gst)}</td>
-          <td className="num">{saleMoney(doc.totals.amount)}</td>
-        </tr>
-      </tfoot>}
-    </table>
-    <div className="vy-count">Total Items: {doc.items.length}</div>
-    </>
+    <InvoiceItemsTable items={doc.items} totals={doc.totals} hasDiscount={Boolean(doc.showDiscount)} settings={s} />
     )}
 
     <section className="vy-bottom">
@@ -360,7 +318,7 @@ export function SaleDocumentSheet({ doc, className = "", id, sheetRef, settings:
           </div>)}
         </div>
         <div className="vy-sign">
-          <p>For : {saleDash(doc.store.name)}</p>
+          {!doc.store.hideName && <p>For : {saleDash(doc.store.name)}</p>}
           <div className="vy-sign-box" />
           <p className="vy-sign-label">Authorized Signatory</p>
         </div>
@@ -371,6 +329,7 @@ export function SaleDocumentSheet({ doc, className = "", id, sheetRef, settings:
           </td>
         </tr>
       </tbody>
+      {doc.pageSpace && <tfoot className="proforma-page-space" aria-hidden="true"><tr><td /></tr></tfoot>}
     </table>
   </article>;
 }

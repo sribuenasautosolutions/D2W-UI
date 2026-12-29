@@ -98,7 +98,9 @@ const QUICK_RANGES  = ["Today", "Yesterday", "This Week", "This Month"];
 const ITEMS_PER_PAGE = 10;
 const TABS = [["orders", "Bills"], ["products", "Parts"], ["categories", "Categories"], ["brands", "Brands"], ["vehicles", "Vehicles"]];
 const invoiceNo = (order) => `INV-${String(order.orderId).padStart(6, "0")}`;
-const paidBy = (order) => (Number(order.balanceAmount) > 0 ? "Not fully paid" : order.paymentMethod || "Not set");
+const DUE_LABELS = { UNPAID: "Unpaid", PARTIALLY_PAID: "Partially Paid" };
+const paidBy = (order) => DUE_LABELS[order.paymentStatus]
+  || (Number(order.balanceAmount) > 0 ? "Not fully paid" : order.paymentMethod || "Not set");
 const ORDER_COLUMNS = [
   { key: "invoice", header: "Bill", render: invoiceNo },
   { key: "orderDate", header: "Date", render: (o) => fmtDate(o.orderDate) },

@@ -1,7 +1,8 @@
 import { formatDateTime as formatDate } from "../../utils/formatDate";
 import { useState, useEffect } from "react";
 import InvoiceHistory from "./InvoiceHistory";
-import { Eye, Download, Pencil, History, Trash2, MoreVertical } from "lucide-react";
+import { billStatusTone } from "../../utils/vendorBillStatus";
+import { Eye, Download, Pencil, History, Trash2, MoreVertical, Wallet } from "lucide-react";
 
 const formatMoney = (value) => {
     return `₹ ${Number(value || 0).toLocaleString("en-IN", {
@@ -19,6 +20,40 @@ const formatPaymentMethod = (value) => {
         .replace(/\b\w/g, (character) => character.toUpperCase());
 };
 
+const PAYMENT_STATUS_LABELS = {
+    PAID: "Paid",
+    PARTIALLY_PAID: "Partially Paid",
+    UNPAID: "Unpaid",
+    DRAFT: "Draft",
+    CANCELLED: "Cancelled",
+    RETURNED: "Returned",
+};
+
+// Nothing is payable on these; a missing amount is shown as "-", never as zero.
+const formatBalance = (sale) =>
+    sale.balanceAmount == null || ["DRAFT", "CANCELLED", "RETURNED"].includes(sale.orderStatus)
+        ? "-"
+        : formatMoney(sale.balanceAmount);
+
+function PaymentCell({ sale }) {
+    const label = PAYMENT_STATUS_LABELS[sale.paymentStatus];
+    if (!label) {
+        // Status not known: show what the list showed before.
+        return (
+            <span className="sales-payment-text">
+                {formatPaymentMethod(sale.orderStatus === "PENDING_PAYMENT" ? "PENDING" : sale.paymentMethod)}
+            </span>
+        );
+    }
+    const method = sale.paymentMethod && sale.paymentMethod !== "PENDING" ? sale.paymentMethod : null;
+    return (
+        <div className="sales-payment-cell">
+            <span className={`sales-status-badge is-${billStatusTone(sale.paymentStatus)}`}>{label}</span>
+            {method && <small>{formatPaymentMethod(method)}</small>}
+        </div>
+    );
+}
+
 export default function SalesInvoiceTable({
     sales,
     isSuperAdmin,
@@ -30,6 +65,9 @@ export default function SalesInvoiceTable({
     // Store RBAC F2: Edit needs SALES.CREATE (backend amendment permission); permanent delete is
     // Platform Owner only. The backend re-checks both.
     canEditInvoice = false,
+    // Collect needs SALES.PAYMENT; the backend re-checks it in the invoice's own store.
+    canCollectPayment = false,
+    onCollectPayment,
     canPermanentlyDelete = false,
 }) {
     const [historyOrderId, setHistoryOrderId] = useState(null);
@@ -59,7 +97,8 @@ export default function SalesInvoiceTable({
                         <th>Phone</th>
                         <th>Items</th>
                         <th>Payment</th>
-                        <th>Amount</th>
+                        <th className="sales-amount-col">Amount</th>
+                        <th className="sales-amount-col">Balance</th>
                         <th>Date</th>
                         <th style={{ textAlign: "center" }}>Action</th>
                     </tr>
@@ -97,7 +136,9 @@ export default function SalesInvoiceTable({
                             </td>
 
                             <td>
-                                {sale.customerName || "-"}
+                                <span className="sales-customer-name" title={sale.customerName || undefined}>
+                                    {sale.customerName || "-"}
+                                </span>
                             </td>
 
                             <td>
@@ -109,21 +150,17 @@ export default function SalesInvoiceTable({
                             </td>
 
                             <td>
-                                <span className="sales-payment-text">
-                                    {formatPaymentMethod(
-                                        sale.orderStatus === "DRAFT"
-                                            ? "DRAFT"
-                                            : sale.orderStatus === "PENDING_PAYMENT"
-                                                ? "PENDING"
-                                                : sale.paymentMethod
-                                    )}
-                                </span>
+                                <PaymentCell sale={sale} />
                             </td>
 
-                            <td>
+                            <td className="sales-amount-col">
                                 <span>
                                     {formatMoney(sale.totalAmount)}
                                 </span>
+                            </td>
+
+                            <td className="sales-amount-col">
+                                {formatBalance(sale)}
                             </td>
 
                             <td>
@@ -174,6 +211,20 @@ export default function SalesInvoiceTable({
                                                 >
                                                     <Download size={15} />
                                                     <span>Download invoice</span>
+                                                </button>
+                                            )}
+
+                                            {canCollectPayment && ["UNPAID", "PARTIALLY_PAID"].includes(sale.paymentStatus) && (
+                                                <button
+                                                    type="button"
+                                                    className="sales-action-menu-item"
+                                                    onClick={() => {
+                                                        setOpenActionOrderId(null);
+                                                        onCollectPayment(sale.orderId);
+                                                    }}
+                                                >
+                                                    <Wallet size={15} />
+                                                    <span>Collect payment</span>
                                                 </button>
                                             )}
 
@@ -228,7 +279,7 @@ export default function SalesInvoiceTable({
                     {sales.length === 0 && (
                         <tr>
                             <td
-                                colSpan={showStoreColumn ? 9 : 8}
+                                colSpan={showStoreColumn ? 10 : 9}
                                 className="sales-empty-row"
                             >
                                 No sales invoices found.

@@ -35,7 +35,9 @@ import {
   getCurrentStockPage,
   getManagementBatches,
 } from "../../services/storeInventoryPanelService";
-import { saleQuantityError } from "../../utils/wholeQuantity";
+import { saleQuantityError, wholeQuantityError } from "../../utils/wholeQuantity";
+import { conversionProblems } from "../utils/conversionProblems";
+import { mergeProformaExcelLines, proformaExcelLines, rejectLargeDiscounts } from "../utils/proformaExcelRows";
 
 import {
   placeOrder,
@@ -49,12 +51,11 @@ import { addPayment } from "../../services/paymentService";
 import {
   searchCustomersByStore,
   getCustomerByMobile,
-  saveCustomer,
-  updateCustomer,
 } from "../../services/customerService";
 
 import "./NewSalePage.css";
-import { saleCalculationRows } from "../utils/saleCalculationRows";
+import CustomerModal from "../components/CustomerModal";
+import { isProformaLine, saleCalculationRows } from "../utils/saleCalculationRows";
 import { newSaleKey, saleKeyErrorMessage } from "../../utils/saleKey";
 
 /* =========================================================
@@ -111,7 +112,8 @@ const invoiceItemsForEdit = (source) =>
       : item.gstType === "NONE"
         ? "NONE"
         : "CGST_SGST",
-    discountPercentage: Number(item.discountPercentage || 0),
+    // The exact value keeps a rupee discount; the saved percentage is rounded to 2 decimals.
+    discountPercentage: Number(item.exactDiscountPercentage ?? item.discountPercentage ?? 0),
     gstPercentage: Number(item.gstPercentage || 0),
   }));
 
@@ -134,6 +136,9 @@ const normalizePercentage = (value) => {
 
   return Math.min(100, Math.max(0, number));
 };
+
+/* Two decimals, half up: the same as the server saves money and percentages. */
+const roundTo2 = (value) => Math.round((Number(value || 0) + 1e-9) * 100) / 100;
 
 const effectiveDiscountPct = (item) => {
   if (!item) return 0;
@@ -207,7 +212,13 @@ const withFormGst = (item) => {
   } else if (item.gstType?.startsWith("IGST")) {
     gstType = "IGST";
   }
-  return { ...item, gstType, gstPercentage };
+  // A saved rupee discount stays in rupees, not as its rounded percentage.
+  return {
+    ...item,
+    gstType,
+    gstPercentage,
+    ...(item.discountType === "AMOUNT" ? { discountMode: "AMOUNT" } : {}),
+  };
 };
 
 function defaultValidatePrices(row, errors) {
@@ -680,6 +691,20 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     }
   }, [items.length, isExistingInvoice, createEmptyItem]);
 
+  /* Converting a proforma: its rows as first loaded, and the ones that cannot become a sale yet. */
+  const conversionSource =
+    !isProforma && location.state?.proforma?.sourceProformaId ? location.state.proforma : null;
+  const [loadedConversionItems, setLoadedConversionItems] = useState(null);
+  const conversionIssues = useMemo(
+    () => (conversionSource && loadedConversionItems ? conversionProblems(items, conversionSource.items) : []),
+    [conversionSource, loadedConversionItems, items],
+  );
+  // Information only: the sale keeps the quoted price.
+  const changedPrices = (conversionSource?.items || []).filter((item) => item.priceChanged);
+  // The sale calculation needs a stock record for every row. Until each row has one, the proforma
+  // calculation (same rules, no stock) is used, so the total covers every row on the screen.
+  const usesProformaCalculation = isProforma || conversionIssues.length > 0;
+
   const [bulkSalePreview, setBulkSalePreview] = useState(null);
   const bulkSaleStore = useRef(selectedStoreId);
   bulkSaleStore.current = selectedStoreId;
@@ -795,6 +820,35 @@ export default function NewSalePage({ documentMode = "SALE" }) {
     });
   };
 
+  /* Same step for a proforma: its file has its own prices and discounts, and no stock. */
+  const applyProformaPreview = (uploadedPreview, bill) => {
+    const gst = {
+      gstType: bill.defaultGstType || "CGST_SGST",
+      gstPercentage: bill.defaultGstPercentage ?? 18,
+      rateFromMrp: calculateRateFromMrp,
+    };
+    const preview = rejectLargeDiscounts(uploadedPreview, gst);
+    const uploaded = proformaExcelLines(preview.items, gst);
+    const merged = mergeProformaExcelLines(bill.items, uploaded);
+
+    setBulkSalePreview(preview);
+    setItems(merged.items.length ? merged.items : [createEmptyItem()]);
+
+    const saved = merged.alreadySavedCount > 0
+      ? ` ${merged.alreadySavedCount} row(s) were already in this proforma.`
+      : "";
+    if (Number(preview.invalidRows) > 0) {
+      toast.warning(
+        `${merged.addedCount} row(s) added, ${preview.invalidRows} rejected.${saved} See the details above the table.`,
+      );
+    } else {
+      toast.success(`${merged.addedCount} row(s) added from the file.${saved}`);
+    }
+    if (merged.repeatedParts.length > 0) {
+      toast.warning(`Now on more than one line, please check: ${merged.repeatedParts.join(", ")}`);
+    }
+  };
+
   /* Open the import page, carrying the current bill so nothing is lost. */
   const goToBulkUpload = () => {
     if (!selectedStoreId) {
@@ -802,10 +856,9 @@ export default function NewSalePage({ documentMode = "SALE" }) {
       return;
     }
     const { salesBulk, ...previousState } = location.state || {};
-    navigate(`${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/import-items`, {
+    navigate(`${isPlatformSuperAdmin ? "/owner" : "/store"}/sales/${isProforma ? "proforma/import-items" : "import-items"}`, {
       state: {
         storeId: selectedStoreId,
-        isProforma,
         returnTo: location.pathname,
         returnState: {
           ...previousState,
@@ -825,6 +878,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
             saleKey: saleKey.current,
             invoiceTime,
             receivedAmount,
+            ...(isProforma && { phoneSearch }),
           },
         },
       },
@@ -1135,7 +1189,8 @@ const handleItemCreated = async (result, submitted) => {
         // Kept as typed so the message can be shown; it is never rounded and cannot be saved.
         if (!Number.isInteger(requestedQuantity)) return { ...item, quantity: requestedQuantity };
 
-        if (isProforma) {
+        // A converted row keeps the proforma quantity: a shortage is reported, not cut to the stock.
+        if (isProforma || (conversionSource && item.proformaItemId)) {
           return {
             ...item,
             quantity: Math.max(1, requestedQuantity),
@@ -1167,7 +1222,7 @@ const handleItemCreated = async (result, submitted) => {
         if (!Number.isInteger(parsed)) return item;
         const quantity = parsed;
 
-        if (isProforma) {
+        if (isProforma || (conversionSource && item.proformaItemId)) {
           return {
             ...item,
             quantity,
@@ -1259,7 +1314,15 @@ const handleItemCreated = async (result, submitted) => {
        Frontend sends discountType, discountValue, and discountPercentage.
     ===================================================== */
 
+  // A discount box shows the text as typed until the user leaves it, so "0.0" can become "0.05".
+  const [discountText, setDiscountText] = useState(null);
+  const typedDiscount = (index, mode) =>
+    discountText?.index === index && discountText.mode === mode
+      ? discountText.text
+      : null;
+
   const updateItemDiscountPercent = (index, value) => {
+    setDiscountText({ index, mode: "PERCENT", text: value });
     const pct = value === "" ? "" : normalizePercentage(value);
     setItems((current) =>
       current.map((item, itemIndex) => {
@@ -1279,7 +1342,25 @@ const handleItemCreated = async (result, submitted) => {
     );
   };
 
+  const finishItemDiscount = (index, mode) => {
+    // Only a typed discount is rounded: passing through a box must not change a saved exact discount.
+    if (typedDiscount(index, mode) === null) return;
+    setDiscountText(null);
+    const field = mode === "AMOUNT" ? "discountAmount" : "discountPercentage";
+    setItems((current) =>
+      current.map((item, itemIndex) => {
+        if (itemIndex !== index || item.discountMode !== mode) return item;
+        const typed = Number(item[field]) || 0;
+        const rounded = roundTo2(typed);
+        return rounded === typed
+          ? item
+          : { ...item, [field]: rounded, discountValue: rounded };
+      }),
+    );
+  };
+
   const updateItemDiscountAmount = (index, value, base) => {
+    setDiscountText({ index, mode: "AMOUNT", text: value });
     const amt = value === "" ? "" : Math.max(0, Number(value) || 0);
     const numAmt = Number(amt) || 0;
     const percentage =
@@ -1387,14 +1468,7 @@ const handleItemCreated = async (result, submitted) => {
 
   const buildProformaCalculationRequest = useCallback(
     (currentItems) => {
-      const activeItems = currentItems.filter(
-        (item) =>
-          ((item.partNumber && item.partNumber.trim()) ||
-            (item.itemName && item.itemName.trim()) ||
-            Number(item.sellingPrice) > 0 ||
-            Number(item.mrp) > 0) &&
-          Number(item.quantity) > 0,
-      );
+      const activeItems = currentItems.filter(isProformaLine);
       return {
         storeId: Number(selectedStoreId),
         billDiscountPercent: normalizePercentage(billDiscountPercent),
@@ -1484,7 +1558,7 @@ const handleItemCreated = async (result, submitted) => {
   const currentCalculationKey = JSON.stringify(
     isInvoiceEdit
       ? buildAmendmentRequest(items)
-      : isProforma
+      : usesProformaCalculation
         ? buildProformaCalculationRequest(items)
         : buildCalculationRequest(items),
   );
@@ -1493,7 +1567,7 @@ const handleItemCreated = async (result, submitted) => {
 
   const recalculateBill = useCallback(
     async (currentItems) => {
-      const hasActive = isProforma
+      const hasActive = usesProformaCalculation
         ? currentItems.some(
             (it) =>
               (it.partNumber && it.partNumber.trim()) ||
@@ -1524,12 +1598,12 @@ const handleItemCreated = async (result, submitted) => {
       try {
         const payload = isInvoiceEdit
           ? buildAmendmentRequest(currentItems)
-          : isProforma
+          : usesProformaCalculation
             ? buildProformaCalculationRequest(currentItems)
             : buildCalculationRequest(currentItems);
         const response = await (isInvoiceEdit
           ? previewInvoiceAmendment(editOrderId, payload)
-          : isProforma
+          : usesProformaCalculation
             ? calculateProformaPreview(payload)
             : calculateOrder(payload));
 
@@ -1544,6 +1618,28 @@ const handleItemCreated = async (result, submitted) => {
         }
       } catch (error) {
         if (requestId === requestIdRef.current) {
+          // Converting does not need PROFORMA.CREATE, but the proforma calculation does.
+          // Without it, an unchanged proforma still shows its own saved totals.
+          if (
+            conversionIssues.length > 0 &&
+            error?.response?.status === 403 &&
+            currentItems === loadedConversionItems &&
+            Number(billDiscountPercent) === Number(conversionSource.billDiscountPercent || 0)
+          ) {
+            setCalculation({
+              items: [],
+              taxableAmount: conversionSource.taxableAmount,
+              cgst: conversionSource.cgstAmount,
+              sgst: conversionSource.sgstAmount,
+              igst: conversionSource.igstAmount,
+              billDiscount: conversionSource.billDiscountAmount,
+              roundOff: conversionSource.roundOffAmount,
+              netPayable: conversionSource.netPayable,
+            });
+            setCalculationKey(JSON.stringify(buildProformaCalculationRequest(currentItems)));
+            return;
+          }
+
           console.error("Order calculation failed:", error);
 
           setCalculation(null);
@@ -1564,7 +1660,11 @@ const handleItemCreated = async (result, submitted) => {
       selectedStoreId,
       buildCalculationRequest,
       buildProformaCalculationRequest,
-      isProforma,
+      usesProformaCalculation,
+      conversionIssues,
+      conversionSource,
+      loadedConversionItems,
+      billDiscountPercent,
       isInvoiceEdit,
       editOrderId,
       buildAmendmentRequest,
@@ -1612,12 +1712,12 @@ const handleItemCreated = async (result, submitted) => {
 
   const displayRows = useMemo(() => {
     const counts = {};
-    return saleCalculationRows(items, calculation, isInvoiceEdit).map((row) => {
+    return saleCalculationRows(items, calculation, isInvoiceEdit, usesProformaCalculation).map((row) => {
       const allocationIndex = counts[row.itemIndex] ?? 0;
       counts[row.itemIndex] = allocationIndex + 1;
       return { ...row, allocationIndex };
     });
-  }, [items, calculation, isInvoiceEdit]);
+  }, [items, calculation, isInvoiceEdit, usesProformaCalculation]);
 
   /* Column totals for the TOTAL row at the end of the table. */
   const totals = useMemo(() => {
@@ -1701,30 +1801,15 @@ const handleItemCreated = async (result, submitted) => {
        CUSTOMER
     ===================================================== */
 
-  const emptyCustomerForm = {
-    customerName: "",
-    legalName: "",
-    mobileNumber: "",
-    gstRegistrationType: isProforma ? "REGISTERED" : "UNREGISTERED",
-    gstin: "",
-    state: "",
-    email: "",
-    billingAddress: "",
-    shippingAddress: "",
-  };
-
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [customerSearch, setCustomerSearch] = useState("");
   const [phoneSearch, setPhoneSearch] = useState("");
   const [customerResults, setCustomerResults] = useState([]);
   const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
   const [customerLoading, setCustomerLoading] = useState(false);
-  const [customerModalOpen, setCustomerModalOpen] = useState(false);
-  const [editingCustomer, setEditingCustomer] = useState(null);
-  const [customerForm, setCustomerForm] = useState(emptyCustomerForm);
-  const [sameAsBilling, setSameAsBilling] = useState(false);
+  // null: closed. { customer, prefillMobile }: open, with a customer when it is an edit.
+  const [customerModal, setCustomerModal] = useState(null);
   const [saleSameAsBilling, setSaleSameAsBilling] = useState(false);
-  const [savingCustomer, setSavingCustomer] = useState(false);
 
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [createdOrderId, setCreatedOrderId] = useState(null);
@@ -1839,108 +1924,46 @@ const handleItemCreated = async (result, submitted) => {
     }
   };
 
-  const openCustomerModal = (customer = null, prefillMobile = "") => {
-    setEditingCustomer(customer);
-
-    setCustomerForm(
-      customer
-        ? {
-            customerName: customer.customerName ?? "",
-            legalName: customer.legalName ?? "",
-            mobileNumber: customer.mobileNumber ?? "",
-            gstRegistrationType:
-              customer.gstRegistrationType ??
-              (isProforma ? "REGISTERED" : "UNREGISTERED"),
-            gstin: customer.gstin ?? "",
-            state: customer.state ?? "",
-            email: customer.email ?? "",
-            billingAddress: customer.billingAddress ?? "",
-            shippingAddress: customer.shippingAddress ?? "",
-          }
-        : {
-            ...emptyCustomerForm,
-            mobileNumber:
-              prefillMobile ||
-              phoneSearch ||
-              customerSearch.replace(/\D/g, "").slice(0, 10),
-            gstRegistrationType: isProforma ? "REGISTERED" : "UNREGISTERED",
-          },
-    );
-    const billing = customer?.billingAddress ?? "";
-    const shipping = customer?.shippingAddress ?? "";
-    setSameAsBilling(Boolean(billing) && billing === shipping);
+  const openCustomerModal = async (customer = null, prefillMobile = "") => {
     setCustomerDropdownOpen(false);
-    setCustomerModalOpen(true);
-  };
-
-  const handleCustomerFormChange = (field, value) => {
-    setCustomerForm((current) => ({
-      ...current,
-      [field]: value,
-      ...(field === "billingAddress" && sameAsBilling
-        ? { shippingAddress: value }
-        : {}),
-    }));
-  };
-
-  const handleSameAsBilling = (checked) => {
-    setSameAsBilling(checked);
-    if (checked)
-      setCustomerForm((current) => ({
-        ...current,
-        shippingAddress: current.billingAddress,
-      }));
-  };
-
-  const handleSaveB2BCustomer = async () => {
-    if (!selectedStoreId) return toast.warning("Select a store first.");
-    if (!customerForm.customerName.trim())
-      return toast.warning("Customer Name is required.");
-    if (!/^\d{10}$/.test(customerForm.mobileNumber))
-      return toast.warning("Enter a valid 10-digit mobile number.");
-
-
-    if (
-      customerForm.gstRegistrationType !== "UNREGISTERED" &&
-      !/^[0-9A-Za-z]{15}$/.test(customerForm.gstin.trim())
-    ) {
-      return toast.warning("A valid 15-character GSTIN is required.");
+    if (!customer) {
+      setCustomerModal({
+        customer: null,
+        prefillMobile:
+          prefillMobile ||
+          phoneSearch ||
+          customerSearch.replace(/\D/g, "").slice(0, 10),
+      });
+      return;
     }
-
-    const { billingAddress, shippingAddress, ...customerFields } = customerForm;
-
-    const payload = {
-      ...(isProforma ? customerFields : customerForm),
-      legalName: customerForm.legalName?.trim() || null,
-      storeId: Number(selectedStoreId),
-      customerType: "B2B",
-      gstin: customerForm.gstin.trim().toUpperCase() || null,
-    };
-
-    setSavingCustomer(true);
+    // A sale made from a bill or proforma holds only a part of the customer. Saving replaces the whole
+    // record, so the saved one is edited, with the addresses typed on this sale.
     try {
-      const saved = editingCustomer
-        ? await updateCustomer(editingCustomer.id, payload)
-        : await saveCustomer(payload);
-      selectCustomer(saved);
-      setCustomerModalOpen(false);
-      toast.success(
-        editingCustomer
-          ? "Customer updated."
-          : saved?.alreadyExisted
-            ? `Existing customer selected: ${saved.customerName}. Saved details were not changed.`
-            : "Customer added.",
+      const record = await getCustomerByMobile(
+        customer.mobileNumber,
+        Number(selectedStoreId),
       );
-      await loadCustomerOptions("");
+      if (record?.id !== customer.id)
+        throw new Error("The customer's mobile number changed");
+      setCustomerModal({
+        customer: isProforma
+          ? record
+          : {
+              ...record,
+              billingAddress: customer.billingAddress ?? "",
+              shippingAddress: customer.shippingAddress ?? "",
+            },
+      });
     } catch (error) {
-      toast.error(
-        error?.response?.data?.message ||
-          error?.response?.data?.error ||
-          "Unable to save customer.",
-      );
-    } finally {
-      setSavingCustomer(false);
+      console.error("Customer details failed to load:", error);
+      toast.error("Could not load the customer details. Please select the customer again.");
     }
+  };
+
+  const handleCustomerSaved = (saved) => {
+    selectCustomer(saved);
+    setCustomerModal(null);
+    loadCustomerOptions("");
   };
 
   const validateCustomer = () => {
@@ -1966,23 +1989,30 @@ const handleItemCreated = async (result, submitted) => {
     setSelectedStoreId(String(source.storeId || ""));
     setSelectedCustomer(source.customer || null);
     setCustomerSearch(source.customer?.customerName || "");
-    setItems(Array.isArray(source.items) ? source.items.map(withFormGst) : []);
+    // A row without a stock record gets a typed-item id, so its calculated amounts still find it.
+    const sourceItems = (Array.isArray(source.items) ? source.items : []).map((item) => ({
+      ...withFormGst(item),
+      inventoryId: item.inventoryId ?? `manual-${item.id}`,
+      isManualPriceOverride: true, // the quoted price stays when the GST choice changes
+    }));
+    setItems(sourceItems);
+    setLoadedConversionItems(sourceItems);
     setBillDiscountPercent(source.billDiscountPercent || 0);
     setDefaultGstType(source.defaultGstType || "CGST_SGST");
     setDefaultGstPercentage(source.defaultGstPercentage ?? 18);
     setReceivedAmount(Number(source.advanceAmount) > 0 ? String(source.advanceAmount) : "");
-    const shortItems = (source.items || []).filter((item) => item.stockAvailable === false);
-    if (shortItems.length > 0) {
-      toast.warning(
-        `Check stock before saving: ${shortItems
-          .map((item) => `${item.partNumber || item.itemName} (${item.stockWarning || "not available"})`)
-          .join(", ")}`,
-      );
-    }
-  }, [isProforma, location.state, toast]);
+    if (Number(source.advanceAmount) > 0) setPaymentStatus("ADVANCE");
+    // Items that cannot be sold yet are listed above the table (conversionIssues).
+  }, [isProforma, location.state]);
+
+  // Uploading leaves this page, so on an edit it waits until the saved proforma is on the form.
+  const [loadedProformaId, setLoadedProformaId] = useState(null);
+  const isProformaReady = !proformaEditId || loadedProformaId === proformaEditId;
 
   useEffect(() => {
     if (!isProforma || !proformaEditId) return;
+    // Back from the Excel upload: the form is restored below, with the edits made before the upload.
+    if (location.state?.bill) return;
     let live = true;
     getProforma(proformaEditId)
       .then((source) => {
@@ -2025,6 +2055,7 @@ const handleItemCreated = async (result, submitted) => {
         setDefaultGstType(source.defaultGstType || "CGST_SGST");
         setDefaultGstPercentage(source.defaultGstPercentage ?? 18);
         setInvoiceDate(source.invoiceDate || today);
+        setLoadedProformaId(proformaEditId);
       })
       .catch((error) =>
         toast.error(
@@ -2093,7 +2124,9 @@ const handleItemCreated = async (result, submitted) => {
         );
         setDefaultGstPercentage(Number(first?.gstPercentage ?? 18));
         setInvoiceDate(String(source.orderDate || "").split("T")[0]);
-        setPaymentStatus(Number(source.balanceAmount) > 0 ? "UNPAID" : "PAID");
+        setPaymentStatus(
+          Number(source.balanceAmount) > 0 ? (Number(source.paidAmount) > 0 ? "KEEP" : "UNPAID") : "PAID",
+        );
         setPaymentMethod("CASH");
         setPaymentReference("");
       })
@@ -2122,14 +2155,14 @@ const handleItemCreated = async (result, submitted) => {
   const handledBillKey = useRef(null);
   useEffect(() => {
     const bill = location.state?.bill;
-    if (!bill || isProforma || handledBillKey.current === location.key) return;
+    if (!bill || handledBillKey.current === location.key) return;
     handledBillKey.current = location.key;
     saleKey.current = bill.saleKey || null;
     if (bill.saleKey) {
       // Already tried once: the same bill must be sent exactly as before, or the server refuses its key.
       setInvoiceTime(bill.invoiceTime);
-      setReceivedAmount(bill.receivedAmount);
     }
+    setReceivedAmount(bill.receivedAmount || "");
 
     setSelectedStoreId(String(bill.storeId || ""));
     setSelectedCustomer(bill.customer || null);
@@ -2145,6 +2178,14 @@ const handleItemCreated = async (result, submitted) => {
     if (bill.editReason) setEditReason(bill.editReason);
 
     const incoming = location.state?.salesBulk;
+    if (isProforma) {
+      setInvoiceTime(bill.invoiceTime);
+      setReceivedAmount(bill.receivedAmount || "");
+      setPhoneSearch(bill.phoneSearch || "");
+      setLoadedProformaId(proformaEditId ?? null);
+      if (incoming?.preview) applyProformaPreview(incoming.preview, bill);
+      return;
+    }
     if (incoming?.preview) {
       applyBulkPreview(incoming.preview, {
         type: bill.defaultGstType || "CGST_SGST",
@@ -2152,6 +2193,79 @@ const handleItemCreated = async (result, submitted) => {
       });
     }
   }, [isProforma, location.key]);
+
+  const paidAmount = Number(originalInvoice?.paidAmount || 0);
+  const netPayable = Number(calculation?.netPayable || 0);
+
+  // Editing an invoice with money on it: keep that money and leave the rest due.
+  const partPaidInvoice = isInvoiceEdit && paidAmount > 0 && Number(originalInvoice?.balanceAmount) > 0;
+  const canKeepPayments = isInvoiceEdit && paidAmount > 0 && (partPaidInvoice || netPayable > paidAmount);
+  // Saving a sale as Paid also records money, so without SALES.PAYMENT a sale can only be saved as Unpaid.
+  const mustStayUnpaid = !isProforma && !isInvoiceEdit && !hasPermission?.("SALES.PAYMENT");
+  // Until the user chooses, a converted proforma records only its advance: the rest stays due.
+  const advanceCoversBill = Number(location.state?.proforma?.advanceAmount) >=
+    (netPayable || Number(location.state?.proforma?.netPayable));
+  const activePaymentStatus = mustStayUnpaid ? "UNPAID"
+    : paymentStatus === "ADVANCE" ? (advanceCoversBill ? "PAID" : "UNPAID")
+    : paymentStatus === "KEEP" && !canKeepPayments ? "PAID" : paymentStatus;
+  const paymentStatusOptions = [
+    ["PAID", "Paid"],
+    ...(canKeepPayments ? [["KEEP", "Keep Existing Payments, Rest Due"]] : []),
+    ...(partPaidInvoice ? [] : [["UNPAID", "Unpaid"]]),
+  ];
+
+  // New sale: the amount typed in Received is recorded with the sale; empty means the full amount.
+  // On a proforma it is the advance, and a conversion already carries that advance.
+  const recordsReceived = !isProforma && !isInvoiceEdit && !location.state?.proforma;
+  const receivedError = () => {
+    if (!recordsReceived || receivedAmount === "") return null;
+    const received = Number(receivedAmount);
+    if (!(received > 0)) return "Enter a received amount above zero, or choose Unpaid.";
+    if (/\.\d{3,}$/.test(String(receivedAmount).trim())) return "Received amount can have at most 2 decimal places.";
+    if (paymentMethod !== "CASH" && received > Number(createdOrderAmount ?? netPayable))
+      return "Received amount cannot be more than the bill total for UPI or card.";
+    return null;
+  };
+
+  // The advance is part of the proforma total. The server checks the same.
+  const advanceError = () => {
+    if (!isProforma || receivedAmount === "") return null;
+    const advance = Number(receivedAmount);
+    if (!(advance >= 0)) return "Advance amount cannot be negative.";
+    if (/\.\d{3,}$/.test(String(receivedAmount).trim())) return "Advance amount can have at most 2 decimal places.";
+    if (advance > netPayable) return `Advance amount ${money(advance)} cannot be more than the proforma total ${money(netPayable)}.`;
+    if (advance > 0) {
+      if (!["CASH", "UPI", "CARD"].includes(paymentMethod)) return "Select how the advance was paid: Cash, UPI or Card.";
+      if (paymentMethod === "UPI" && !paymentReference.trim()) return "UPI UTR number is required for the advance.";
+      if (paymentMethod === "CARD" && !paymentReference.trim())
+        return "Card transaction/reference number is required for the advance.";
+    }
+    return null;
+  };
+
+  // Every proforma item needs a price. Empty rows are not saved. The server checks the same.
+  const proformaPriceError = () => {
+    if (!isProforma) return null;
+    const filled = items.filter(
+      (item) => item.partNumber?.trim() || item.itemName?.trim() || Number(item.sellingPrice) > 0 || Number(item.mrp) > 0,
+    );
+    const index = filled.findIndex((item) => !(Number(item.sellingPrice) >= 0.005));
+    if (index < 0) return null;
+    const name = filled[index].partNumber?.trim() || filled[index].itemName?.trim();
+    return `Item ${index + 1}${name ? ` (${name})` : ""}: unit price must be more than ₹0. For a free item, enter its price and a 100% discount.`;
+  };
+
+  // Says what is missing before the bill can be calculated. Empty rows are ignored.
+  const missingItemError = () => {
+    const filled = items.filter(
+      (item) => item.partNumber?.trim() || item.itemName?.trim() || Number(item.sellingPrice) > 0 || Number(item.mrp) > 0,
+    );
+    if (filled.length === 0) return "Add at least one item before saving.";
+    const index = filled.findIndex((item) => wholeQuantityError(item.quantity, 1));
+    if (index < 0) return null;
+    const name = filled[index].partNumber?.trim() || filled[index].itemName?.trim();
+    return `Item ${index + 1}${name ? ` (${name})` : ""}: ${wholeQuantityError(filled[index].quantity, 1)}.`;
+  };
 
   /* =====================================================
        CREATE / AMEND INVOICE
@@ -2163,7 +2277,7 @@ const handleItemCreated = async (result, submitted) => {
       if (amendmentBusy.current) return;
       if (!editReason.trim()) {
         setInvoiceEditError(
-          paymentStatus === "UNPAID"
+          activePaymentStatus === "UNPAID"
             ? "A reason is required to edit this invoice and mark it as Unpaid."
             : "A reason is required to edit this invoice."
         );
@@ -2184,7 +2298,7 @@ const handleItemCreated = async (result, submitted) => {
         0,
         Number(calculation.netPayable) - Number(originalInvoice?.paidAmount || 0),
       );
-      const collectPayment = paymentStatus === "PAID";
+      const collectPayment = activePaymentStatus === "PAID";
       if (
         collectPayment &&
         balance > 0 &&
@@ -2205,14 +2319,8 @@ const handleItemCreated = async (result, submitted) => {
       try {
         savedInvoice = await amendInvoice(editOrderId, {
           ...buildAmendmentRequest(items),
-          // "UNPAID" deletes collected payments, so a part-paid invoice left unpaid must not send it.
-          paymentStatus:
-            paymentStatus === "UNPAID" &&
-            Number(originalInvoice?.paidAmount) > 0 &&
-            Number(originalInvoice?.balanceAmount) > 0
-              ? null
-              : paymentStatus,
-          receivedAmount: receivedAmount === "" ? null : Number(receivedAmount),
+          // "UNPAID" stops collected payments from counting; no status keeps them and leaves the rest due.
+          paymentStatus: activePaymentStatus === "KEEP" ? null : activePaymentStatus,
           ...(collectPayment
             ? {
                 payment: {
@@ -2246,7 +2354,7 @@ const handleItemCreated = async (result, submitted) => {
                 changeReturn: 0,
               },
             ],
-          });
+          }, (saleKey.current ??= newSaleKey()));
         }
         if (
           collectPayment &&
@@ -2317,6 +2425,14 @@ const handleItemCreated = async (result, submitted) => {
       return;
     }
 
+    if (conversionIssues.length > 0 && !createdOrderId) {
+      toast.error(
+        `This proforma cannot be converted yet. Fix: ${conversionIssues.map((issue) => issue.label).join(", ")}. See the details above the table.`,
+      );
+
+      return;
+    }
+
     if (items.length === 0) {
       toast.warning("Add at least one product before saving.");
 
@@ -2328,6 +2444,18 @@ const handleItemCreated = async (result, submitted) => {
     // every item actually included in the sale.
     if (customerLoading) {
       toast.info("Please wait for customer verification to finish.");
+
+      return;
+    }
+
+    if (!quantityError && missingItemError()) {
+      toast.error(missingItemError());
+
+      return;
+    }
+
+    if (proformaPriceError()) {
+      toast.error(proformaPriceError());
 
       return;
     }
@@ -2349,6 +2477,24 @@ const handleItemCreated = async (result, submitted) => {
         calcError ||
           "Bill calculation is not available. Please check the bill before saving.",
       );
+
+      return;
+    }
+
+    if (!saveAsDraft && activePaymentStatus === "PAID" && receivedError()) {
+      toast.error(receivedError());
+
+      return;
+    }
+
+    if (advanceError()) {
+      toast.error(advanceError());
+
+      return;
+    }
+
+    if (saveAsDraft && recordsReceived && Number(receivedAmount) > 0) {
+      toast.error("A draft does not record money. Clear the Received amount, or complete the sale.");
 
       return;
     }
@@ -2440,7 +2586,7 @@ const handleItemCreated = async (result, submitted) => {
       }
       if (
         !saveAsDraft &&
-        paymentStatus === "PAID" &&
+        activePaymentStatus === "PAID" &&
         paymentMethod !== "CASH" &&
         !paymentReference.trim()
       ) {
@@ -2482,7 +2628,7 @@ const handleItemCreated = async (result, submitted) => {
         saleType: "B2B",
 
         customerName: selectedCustomer.customerName.trim(),
-        customerLegalName: (selectedCustomer?.legalName || selectedCustomer?.customerLegalName || customerForm?.legalName || "").trim() || null,
+        customerLegalName: (selectedCustomer?.legalName || selectedCustomer?.customerLegalName || "").trim() || null,
 
         phone: selectedCustomer.mobileNumber.trim(),
 
@@ -2503,8 +2649,6 @@ const handleItemCreated = async (result, submitted) => {
         invoiceTime: invoiceTime || new Date().toTimeString().slice(0, 8),
 
         billDiscountPercent: normalizePercentage(billDiscountPercent),
-        receivedAmount: receivedAmount === "" ? null : Number(receivedAmount),
-
         items: validSaleItems.map((item) => {
           const rawPrice = Number(item.sellingPrice ?? 0);
           const gstPct = Number(item.gstPercentage ?? 0);
@@ -2579,7 +2723,10 @@ const handleItemCreated = async (result, submitted) => {
         ? Number((await getInvoice(orderId)).balanceAmount)
         : payableAmount;
 
-      if (paymentStatus === "PAID" && amountToCollect > 0) {
+      // Cash above the bill is change to return; the server records only what applies to the bill.
+      const received = recordsReceived && receivedAmount !== "" ? Number(receivedAmount) : amountToCollect;
+
+      if (activePaymentStatus === "PAID" && amountToCollect > 0) {
         await addPayment({
           orderId: Number(orderId),
           collectedBy: String(
@@ -2587,16 +2734,17 @@ const handleItemCreated = async (result, submitted) => {
           ),
           payments: [
             {
-              amount: amountToCollect,
+              amount: Math.min(received, amountToCollect),
               paymentMethod,
               transactionNumber:
                 paymentMethod === "CASH" ? null : paymentReference.trim(),
               remarks: null,
-              customerTendered: paymentMethod === "CASH" ? amountToCollect : null,
+              customerTendered: paymentMethod === "CASH" ? received : null,
               changeReturn: 0,
             },
           ],
-        });
+          allowPartial: received < amountToCollect,
+        }, (saleKey.current ??= newSaleKey()));
       }
 
       // Open the saved invoice; printing remains an explicit invoice action.
@@ -2642,6 +2790,11 @@ const handleItemCreated = async (result, submitted) => {
         message = validationErrors.join("\n");
       }
 
+      // The permission was removed while this page was open: the sale exists, only its payment was refused.
+      if (error?.response?.status === 403 && error.config?.url?.includes("/sales-payments")) {
+        message = "The sale was saved as Unpaid. You do not have permission to collect payment.";
+      }
+
       toast.error(message);
     } finally {
       setCreatingInvoice(false);
@@ -2651,7 +2804,7 @@ const handleItemCreated = async (result, submitted) => {
   useEffect(() => {
     const onKey = (event) => {
       if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter") return;
-      if (customerModalOpen || batchModalOpen || addItemOpen) return;
+      if (customerModal || batchModalOpen || addItemOpen) return;
       event.preventDefault();
       createInvoice();
     };
@@ -2708,8 +2861,8 @@ const handleItemCreated = async (result, submitted) => {
           <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
             <strong>{productName}</strong>
             {isFromStock ? (
-              <span style={{ fontSize: "10px", padding: "1px 6px", background: "#dcfce7", color: "#15803d", borderRadius: "4px", fontWeight: 700 }}>
-                In Stock ({quantity})
+              <span style={{ fontSize: "10px", padding: "1px 6px", background: quantity > 0 ? "#dcfce7" : "#fee2e2", color: quantity > 0 ? "#15803d" : "#b91c1c", borderRadius: "4px", fontWeight: 700 }}>
+                {quantity > 0 ? "In Stock" : "Out of Stock"} ({quantity})
               </span>
             ) : (
               <span style={{ fontSize: "10px", padding: "1px 6px", background: "#e6f0fa", color: "#0b5794", borderRadius: "4px", fontWeight: 700 }}>
@@ -2741,8 +2894,6 @@ const handleItemCreated = async (result, submitted) => {
           ? "Edit Proforma"
           : "New Proforma"
         : "New Sale";
-  const paidAmount = Number(originalInvoice?.paidAmount || 0);
-  const netPayable = Number(calculation?.netPayable || 0);
 
   return (
     <section className="ns-page">
@@ -2813,14 +2964,14 @@ const handleItemCreated = async (result, submitted) => {
             />
           </div>
 
-          {!isProforma && !isInvoiceEdit && (
+          {!isInvoiceEdit && (
             <>
               <span className="ns-divider" aria-hidden="true" />
 
               <button
                 type="button"
                 className="ns-btn tool upload"
-                disabled={!selectedStoreId}
+                disabled={!selectedStoreId || !isProformaReady}
                 onClick={goToBulkUpload}
                 title="Import items from an Excel or CSV file"
               >
@@ -3028,7 +3179,7 @@ const handleItemCreated = async (result, submitted) => {
               {bulkSalePreview.invalidRows > 0 && (
                 <>
                   <p>
-                    Rejected rows are excluded from this bill. Valid rows can be
+                    Rejected rows are excluded from this {isProforma ? "proforma" : "bill"}. Valid rows can be
                     saved. Upload corrections to add them; previously accepted
                     items are kept.
                   </p>
@@ -3047,6 +3198,41 @@ const handleItemCreated = async (result, submitted) => {
                   </div>
                 </>
               )}
+            </div>
+          )}
+
+          {conversionIssues.length > 0 && !createdOrderId && (
+            <div className="ns-bulk has-errors" role="alert">
+              <div className="ns-bulk-head">
+                <strong>This proforma cannot be converted yet</strong>
+                <span>{conversionIssues.length} of {conversionSource.items.length} items to fix</span>
+              </div>
+              <p>The total below includes every item. Fix these items before you save the sale.</p>
+              <div className="ns-bulk-errors">
+                {conversionIssues.map((issue) => (
+                  <p key={issue.id}>
+                    <strong>{issue.label}</strong>
+                    <span>{issue.message}</span>
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {changedPrices.length > 0 && !createdOrderId && (
+            <div className="ns-bulk is-info" role="status">
+              <div className="ns-bulk-head">
+                <strong>Stock price is different now</strong>
+              </div>
+              <p>The sale keeps the quoted price. Prices are before GST.</p>
+              <div className="ns-bulk-errors">
+                {changedPrices.map((item) => (
+                  <p key={item.proformaItemId}>
+                    <strong>{item.partNumber || item.itemName}</strong>
+                    <span>Quoted {money(item.sellingPrice)}, current stock price {money(item.currentUnitPrice)}</span>
+                  </p>
+                ))}
+              </div>
             </div>
           )}
 
@@ -3290,15 +3476,15 @@ const handleItemCreated = async (result, submitted) => {
                             className="ns-cell-input text-right"
                             placeholder="0"
                             value={
-                              !discountPct || discountPct === 0
-                                ? ""
-                                : Number(discountPct.toFixed(2))
+                              typedDiscount(itemIndex, "PERCENT") ??
+                              (!discountPct ? "" : roundTo2(discountPct))
                             }
                             disabled={lockedLine || creatingInvoice}
                             onFocus={(e) => e.currentTarget.select()}
                             onChange={(e) =>
                               updateItemDiscountPercent(itemIndex, e.target.value)
                             }
+                            onBlur={() => finishItemDiscount(itemIndex, "PERCENT")}
                             aria-label="Discount percentage"
                           />
                         </td>
@@ -3310,9 +3496,8 @@ const handleItemCreated = async (result, submitted) => {
                             className="ns-cell-input text-right"
                             placeholder="0.00"
                             value={
-                              !discountAmt || discountAmt === 0
-                                ? ""
-                                : Number(discountAmt.toFixed(2))
+                              typedDiscount(itemIndex, "AMOUNT") ??
+                              (!discountAmt ? "" : roundTo2(discountAmt).toFixed(2))
                             }
                             disabled={lockedLine || creatingInvoice}
                             onFocus={(e) => e.currentTarget.select()}
@@ -3323,6 +3508,7 @@ const handleItemCreated = async (result, submitted) => {
                                 discountBase,
                               )
                             }
+                            onBlur={() => finishItemDiscount(itemIndex, "AMOUNT")}
                             aria-label="Discount amount"
                           />
                         </td>
@@ -3456,8 +3642,8 @@ const handleItemCreated = async (result, submitted) => {
                 {isInvoiceEdit && (
                   <p className="ns-payment-note">
                     Already collected: {money(paidAmount)}. Select Paid to
-                    collect the remaining balance when you save. Existing
-                    payments are retained.
+                    collect the remaining balance when you save.
+                    {canKeepPayments && ` Or keep the collected money and leave ${money(Math.max(0, netPayable - paidAmount))} due.`}
                   </p>
                 )}
 
@@ -3466,20 +3652,29 @@ const handleItemCreated = async (result, submitted) => {
                   role="group"
                   aria-label="Payment status"
                 >
-                  {["PAID", "UNPAID"].map((status) => (
+                  {paymentStatusOptions.map(([status, label]) => (
                     <button
                       key={status}
                       type="button"
-                      className={paymentStatus === status ? "active" : ""}
-                      onClick={() => setPaymentStatus(status)}
-                      disabled={creatingInvoice || Boolean(createdOrderId)}
+                      className={activePaymentStatus === status ? "active" : ""}
+                      onClick={() => {
+                        setPaymentStatus(status);
+                        if (status === "UNPAID" && recordsReceived) setReceivedAmount("");
+                      }}
+                      disabled={creatingInvoice || Boolean(createdOrderId) || (mustStayUnpaid && status !== "UNPAID")}
                     >
-                      {status === "PAID" ? "Paid" : "Unpaid"}
+                      {label}
                     </button>
                   ))}
                 </div>
 
-                {paymentStatus === "PAID" && (
+                {mustStayUnpaid && (
+                  <p className="ns-payment-note">
+                    You do not have permission to collect payment, so this sale will be saved as Unpaid.
+                  </p>
+                )}
+
+                {activePaymentStatus === "PAID" && (
                   <div
                     className="ns-seg"
                     role="group"
@@ -3506,7 +3701,7 @@ const handleItemCreated = async (result, submitted) => {
                   </div>
                 )}
 
-                {paymentStatus === "PAID" && paymentMethod !== "CASH" && (
+                {activePaymentStatus === "PAID" && paymentMethod !== "CASH" && (
                   <input
                     className="ns-input"
                     value={paymentReference}
@@ -3546,7 +3741,7 @@ const handleItemCreated = async (result, submitted) => {
             {isInvoiceEdit && (
               <div className="ns-edit">
                 <label htmlFor="invoice-edit-reason">
-                  {paymentStatus === "UNPAID"
+                  {activePaymentStatus === "UNPAID"
                     ? "Reason for invoice edit & Unpaid status"
                     : "Reason for invoice edit"}{" "}
                   <span aria-hidden="true">*</span>
@@ -3558,7 +3753,7 @@ const handleItemCreated = async (result, submitted) => {
                   disabled={creatingInvoice}
                   value={editReason}
                   placeholder={
-                    paymentStatus === "UNPAID"
+                    activePaymentStatus === "UNPAID"
                       ? "Specify the reason for editing and marking this invoice as Unpaid..."
                       : undefined
                   }
@@ -3608,7 +3803,7 @@ const handleItemCreated = async (result, submitted) => {
               </div>
             </div>
 
-            <div className="ns-overall">
+            {!isInvoiceEdit && <div className="ns-overall">
               <label htmlFor="ns-received-amount">
                 Received
               </label>
@@ -3625,14 +3820,20 @@ const handleItemCreated = async (result, submitted) => {
                   disabled={
                     creatingInvoice ||
                     Boolean(createdOrderId) ||
-                    Boolean(location.state?.proforma)
+                    Boolean(location.state?.proforma) ||
+                    (recordsReceived && activePaymentStatus === "UNPAID")
                   }
-                  placeholder="0.00"
+                  placeholder={recordsReceived && activePaymentStatus === "PAID" ? "Full amount" : "0.00"}
                 />
               </div>
-            </div>
+            </div>}
 
-            {Number(receivedAmount) > 0 && (
+            {recordsReceived && paymentMethod === "CASH" && netPayable > 0 && Number(receivedAmount) > netPayable && (
+              <p className="ns-payment-note">Change to return: {money(Number(receivedAmount) - netPayable)}</p>
+            )}
+
+            {!isInvoiceEdit && Number(receivedAmount) > 0 &&
+              !(location.state?.proforma && activePaymentStatus === "PAID") && (
               <div className="ns-balance-due-display">
                 <span>Balance Due:</span>
                 <strong>{money(Math.max(0, (calculation?.netPayable != null ? Number(calculation.netPayable) : Number(totals.total || (totals.taxable + calculatedGstTotal))) - Number(receivedAmount)))}</strong>
@@ -3822,205 +4023,16 @@ const handleItemCreated = async (result, submitted) => {
       )}
 
       {/* ============ CUSTOMER & ADDRESS MODAL ============ */}
-      {customerModalOpen && (
-        <div className="ns-overlay" role="dialog" aria-modal="true">
-          <div className="ns-modal">
-            <div className="ns-modal-head">
-              <div>
-                <h2>Customer Information &amp; Addresses</h2>
-                <p>
-                  {editingCustomer ? "Update" : "Add"} B2B customer details for
-                  the selected store
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCustomerModalOpen(false)}
-                aria-label="Close"
-              >
-                <X size={17} />
-              </button>
-            </div>
-
-            <div className="ns-form">
-              <label>
-                Legal Name {isProforma ? "*" : "(Optional)"}
-                <input
-                  className="ns-input"
-                  placeholder="Legal Company / Registered Trade Name"
-                  value={customerForm.legalName || ""}
-                  onChange={(event) =>
-                    handleCustomerFormChange("legalName", event.target.value)
-                  }
-                />
-              </label>
-
-              <label>
-                Customer Name / Trade Name *
-                <input
-                  className="ns-input"
-                  placeholder="Customer or Trade Name"
-                  value={customerForm.customerName}
-                  onChange={(event) =>
-                    handleCustomerFormChange("customerName", event.target.value)
-                  }
-                />
-              </label>
-
-              <label>
-                Phone Number *
-                <input
-                  className="ns-input"
-                  value={customerForm.mobileNumber}
-                  inputMode="numeric"
-                  maxLength={10}
-                  onChange={(event) =>
-                    handleCustomerFormChange(
-                      "mobileNumber",
-                      event.target.value.replace(/\D/g, "").slice(0, 10),
-                    )
-                  }
-                />
-              </label>
-
-              <label>
-                GST Registration Type
-                <select
-                  className="ns-input"
-                  value={customerForm.gstRegistrationType}
-                  onChange={(event) =>
-                    handleCustomerFormChange(
-                      "gstRegistrationType",
-                      event.target.value,
-                    )
-                  }
-                >
-                  {!isProforma && <option value="UNREGISTERED">Unregistered</option>}
-                  <option value="REGISTERED">Registered</option>
-                </select>
-              </label>
-
-              <label>
-                {customerForm.gstRegistrationType !== "UNREGISTERED"
-                  ? "GSTIN *"
-                  : "GSTIN (Optional)"}
-                <input
-                  className="ns-input"
-                  placeholder="15-character GSTIN"
-                  value={customerForm.gstin || ""}
-                  maxLength={15}
-                  disabled={customerForm.gstRegistrationType === "UNREGISTERED"}
-                  onChange={(event) =>
-                    handleCustomerFormChange(
-                      "gstin",
-                      event.target.value
-                        .toUpperCase()
-                        .replace(/[^0-9A-Z]/g, ""),
-                    )
-                  }
-                />
-              </label>
-
-              {(customerForm.gstRegistrationType !== "UNREGISTERED" ||
-                Boolean(customerForm.gstin?.trim()) ||
-                isProforma) && (
-                <label style={{ gridColumn: "1 / -1" }}>
-                  Trade Name (Optional)
-                  <input
-                    className="ns-input"
-                    placeholder="Trade / Brand / Shop Name (if different from legal name)"
-                    value={customerForm.tradeName || ""}
-                    onChange={(event) =>
-                      handleCustomerFormChange("tradeName", event.target.value)
-                    }
-                  />
-                </label>
-              )}
-
-              <label>
-                Email (Optional)
-                <input
-                  className="ns-input"
-                  type="email"
-                  value={customerForm.email}
-                  onChange={(event) =>
-                    handleCustomerFormChange("email", event.target.value)
-                  }
-                />
-              </label>
-
-              <label>
-                State
-                <input
-                  className="ns-input"
-                  value={customerForm.state}
-                  onChange={(event) =>
-                    handleCustomerFormChange("state", event.target.value)
-                  }
-                />
-              </label>
-
-              {!isProforma && (
-  <>
-    <label>
-      Billing Address
-      <textarea
-        value={customerForm.billingAddress}
-        onChange={(event) =>
-          handleCustomerFormChange(
-            "billingAddress",
-            event.target.value,
-          )
-        }
-      />
-    </label>
-    <label>
-      Shipping Address
-      <textarea
-        value={customerForm.shippingAddress}
-        disabled={sameAsBilling}
-        onChange={(event) =>
-          handleCustomerFormChange(
-            "shippingAddress",
-            event.target.value,
-          )
-        }
-      />
-    </label>
-
-    <label className="ns-check">
-      <input
-        type="checkbox"
-        checked={sameAsBilling}
-        onChange={(event) =>
-          handleSameAsBilling(event.target.checked)
-        }
-      />
-      Same as Billing Address
-    </label>
-  </>
-)}
-            </div>
-
-            <div className="ns-modal-foot">
-              <button
-                type="button"
-                className="ns-btn"
-                onClick={() => setCustomerModalOpen(false)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="ns-btn primary"
-                disabled={savingCustomer}
-                onClick={handleSaveB2BCustomer}
-              >
-                {savingCustomer ? "Saving..." : "Save Customer Details"}
-              </button>
-            </div>
-          </div>
-        </div>
+      {customerModal && (
+        <CustomerModal
+          customer={customerModal.customer}
+          prefillMobile={customerModal.prefillMobile}
+          storeId={selectedStoreId}
+          isProforma={isProforma}
+          toast={toast}
+          onClose={() => setCustomerModal(null)}
+          onSaved={handleCustomerSaved}
+        />
       )}
 
       {/* ============ BATCH MODAL (invoice edit, multiple batches) ============ */}

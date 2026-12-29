@@ -6,10 +6,11 @@ import { useAuth } from "../../auth/AuthContext";
 import { getInvoice } from "../../services/orderService";
 import { calculatePayment, addPayment, previewPosPayment, checkoutPosPayment } from "../../services/paymentService";
 import { useCart } from "../context/CartContext";
-import { saleKeyErrorMessage } from "../../utils/saleKey";
+import { newSaleKey, saleKeyErrorMessage } from "../../utils/saleKey";
 import { readHeldPayments, writeHeldPayments } from "../utils/heldPayments";
 import toast from "react-hot-toast";
 import useConfirm from "../../components/ui/useConfirm";
+import "./PaymentPage.css";
 
 /* ============================================================
    CONSTANTS
@@ -58,7 +59,8 @@ const statusColor = (status) => {
   const s = (status || "").toUpperCase();
   if (s === "PAID") return { bg: "#d1fae5", color: "#065f46", border: "#6ee7b7" };
   if (s === "CANCELLED" || s === "RETURNED") return { bg: "#fee2e2", color: "#991b1b", border: "#fca5a5" };
-  return { bg: "#eff6ff", color: "#1e40af", border: "#93c5fd" }; // PENDING_PAYMENT
+  // UNPAID, PARTIALLY_PAID or PENDING_PAYMENT: money is still due
+  return { bg: "var(--c-warning-bg)", color: "var(--c-warning-text)", border: "var(--c-warning-border)" };
 };
 
 let rowCounter = 0;
@@ -115,6 +117,10 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const saveInProgressRef = useRef(false);
+  // One key per payment page visit: a second save of the same payment is not recorded twice.
+  const paymentKey = useRef(null);
+  // A part payment is possible only on the Sales pages; POS always collects the full amount.
+  const allowPartial = Boolean(salesBase) && !embedded && !checkoutDraft;
 
   /* ---------- Change-return confirmation ----------
      Only relevant when the entered payment(s) exceed the balance
@@ -193,6 +199,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
 
   // A row still needs attention before it can be included (missing
   // reference number for a non-cash method) — used to block saving.
+  const hasTooManyDecimals = rows.some((r) => /\.\d{3,}$/.test(String(r.amount).trim()));
   const hasIncompleteRow = rows.some((r) => {
     if (r.method === "CASH") return false;
     const enteredAmount = Number(r.amount) > 0;
@@ -311,15 +318,17 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
   // become available. When payments land exactly on the balance (no
   // change involved), this is skipped entirely.
   const needsChangeConfirmation = Number(calc?.changeReturn ?? 0) > 0;
+  const enoughEntered = fullyCovered || (allowPartial && Number(calc?.appliedAmount) > 0);
 
   const locked = ["PAID", "CANCELLED", "RETURNED"].includes(invoice?.orderStatus);
   const canSave = !locked && !calcLoading && !calcError && !hasIncompleteRow
-    && fullyCovered && (!needsChangeConfirmation || changeConfirmed) && canRecordPayment;
+    && !hasTooManyDecimals && enoughEntered && (!needsChangeConfirmation || changeConfirmed) && canRecordPayment;
 
   /* ============================================================
      SAVE PAYMENT — POST /sales-payments
-     Partial payments are not allowed: the entered payments must add
-     up to the exact remaining balance before this is allowed to fire.
+     Sales pages may save less than the balance; the rest stays due.
+     In POS the entered payments must add up to the exact remaining
+     balance before this is allowed to fire.
 
      The cart is cleared the moment Save Payment succeeds (see
      handleSavePayment below) — that's the point the sale is actually
@@ -354,7 +363,11 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
       toast.error("Please resolve the highlighted issue before saving payment:\n" + calcError);
       return;
     }
-    if (!fullyCovered) {
+    if (hasTooManyDecimals) {
+      toast.error("Enter amounts with at most 2 decimal places.");
+      return;
+    }
+    if (!enoughEntered) {
       toast.error(
         "Partial payments are not allowed. Please collect the full remaining balance " +
           money(calc?.balanceAmount ?? invoice?.balanceAmount) +
@@ -376,7 +389,10 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
       const saleKey = checkoutDraft ? checkoutDraft.saleKey || getSaleKey() : null;
       const response = checkoutDraft && !createdOrderId
         ? await checkoutPosPayment({ order: checkoutDraft.order, collectedBy: collectedBy.trim(), payments }, saleKey)
-        : await addPayment({ orderId, collectedBy: collectedBy.trim(), payments });
+        : await addPayment(
+            { orderId, collectedBy: collectedBy.trim(), payments, allowPartial },
+            (paymentKey.current ??= newSaleKey()),
+          );
       const completedOrderId = response.orderId || orderId;
       if (checkoutDraft) setCreatedOrderId(completedOrderId);
       if (onPaymentSaved) onPaymentSaved(completedOrderId);
@@ -387,6 +403,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
         paidAmount: response.alreadyPaid,
         balanceAmount: response.balanceAmount,
         orderStatus: response.orderStatus,
+        paymentStatus: response.paymentStatus,
       }));
       setCalc((prev) => ({
         ...prev,
@@ -509,12 +526,12 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
     );
   }
 
-  const sc = statusColor(invoice?.orderStatus);
+  const sc = statusColor(invoice?.paymentStatus || invoice?.orderStatus);
 
   return (
-    <div style={compact ? { padding: "18px", background: "#fff", fontFamily: "sans-serif" } : pageStyle}>
+    <div className={compact ? undefined : "pay-page"} style={compact ? { padding: "18px", background: "#fff", fontFamily: "sans-serif" } : pageStyle}>
       {/* ================= TOP BAR ================= */}
-      {!compact && <div style={topBarStyle}>
+      {!compact && <div className="pay-top" style={topBarStyle}>
         <div>
           <div style={{ fontSize: "16px", fontWeight: 700, color: "#0f172a" }}>Automobile ERP</div>
           <div style={{ fontSize: "12px", color: "#94a3b8" }}>
@@ -532,7 +549,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
       </div>}
 
       {/* ================= MAIN GRID ================= */}
-      {!compact && <div style={mainGridStyle}>
+      {!compact && <div className="pay-main">
         {/* -------- LEFT: INVOICE SUMMARY -------- */}
         <div style={cardStyle}>
           <SectionHeader icon={<ReceiptText size={18} />} title="Invoice Summary" subtitle="From server" />
@@ -549,7 +566,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
               color: sc.color,
               border: `1px solid ${sc.border}`,
             }}>
-              {invoice?.orderStatus}
+              {String(invoice?.paymentStatus || invoice?.orderStatus || "").replaceAll("_", " ")}
             </span>
           </div>
           <Divider />
@@ -624,7 +641,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
 
       {/* ================= ADD PAYMENT ================= */}
       <div style={compact ? { padding: "4px" } : { ...cardStyle, marginTop: "16px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+        <div className={compact ? undefined : "pay-head"} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#2563eb", display: "inline-block" }} />
             <span style={{ fontSize: "16px", fontWeight: 700, color: "#0f172a" }}>Payment · {money(invoiceTotal)}</span>
@@ -643,9 +660,12 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
             ✓ Payment recorded successfully. This invoice's payment methods are now locked.
           </div>
         )}
-        {!compact && !saved && !fullyCovered && (
+        {hasTooManyDecimals && <div style={errorBannerStyle}>⚠ Enter amounts with at most 2 decimal places.</div>}
+        {!compact && !saved && !locked && !fullyCovered && (
           <div style={infoBannerStyle}>
-            ℹ Partial payments aren't allowed — entered payments must add up to the full balance before you can save.
+            {allowPartial
+              ? "ℹ You can save a part payment. The rest stays due on this invoice."
+              : "ℹ Partial payments aren't allowed — entered payments must add up to the full balance before you can save."}
           </div>
         )}
         {!saved && fullyCovered && needsChangeConfirmation && !changeConfirmed && (
@@ -654,7 +674,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
           </div>
         )}
 
-        <div style={{ display: "grid", gridTemplateColumns: compact ? "120px 1fr 1fr 32px" : "140px 1fr 1fr 1fr 32px", gap: "10px", marginBottom: "6px" }}>
+        <div className={compact ? undefined : "pay-row pay-row--labels"} style={{ ...(compact && compactRowStyle), marginBottom: "6px" }}>
           <div style={colLabelStyle}>METHOD</div>
           <div style={colLabelStyle}>AMOUNT (₹)</div>
           <div style={colLabelStyle}>TRANSACTION / CHEQUE NO.</div>
@@ -664,7 +684,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
 
         {rows.map((row) => (
           <div key={row.rowId} style={{ marginBottom: "10px" }}>
-            <div style={{ display: "grid", gridTemplateColumns: compact ? "120px 1fr 1fr 32px" : "140px 1fr 1fr 1fr 32px", gap: "10px", alignItems: "start" }}>
+            <div className={compact ? undefined : "pay-row"} style={{ ...(compact && compactRowStyle), alignItems: "start" }}>
               <select
                 value={row.method}
                 disabled={saved}
@@ -746,7 +766,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
         <Divider style={{ margin: "18px 0" }} />
 
         {/* -------- STAT BOXES -------- */}
-        <div style={{ display: "grid", gridTemplateColumns: compact ? "repeat(3, 1fr)" : "repeat(4, 1fr)", gap: "12px" }}>
+        <div className={compact ? undefined : "pay-stats"} style={compact ? { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" } : undefined}>
           <StatBox label="Invoice Total" value={money(invoiceTotal)} />
           {!compact && <StatBox label="Already Paid" value={money(alreadyPaid)} />}
           <StatBox label="Current Payment" value={money(currentPayment)} highlight />
@@ -760,7 +780,7 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
           The two sets are mutually exclusive — no Back, Hold, or
           Save Payment button exists once `saved` is true. */}
       {confirmDialog}
-      <div style={compact ? { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginTop: "18px", paddingTop: "14px", borderTop: "1px solid #e2e8f0" } : footerBarStyle}>
+      <div className={compact ? undefined : "pay-footer"} style={compact ? { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginTop: "18px", paddingTop: "14px", borderTop: "1px solid #e2e8f0" } : footerBarStyle}>
         {!saved ? (
           <>
             {compact && <button style={backFooterBtnStyle} disabled={saving} onClick={() => { if (!saveInProgressRef.current) (onCancel || handleHoldPayment)(); }}>Cancel</button>}
@@ -776,8 +796,8 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
                 onClick={() => handleSavePayment(compact ? "INVOICE" : undefined)}
                 disabled={saving || !canSave}
                 title={
-                  !fullyCovered
-                    ? "Full payment is required before saving"
+                  !enoughEntered
+                    ? allowPartial ? "Enter an amount before saving" : "Full payment is required before saving"
                     : needsChangeConfirmation && !changeConfirmed
                     ? "Confirm the change return checkbox before saving"
                     : undefined
@@ -890,10 +910,10 @@ const topBarStyle = {
   marginBottom: "16px",
 };
 
-const mainGridStyle = {
+const compactRowStyle = {
   display: "grid",
-  gridTemplateColumns: "1fr 1fr",
-  gap: "16px",
+  gridTemplateColumns: "120px 1fr 1fr 32px",
+  gap: "10px",
 };
 
 const cardStyle = {

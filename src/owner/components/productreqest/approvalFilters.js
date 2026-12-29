@@ -14,6 +14,13 @@ const key = (value) => String(value ?? "").trim().toLowerCase();
 const NONE = "NONE";
 const REQUIRED = ["productName", "partNumber", "brand", "category", "master"]; // HSN is optional
 
+/** Newest request first. Request numbers only go up, so the highest one is the latest. */
+export const newestFirst = (products) =>
+  [...products].sort((a, b) => b.approvalRequestId - a.approvalRequestId);
+
+/** Only parts that were never fetched or that failed. The server does not fetch the others again. */
+export const canFetch = (product) => !product.fetchStatus || product.fetchStatus === "FAILED";
+
 /** The different values of one field with their counts, ignoring capitals. Missing values come last. */
 export function valuesOf(products, field) {
   const found = new Map();

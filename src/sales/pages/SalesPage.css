@@ -280,6 +280,10 @@ h1, h2, h3, h4, h5, h6, strong, b {
     text-overflow: ellipsis;
 }
 
+.sales-field-payment {
+    flex: 0 0 auto;
+}
+
 .sales-clear-btn {
     height: 38px;
     padding: 0 12px;
@@ -363,7 +367,7 @@ h1, h2, h3, h4, h5, h6, strong, b {
 }
 
 .sales-invoice-table th {
-    padding: 10px 16px;
+    padding: 10px 12px;
     text-align: left;
     font-size: 11px;
     font-weight: 700;
@@ -381,7 +385,7 @@ h1, h2, h3, h4, h5, h6, strong, b {
 }
 
 .sales-invoice-table td {
-    padding: 11px 16px;
+    padding: 11px 12px;
     font-size: 13px;
     font-weight: 400;
     color: var(--c-text);
@@ -395,11 +399,19 @@ h1, h2, h3, h4, h5, h6, strong, b {
     border-right: none;
 }
 
-/* AMOUNT column (7th) — right-aligned for numeric scanning */
+/* Amount and Balance — right-aligned for numeric scanning */
 
-.sales-invoice-table th:nth-child(7),
-.sales-invoice-table td:nth-child(7) {
+.sales-invoice-table th.sales-amount-col,
+.sales-invoice-table td.sales-amount-col {
     text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.sales-customer-name {
+    display: block;
+    max-width: clamp(190px, 17vw, 340px);
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* ACTION column (last) — right-aligned */
@@ -471,6 +483,32 @@ h1, h2, h3, h4, h5, h6, strong, b {
     letter-spacing: 0.02em;
     white-space: nowrap;
 }
+
+.sales-payment-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+}
+
+.sales-payment-cell small {
+    font-size: 11.5px;
+    color: var(--c-text-muted);
+}
+
+.sales-status-badge {
+    padding: 2px 8px;
+    border: 1px solid var(--c-border);
+    border-radius: 999px;
+    background: var(--c-bg-soft);
+    color: var(--c-text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.sales-status-badge.is-ok { border-color: var(--c-success-border); background: var(--c-success-bg); color: var(--c-success-text); }
+.sales-status-badge.is-warn { border-color: var(--c-warning-border); background: var(--c-warning-bg); color: var(--c-warning-text); }
+.sales-status-badge.is-danger { border-color: var(--c-danger-border); background: var(--c-danger-bg); color: var(--c-danger-text); }
 
 .sales-view-button {
     margin-left: 3px;
@@ -654,6 +692,10 @@ h1, h2, h3, h4, h5, h6, strong, b {
         flex: 0 1 135px;
         min-width: 100px;
     }
+    .sales-field-payment {
+        height: 36px;
+        padding: 0 8px;
+    }
     .sales-search {
         height: 36px;
         padding: 0 8px;
@@ -726,6 +768,12 @@ h1, h2, h3, h4, h5, h6, strong, b {
     .sales-field-store {
         flex: 1 1 100%;
         width: 100%;
+    }
+    .sales-field-payment {
+        flex: 1 1 100%;
+    }
+    .sales-field-payment select {
+        flex: 1;
     }
     .sales-search {
         flex: 1 1 100%;

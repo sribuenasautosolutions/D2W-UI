@@ -72,6 +72,7 @@ export default function SalesPage() {
 
     const [fromDate, setFromDate] = useState("");
     const [toDate, setToDate] = useState("");
+    const [paymentStatus, setPaymentStatus] = useState("");
 
     const [loading, setLoading] =
         useState(false);
@@ -168,6 +169,7 @@ const loadSales = useCallback(
                 && (!toDate || saleDate <= toDate);
             const matchesSearch = !query || [
                 sale.orderId,
+                `INV-${String(sale.orderId).padStart(6, "0")}`,
                 sale.customerName,
                 sale.phone,
                 sale.paymentMethod,
@@ -178,7 +180,8 @@ const loadSales = useCallback(
                     .toLowerCase()
                     .includes(query)
             );
-            return matchesDate && matchesSearch;
+            const matchesPayment = !paymentStatus || sale.paymentStatus === paymentStatus;
+            return matchesDate && matchesSearch && matchesPayment;
 
         });
 
@@ -189,7 +192,7 @@ const loadSales = useCallback(
             return (b.orderId || 0) - (a.orderId || 0);
         });
 
-    }, [fromDate, sales, search, toDate]);
+    }, [fromDate, paymentStatus, sales, search, toDate]);
 
 
     /*
@@ -200,7 +203,7 @@ const loadSales = useCallback(
     const [pageNumber, setPageNumber] = useState(1);
         useEffect(() => {
             setPageNumber(1);
-        }, [search, fromDate, toDate, selectedStoreId]);
+        }, [search, fromDate, toDate, paymentStatus, selectedStoreId]);
         const totalPages = Math.max(1, Math.ceil(visibleSales.length / SALES_PAGE_SIZE));
         const currentPage = Math.min(pageNumber, totalPages);
         const pagedSales = useMemo(
@@ -423,6 +426,16 @@ const loadSales = useCallback(
                     </label>
                 )}
 
+                <label className="sales-field sales-field-payment">
+                    <span>Payment</span>
+                    <select value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)}>
+                        <option value="">All</option>
+                        <option value="PAID">Paid</option>
+                        <option value="PARTIALLY_PAID">Partially Paid</option>
+                        <option value="UNPAID">Unpaid</option>
+                    </select>
+                </label>
+
                 <div className="sales-search">
                     <Search size={16} />
                     <input
@@ -449,6 +462,8 @@ const loadSales = useCallback(
                         onEditInvoice={(orderId) => navigate(`edit/${orderId}`)}
                         onDeleteInvoice={handleDeleteInvoice}
                         canEditInvoice={canCreateSale === true}
+                        canCollectPayment={hasPermission?.("SALES.PAYMENT") === true}
+                        onCollectPayment={(orderId) => navigate(`payment/${orderId}`)}
                         canPermanentlyDelete={canPermanentlyDeleteInvoice}
                     />
                     {visibleSales.length > SALES_PAGE_SIZE && (

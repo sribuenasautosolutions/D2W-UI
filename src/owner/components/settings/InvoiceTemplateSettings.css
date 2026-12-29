@@ -1,0 +1,68 @@
+/* Invoice settings page. Colours, panels, .seg and .s-check come from tokens.css and simple.css. */
+.inv-set__grid { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
+.inv-set__controls { display: grid; gap: var(--sp-4); min-width: 0; }
+.inv-set .panel h2 { margin: 0; font-size: var(--fs-16); font-weight: var(--fw-600); }
+.inv-set__body { display: grid; gap: var(--sp-3); padding: 0 var(--sp-5) var(--sp-5); }
+.inv-set__note { margin: 0; color: var(--c-text-muted); font-size: 13px; }
+
+.inv-set__themes, .inv-set__colors { display: grid; gap: var(--sp-2); }
+.inv-set__colors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.inv-set__themes label, .inv-set__colors label { position: relative; display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--c-border); border-radius: 10px; font-size: var(--fs-14); cursor: pointer; }
+.inv-set__themes label:hover, .inv-set__colors label:hover { background: var(--c-surface-hover); }
+.inv-set__themes .is-on, .inv-set__colors .is-on { border-color: var(--c-primary); background: var(--c-primary-soft); box-shadow: inset 0 0 0 1px var(--c-primary); }
+.inv-set__themes label:focus-within, .inv-set__colors label:focus-within { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.inv-set__themes input, .inv-set__colors input { position: absolute; opacity: 0; }
+.inv-set__themes i { flex: none; width: 28px; height: 28px; border-radius: var(--r-sm); }
+.inv-set__colors i { flex: none; width: 18px; height: 18px; border-radius: var(--r-full); }
+.inv-set__themes b { display: block; font-weight: var(--fw-600); }
+.inv-set__themes small { display: block; color: var(--c-text-muted); font-size: 13px; }
+
+.inv-set__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-14); }
+
+.inv-set__fixed { display: grid; margin: 0; padding: var(--sp-1) var(--sp-3); border-radius: 10px; background: var(--c-bg-soft); font-size: var(--fs-14); list-style: none; }
+.inv-set__fixed li { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; }
+.inv-set__fixed small { margin-left: auto; color: var(--c-text-muted); font-size: 13px; }
+.inv-set__columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-5); }
+.inv-set__columns label { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 44px; font-size: var(--fs-14); cursor: pointer; }
+.inv-set__columns input { appearance: none; position: relative; flex: none; width: 38px; height: 22px; margin: 0; border-radius: var(--r-full); background: #8a94a6; cursor: pointer; transition: background .15s; }
+.inv-set__columns input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.inv-set__columns input:checked { background: var(--c-primary); }
+.inv-set__columns input:checked::after { transform: translateX(16px); }
+.inv-set__columns input:disabled { opacity: .5; cursor: not-allowed; }
+.inv-set__columns input:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+
+.inv-set__status { display: grid; justify-items: start; gap: var(--sp-2); }
+.inv-set__status:not(:empty) { margin-bottom: var(--sp-4); }
+.inv-set__themes label:has(:disabled), .inv-set__colors label:has(:disabled) { cursor: not-allowed; }
+.inv-set__themes label:has(:disabled):not(.is-on), .inv-set__colors label:has(:disabled):not(.is-on) { opacity: .6; }
+
+.inv-set__failed { margin: 0; color: var(--c-danger-text, #b42318); font-size: 13px; }
+
+.inv-set__result { position: sticky; top: var(--sp-4); }
+.inv-set__preview { display: flex; justify-content: center; margin: 0 var(--sp-5); min-height: 200px; }
+.inv-set__preview .invoice-sheet { width: 100%; margin: 0; }
+.inv-set__preview .vy-sheet--landscape { min-height: 210mm; }
+.inv-set__result .inv-set__note { padding: var(--sp-3) var(--sp-5) var(--sp-5); }
+
+.inv-set__warning > div { display: flex; align-items: flex-start; gap: var(--sp-3); margin-bottom: var(--sp-4); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--c-warning-border); border-radius: 12px; background: var(--c-warning-bg); font-size: var(--fs-14); }
+.inv-set__warning svg { flex: none; color: var(--c-warning-text); }
+.inv-set__warning p { margin: 0; color: var(--c-text); }
+.inv-set__warning b { display: block; color: var(--c-warning-text); font-weight: var(--fw-600); }
+.inv-set__measure { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+.inv-set__measure .invoice-sheet { min-height: 0; padding: 0; border: 0; }
+
+@media (max-width: 1100px) {
+  /* One column: the warning stays at the bottom of the screen while the choices above it are changed. */
+  .inv-set__grid { display: flex; flex-direction: column; align-items: stretch; }
+  .inv-set__result { display: contents; }
+  .inv-set__warning { position: sticky; bottom: var(--sp-3); z-index: 1; }
+  .inv-set__warning > div { margin: 0; }
+  .inv-set__warning:empty { margin-top: calc(-1 * var(--sp-4)); } /* no double gap */
+}
+@media (max-width: 640px) {
+  .inv-set__body, .inv-set__result .inv-set__note { padding-inline: var(--sp-4); }
+  .inv-set__preview { margin-inline: var(--sp-4); }
+}
+@media (max-width: 420px) {
+  .inv-set__columns, .inv-set__colors { grid-template-columns: minmax(0, 1fr); }
+}

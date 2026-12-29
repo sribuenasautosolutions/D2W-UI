@@ -1,0 +1,13 @@
+/* Layout of the full Collect Payment page. The POS payment window sets its own columns. */
+.pay-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.pay-row { display: grid; grid-template-columns: 140px repeat(3, minmax(0, 1fr)) 32px; gap: 10px; }
+.pay-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+
+@media (max-width: 640px) {
+  .pay-page { padding-bottom: 150px !important; }
+  .pay-top, .pay-head { flex-wrap: wrap; gap: 8px; }
+  .pay-main, .pay-row { grid-template-columns: minmax(0, 1fr); }
+  .pay-row--labels { display: none; }
+  .pay-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pay-footer { flex-wrap: wrap; gap: 8px; padding: 10px 16px !important; }
+}

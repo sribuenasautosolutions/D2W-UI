@@ -1,0 +1,472 @@
+/* =====================================================================
+   CustomerModal — Clean, minimal New / Edit Party modal
+   Scoped with .cm-* classes; built on tokens from src/styles/tokens.css
+   ===================================================================== */
+
+@keyframes cm-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes cm-pop-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.99);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes cm-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.cm-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.42);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    animation: cm-fade-in 0.14s ease-out;
+}
+
+.cm-modal {
+    width: min(520px, 100%);
+    max-height: min(90vh, 720px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--c-surface, #ffffff);
+    color: var(--c-text, #151515);
+    border: 1px solid var(--c-border, #e8e6e0);
+    border-radius: 12px;
+    box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.22);
+    animation: cm-pop-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cm-modal * {
+    box-sizing: border-box;
+}
+
+/* ---------------- Header ---------------- */
+.cm-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 22px;
+    background: linear-gradient(135deg, var(--c-primary, #365cf5) 0%, var(--c-primary-dark, #2746d0) 100%);
+    color: #ffffff;
+    flex-shrink: 0;
+}
+
+.cm-title {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: #ffffff;
+}
+
+.cm-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    border: 0;
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s ease;
+}
+
+.cm-close:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.26);
+}
+
+.cm-close:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* ---------------- Body ---------------- */
+.cm-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 20px 22px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.cm-body::-webkit-scrollbar {
+    display: none;
+}
+
+.cm-section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.cm-section-title {
+    margin: 0;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--c-border-soft, #f1efea);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--c-primary-dark, #2746d0);
+}
+
+.cm-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+}
+
+.cm-span-2 {
+    grid-column: 1 / -1;
+}
+
+/* ---------------- Fields ---------------- */
+.cm-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.cm-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--c-text, #151515);
+}
+
+.cm-req {
+    color: var(--c-danger, #ef4444);
+    font-weight: 600;
+}
+
+.cm-opt {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--c-text-faint, #9ca3af);
+}
+
+.cm-counter {
+    font-size: 11.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-faint, #9ca3af);
+}
+
+.cm-counter.ready {
+    color: var(--c-success-text, #047857);
+}
+
+.cm-input,
+.cm-textarea {
+    width: 100%;
+    border: 1px solid var(--c-border-strong, #d5d2c9);
+    border-radius: 8px;
+    background: var(--c-surface, #ffffff);
+    color: var(--c-text, #151515);
+    font-family: inherit;
+    font-size: 13px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cm-input {
+    height: 38px;
+    padding: 0 12px;
+}
+
+.cm-input.mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    letter-spacing: 0.04em;
+}
+
+.cm-textarea {
+    min-height: 72px;
+    padding: 10px 12px;
+    resize: vertical;
+    line-height: 1.45;
+}
+
+.cm-input::placeholder,
+.cm-textarea::placeholder {
+    color: var(--c-text-faint, #9ca3af);
+    font-family: inherit;
+    letter-spacing: normal;
+}
+
+.cm-input:hover:not(:disabled):not([aria-invalid="true"]),
+.cm-textarea:hover:not(:disabled):not([aria-invalid="true"]) {
+    border-color: var(--c-text-faint, #9ca3af);
+}
+
+/* Override .ns-page global focus reset cleanly */
+.cm-modal .cm-input:focus,
+.cm-modal .cm-input:focus-visible,
+.cm-modal .cm-textarea:focus,
+.cm-modal .cm-textarea:focus-visible {
+    outline: none !important;
+    border-color: var(--c-primary, #365cf5) !important;
+    box-shadow: 0 0 0 3px rgba(54, 92, 245, 0.12) !important;
+}
+
+.cm-modal .cm-input[aria-invalid="true"],
+.cm-modal .cm-textarea[aria-invalid="true"] {
+    border-color: var(--c-danger, #ef4444) !important;
+    background: var(--c-danger-bg, #fef2f2);
+}
+
+.cm-error {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--c-danger-text, #b91c1c);
+}
+
+/* ---------------- GST Status Toggle ---------------- */
+.cm-segmented {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--c-primary-soft, #eef2ff);
+    border: 1px solid var(--c-primary-border, #c3cffc);
+}
+
+.cm-seg-btn {
+    height: 30px;
+    min-width: 112px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--c-primary-dark, #2746d0);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cm-seg-btn:hover:not(.active) {
+    background: rgba(54, 92, 245, 0.08);
+}
+
+.cm-seg-btn.active {
+    background: var(--c-primary, #365cf5);
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(54, 92, 245, 0.28);
+}
+
+/* ---------------- GSTIN Row ---------------- */
+.cm-gstin-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+}
+
+.cm-fetch-btn {
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid var(--c-primary-border, #c3cffc);
+    background: var(--c-primary-soft, #eef2ff);
+    color: var(--c-primary-dark, #2746d0);
+    font-size: 12.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.cm-fetch-btn:hover:not(:disabled) {
+    background: var(--c-primary, #365cf5);
+    border-color: var(--c-primary, #365cf5);
+    color: #ffffff;
+}
+
+.cm-fetch-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.cm-lookup-msg {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--c-success-text, #047857);
+}
+
+.cm-lookup-msg.failed {
+    color: var(--c-warning-text, #b45309);
+}
+
+.cm-lookup-msg svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+/* ---------------- Expand Link ---------------- */
+.cm-expand-link {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: var(--c-primary-dark, #2746d0);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.cm-expand-link:hover {
+    text-decoration: underline;
+}
+
+/* ---------------- Shipping Checkbox ---------------- */
+.cm-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--c-text-soft, #4b5563);
+    cursor: pointer;
+    user-select: none;
+}
+
+.cm-check input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--c-primary, #365cf5);
+    cursor: pointer;
+}
+
+/* ---------------- Footer ---------------- */
+.cm-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 22px;
+    border-top: 1px solid var(--c-border, #e8e6e0);
+    background: var(--c-bg-soft, #faf9f6);
+    flex-shrink: 0;
+}
+
+.cm-btn {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.cm-btn.ghost {
+    border: 1px solid var(--c-border-strong, #d5d2c9);
+    background: var(--c-surface, #ffffff);
+    color: var(--c-text-soft, #4b5563);
+}
+
+.cm-btn.ghost:hover:not(:disabled) {
+    background: var(--c-surface-hover, #f5f4f0);
+    color: var(--c-text, #151515);
+}
+
+.cm-btn.primary {
+    border: 1px solid var(--c-primary, #365cf5);
+    background: var(--c-primary, #365cf5);
+    color: var(--c-on-primary, #ffffff);
+}
+
+.cm-btn.primary:hover:not(:disabled) {
+    background: var(--c-primary-dark, #2746d0);
+    border-color: var(--c-primary-dark, #2746d0);
+}
+
+.cm-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.cm-spin {
+    animation: cm-spin 0.8s linear infinite;
+}
+
+/* ---------------- Responsive ---------------- */
+@media (max-width: 560px) {
+    .cm-overlay {
+        padding: 12px;
+        align-items: flex-end;
+    }
+
+    .cm-head,
+    .cm-body,
+    .cm-foot {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    .cm-grid,
+    .cm-gstin-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cm-segmented {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cm-foot {
+        display: grid;
+        grid-template-columns: 1fr 1.4fr;
+    }
+}
