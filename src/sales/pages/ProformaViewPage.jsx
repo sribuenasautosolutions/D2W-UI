@@ -166,8 +166,34 @@ export default function ProformaViewPage() {
   const gstin = String(record.customerGstin || "").trim();
   const gstType = String(record.customerGstRegistrationType || "").trim();
   const hasCustomerGst = Boolean(gstin) && !/^unregistered/i.test(gstin) && !/^unregistered/i.test(gstType);
-  const showDiscount = settings.showDiscountCol && items.some((item) => Number(item.discountPercentage || 0) > 0 || Number(item.discountAmount || 0) > 0);
-  const colWidths = showDiscount ? COLUMN_WIDTHS_WITH_DISCOUNT : COLUMN_WIDTHS_NO_DISCOUNT;
+  const showDiscount = settings.showDiscountCol !== false && items.some((item) => Number(item.discountPercentage || 0) > 0 || Number(item.discountAmount || 0) > 0);
+  const cols = {
+    slNo: settings.showSlNoCol !== false,
+    partNo: settings.showPartNoCol !== false,
+    brand: settings.showBrandCol !== false,
+    hsn: settings.showHsnCol !== false,
+    unit: settings.showUnitCol !== false,
+    rate: settings.showRateCol !== false,
+    mrp: settings.showMrpCol !== false,
+    discount: showDiscount,
+    gst: settings.showGstRateCol !== false || settings.showTaxAmountCol !== false,
+    gstRate: settings.showGstRateCol !== false,
+    taxAmount: settings.showTaxAmountCol !== false,
+  };
+  const baseColWidths = [
+    cols.slNo && 4,
+    24,
+    cols.brand && 10,
+    cols.hsn && 8,
+    6,
+    cols.rate && 10,
+    cols.mrp && 10,
+    cols.discount && 9,
+    cols.gst && 8,
+    11,
+  ].filter(Boolean);
+  const colWidthSum = baseColWidths.reduce((sum, w) => sum + w, 0) || 100;
+  const colWidths = baseColWidths.map((w) => (w / colWidthSum) * 100);
 
   const totalMrp = items.reduce((sum, item) => sum + Number(item.mrp || 0) * Number(item.quantity || 0), 0);
   const totalItemDiscount = items.reduce((sum, item) => sum + Number(item.discountAmount || 0), 0);
@@ -250,7 +276,7 @@ export default function ProformaViewPage() {
           {record.customerEmail && <span><Mail size={12}/>{record.customerEmail}</span>}
           {hasCustomerGst && <span>GSTIN {gstin}</span>}
           {hasCustomerGst && gstType && <span>GST Type {gstType}</span>}
-          {record.shippingAddress && <span>Shipping Address: {record.shippingAddress}</span>}
+          {record.shippingAddress && settings.showShipTo !== false && <span>Shipping Address: {record.shippingAddress}</span>}
           {record.placeOfSupply && <span>Place of Supply: {record.placeOfSupply}</span>}
         </div>
         <div className="proforma-meta">
@@ -265,34 +291,43 @@ export default function ProformaViewPage() {
           <colgroup>{colWidths.map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}</colgroup>
           <thead>
   <tr>
-    <th className="ctr">Sl No</th><th>Part Details</th><th>Brand</th><th className="ctr">HSN</th><th className="ctr">Qty</th>
-    <th className="num">Rate</th><th className="num">MRP</th>
-    {showDiscount && <th className="num">Discount</th>}
-    <th className="num">GST</th><th className="num">Amount</th>
+    {cols.slNo && <th className="ctr">Sl No</th>}
+    <th>Part Details</th>
+    {cols.brand && <th>Brand</th>}
+    {cols.hsn && <th className="ctr">HSN</th>}
+    <th className="ctr">Qty</th>
+    {cols.rate && <th className="num">Rate</th>}
+    {cols.mrp && <th className="num">MRP</th>}
+    {cols.discount && <th className="num">Discount</th>}
+    {cols.gst && <th className="num">GST</th>}
+    <th className="num">Amount</th>
   </tr>
 </thead>
           <tbody>
             {items.map((item, index) => <tr key={`${item.id || item.inventoryId}-${index}`}>
-  <td className="ctr">{index + 1}</td>
+  {cols.slNo && <td className="ctr">{index + 1}</td>}
   <td className="item-description">
     <strong>{item.itemName}</strong>
-    {showUnitLabel(item) && <ProductUnitLabel product={item}/>}
-     <small className="proforma-partno">
+    {cols.unit && showUnitLabel(item) && <ProductUnitLabel product={item}/>}
+    {cols.partNo && <small className="proforma-partno">
       <span>Part No: {maskPartNos ? maskPartNo(item.partNumber) : (item.partNumber || "—")}</span>
-    </small>
+    </small>}
     {record.sourceLeadId && <>
       <small>{item.description}</small>
       <small>{item.availabilityStatus?.replaceAll("_", " ")}{item.estimatedAvailabilityDate ? ` · Expected ${date(item.estimatedAvailabilityDate)}` : ""}</small>
     </>}
   </td>
- <td className="item-description">{item.brandName || "—"}</td>
-  <td className="ctr">{item.hsnCode || "—"}</td>
-  <td className="ctr">{qtyText(Number(item.quantity || 0), item.stockUnit)}</td>
-  <td className="num">{money(item.unitPrice)}</td>
-  <td className="num">{money(item.mrp)}</td>
-  {showDiscount && <td className="num"><span>{Number(item.discountPercentage || 0)}%</span><small>{money(item.discountAmount)}</small></td>}
-  <td className="num"><span>{Number(item.gstPercentage || 0)}%</span><small>{money(lineGstAmount(item))}</small></td>
-  <td className="num">{money(item.lineTotal)}</td>
+  {cols.brand && <td className="item-description">{item.brandName || "—"}</td>}
+  {cols.hsn && <td className="ctr">{item.hsnCode || "—"}</td>}
+  <td className="ctr">{cols.unit ? qtyText(Number(item.quantity || 0), item.stockUnit) : Number(item.quantity || 0)}</td>
+  {cols.rate && <td className="num">{money(item.unitPrice)}</td>}
+  {cols.mrp && <td className="num">{money(item.mrp)}</td>}
+  {cols.discount && <td className="num"><span>{Number(item.discountPercentage || 0)}%</span><small>{money(item.discountAmount)}</small></td>}
+  {cols.gst && <td className="num">
+    {cols.gstRate && <span>{Number(item.gstPercentage || 0)}%</span>}
+    {cols.taxAmount && <small>{money(lineGstAmount(item))}</small>}
+  </td>}
+  <td className="num"><strong>{money(item.lineTotal)}</strong></td>
 </tr>)}
           </tbody>
         </table>
@@ -314,7 +349,7 @@ export default function ProformaViewPage() {
         </div>
       </section>
 
-      <footer className="proforma-footer"><strong>Terms</strong><span>This is a proforma invoice and does not create a tax liability or deduct stock.</span></footer>
+      {settings.showTerms !== false && <footer className="proforma-footer"><strong>Terms</strong><span>This is a proforma invoice and does not create a tax liability or deduct stock.</span></footer>}
             </td>
           </tr>
         </tbody>

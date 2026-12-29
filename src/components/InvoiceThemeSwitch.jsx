@@ -199,7 +199,32 @@ export function SaleDocumentSheet({ doc, className = "", id, sheetRef, settings:
   const isLandscape = doc.landscape || doc.tableVariant === "landscape";
   const isProforma = doc.tableVariant === "proforma";
   const showDiscount = Boolean(doc.showDiscount) && s.showDiscountCol !== false;
-  const widths = showDiscount ? SALE_WIDTHS_PROFORMA_WITH_DISCOUNT : SALE_WIDTHS_PROFORMA_NO_DISCOUNT;
+  const pfCols = {
+    slNo: s.showSlNoCol !== false,
+    partNo: s.showPartNoCol !== false,
+    hsn: s.showHsnCol !== false,
+    brand: s.showBrandCol !== false,
+    rate: s.showRateCol !== false,
+    mrp: s.showMrpCol !== false,
+    discount: showDiscount,
+    gst: s.showGstRateCol !== false || s.showTaxAmountCol !== false,
+    gstRate: s.showGstRateCol !== false,
+    taxAmount: s.showTaxAmountCol !== false,
+  };
+  const pfBaseWidths = [
+    pfCols.slNo && 4,
+    24,
+    pfCols.partNo && 10,
+    pfCols.hsn && 8,
+    6,
+    pfCols.rate && 10,
+    pfCols.mrp && 10,
+    pfCols.discount && 9,
+    pfCols.gst && 8,
+    11,
+  ].filter(Boolean);
+  const pfWidthSum = pfBaseWidths.reduce((sum, w) => sum + w, 0) || 100;
+  const widths = pfBaseWidths.map((w) => (w / pfWidthSum) * 100);
   const hasItems = doc.items.length > 0;
   const hasShipTo = Boolean(doc.shipTo?.lines?.length) && s.showShipTo !== false;
   const textSizeClass = invoiceTextSizeClass(s);
@@ -254,29 +279,43 @@ export function SaleDocumentSheet({ doc, className = "", id, sheetRef, settings:
       </colgroup>
       <thead>
         <tr>
-          <th className="ctr">Sl No</th><th>Part Details</th><th>Part No</th><th className="ctr">HSN</th><th className="ctr">Qty</th>
-          <th className="num">Rate</th><th className="num">MRP</th>
-          {showDiscount && <th className="num">Discount</th>}
-          <th className="num">GST</th><th className="num">Amount</th>
+          {pfCols.slNo && <th className="ctr">Sl No</th>}
+          <th>Part Details</th>
+          {pfCols.partNo && <th>Part No</th>}
+          {pfCols.hsn && <th className="ctr">HSN</th>}
+          <th className="ctr">Qty</th>
+          {pfCols.rate && <th className="num">Rate</th>}
+          {pfCols.mrp && <th className="num">MRP</th>}
+          {pfCols.discount && <th className="num">Discount</th>}
+          {pfCols.gst && <th className="num">GST</th>}
+          <th className="num">Amount</th>
         </tr>
       </thead>
       <tbody>
         {doc.items.map((item, index) => <tr key={item.key}>
-          <td className="ctr">{index + 1}</td>
+          {pfCols.slNo && <td className="ctr">{index + 1}</td>}
           <td>
-                        <strong>{saleDash(item.name)}</strong>
+            <strong>{saleDash(item.name)}</strong>
             {item.showUnit && <ProductUnitLabel product={item.raw} />}
-            <small className="vy-partno"><span>Brand: {saleDash(item.brand)}</span><span>HSN: {saleDash(item.hsn)}</span></small>
+            {(pfCols.brand || pfCols.hsn) && (
+              <small className="vy-partno">
+                {pfCols.brand && <span>Brand: {saleDash(item.brand)}</span>}
+                {pfCols.hsn && <span>HSN: {saleDash(item.hsn)}</span>}
+              </small>
+            )}
             {item.extras?.map((line, extraIndex) => line ? <small className="vy-extra" key={extraIndex}>{line}</small> : null)}
           </td>
-          <td className="vy-partno-col">{saleDash(item.partNo)}</td>
-          <td className="ctr">{saleDash(item.hsn)}</td>
+          {pfCols.partNo && <td className="vy-partno-col">{saleDash(item.partNo)}</td>}
+          {pfCols.hsn && <td className="ctr">{saleDash(item.hsn)}</td>}
           <td className="ctr">{item.qty}</td>
-          <td className="num">{SALE_RUPEE}{saleMoney(item.rate)}</td>
-          <td className="num">{SALE_RUPEE}{saleMoney(item.mrp)}</td>
-          {showDiscount && <td className="num"><span>{item.discountPct}%</span><small>{SALE_RUPEE}{saleMoney(item.discountAmount)}</small></td>}
-          <td className="num"><span>{item.gstPct}%</span><small>{SALE_RUPEE}{saleMoney(item.gst)}</small></td>
-          <td className="num">{SALE_RUPEE}{saleMoney(item.amount)}</td>
+          {pfCols.rate && <td className="num">{SALE_RUPEE}{saleMoney(item.rate)}</td>}
+          {pfCols.mrp && <td className="num">{SALE_RUPEE}{saleMoney(item.mrp)}</td>}
+          {pfCols.discount && <td className="num"><span>{item.discountPct}%</span><small>{SALE_RUPEE}{saleMoney(item.discountAmount)}</small></td>}
+          {pfCols.gst && <td className="num">
+            {pfCols.gstRate && <span>{item.gstPct}%</span>}
+            {pfCols.taxAmount && <small>{SALE_RUPEE}{saleMoney(item.gst)}</small>}
+          </td>}
+          <td className="num"><strong>{SALE_RUPEE}{saleMoney(item.amount)}</strong></td>
         </tr>)}
         {!hasItems && <tr><td colSpan={widths.length} style={{ textAlign: "center" }}>No items found.</td></tr>}
       </tbody>
