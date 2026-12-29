@@ -1,4 +1,8 @@
 /* Invoice settings page. Colours, panels, .seg and .s-check come from tokens.css and simple.css. */
+.inv-set__doc-tabs { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: var(--sp-4); border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-bg-soft); }
+.inv-set__doc-tab { height: 34px; padding: 0 16px; border: 0; border-radius: 7px; background: transparent; color: var(--c-text-soft); font-size: var(--fs-14); font-weight: var(--fw-500); cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+.inv-set__doc-tab:hover:not(.is-active) { color: var(--c-text); background: rgba(255, 255, 255, 0.7); }
+.inv-set__doc-tab.is-active { background: var(--c-primary); color: #fff; font-weight: var(--fw-600); box-shadow: 0 1px 2px rgba(54, 92, 245, 0.25); }
 .inv-set__grid { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
 .inv-set__controls { display: grid; gap: var(--sp-4); min-width: 0; }
 .inv-set .panel h2 { margin: 0; font-size: var(--fs-16); font-weight: var(--fw-600); }

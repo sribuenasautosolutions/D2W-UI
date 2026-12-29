@@ -1,7 +1,7 @@
 .proforma-page{min-height:100vh;background:var(--c-surface);padding: var(--sp-7);color:var(--c-text)}.proforma-page>header{display:flex;justify-content:space-between;align-items:center;margin-bottom: var(--sp-6)}.proforma-page h1{margin: var(--sp-1) 0;font-size:26px}.proforma-page p{margin: var(--sp-1) 0;color:var(--c-text-muted)}.proforma-page button,.proforma-view-actions button{border:0;border-radius:7px;background:#2563eb;color:#fff;padding: var(--sp-3) var(--sp-4);font-weight:700;cursor:pointer}.proforma-page button.quiet,.proforma-view-actions button.quiet{background:#fff;color:#334155;border:1px solid #dbe3ef}.proforma-card{background:#fff;border:1px solid #e3e9f2;border-radius:12px;padding: var(--sp-6);box-shadow:0 4px 18px rgba(15,23,42,.04)}.proforma-card table{width:100%;border-collapse:collapse}.proforma-card th,.proforma-card td{text-align:left;padding: var(--sp-3);border-bottom:1px solid #edf1f6}.proforma-card td:last-child{display:flex;gap: var(--sp-2);flex-wrap:wrap}.proforma-empty{text-align:center;padding: var(--sp-10);color:#8491a5}
 .proforma-invoice-page{min-height:100vh;background:#f4f6f9;color:#111827;padding-bottom: var(--sp-8)}.proforma-view-header{min-height:66px;position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap: var(--sp-5);padding: 0 var(--sp-6);border-bottom:1px solid #e3e7ed;background:#fff}.proforma-view-heading,.proforma-view-actions{display:flex;align-items:center;gap: var(--sp-3)}.proforma-view-heading h1{margin: 0;font-size:18px;font-weight:750}.proforma-view-heading span{display:block;margin-top: 2px;color:#6b7280;font-size:12px}.proforma-icon-button{width:36px;height:36px;display:grid;place-items:center;border:1px solid #dfe4eb;border-radius:8px;background:#fff;color:#64748b;cursor:pointer}.proforma-view-actions button{display:inline-flex;align-items:center;gap: var(--sp-2)}
-.proforma-invoice-sheet{width:min(1050px,calc(100% - 48px));margin: var(--sp-6) auto;padding: var(--sp-8) var(--sp-8) var(--sp-8);box-sizing:border-box;border:1px solid #dfe4ea;border-radius:10px;background:#fff;box-shadow:0 5px 20px rgba(15,23,42,.06)}.proforma-invoice-title{margin: 0;text-align:center;font-family:Georgia,"Times New Roman",serif;font-size:30px;letter-spacing:.8px}.proforma-not-tax{margin: var(--sp-1) 0 var(--sp-7);text-align:center;color:#b42318;font-size:10px;font-weight:800;letter-spacing:1.1px}.proforma-letterhead{display:flex;justify-content:space-between;gap: var(--sp-7);padding-bottom: var(--sp-7);border-bottom:1px solid #dfe4ea}.proforma-entity,.proforma-bill-to{display:grid;align-content:start;gap: var(--sp-1);min-width:0}.proforma-entity small,.proforma-bill-to small{margin-bottom: var(--sp-1);color:#7c8798;font-size:10px;font-weight:700;letter-spacing:.7px}.proforma-entity strong{font-family:Georgia,"Times New Roman",serif;font-size:20px;font-weight:600}.proforma-bill-to strong{font-family:Georgia,"Times New Roman",serif;font-size:18px;font-weight:600}.proforma-entity span,.proforma-bill-to span{display:flex;align-items:flex-start;gap: var(--sp-2);color:#4b5563;font-size:12.5px;line-height:1.45}.proforma-logo-meta{width:300px;display:flex;flex-direction:column;align-items:flex-end;gap: var(--sp-4)}.proforma-logo-meta img{width:125px;height:68px;object-fit:contain}.proforma-logo-meta dl{width:100%;display:grid;gap: var(--sp-2);margin: 0}.proforma-logo-meta dl div{display:grid;grid-template-columns:125px 1fr;gap: var(--sp-3);font-size:12px}.proforma-logo-meta dt{color:#6b7280}.proforma-logo-meta dd{margin: 0;text-align:right;font-weight:700}.proforma-bill-to{margin-top: var(--sp-6);padding-bottom: var(--sp-6);border-bottom:1px solid #dfe4ea}
-.proforma-items-wrap{margin-top: var(--sp-7);overflow:auto;border:1px solid #dfe4ea;border-radius:8px}.proforma-invoice-table{width:100%;min-width:850px;border-collapse:collapse;font-family:Georgia,"Times New Roman",serif;font-size:12px}.proforma-invoice-table th{padding: var(--sp-3) var(--sp-2);border-bottom:1px solid #dfe4ea;background:#f8fafc;color:#374151;font-size:10px;font-weight:600;text-align:center;text-transform:uppercase;letter-spacing:.35px}.proforma-invoice-table th:nth-child(2){text-align:left}.proforma-invoice-table td{padding: var(--sp-3) var(--sp-2);border-bottom:1px solid #e2e7ed;text-align:right;vertical-align:top;white-space:nowrap}.proforma-invoice-table td:first-child,.proforma-invoice-table td:nth-child(3),.proforma-invoice-table td:nth-child(4){text-align:center}.proforma-invoice-table td.item-description{text-align:left;white-space:normal}.item-description strong,.item-description span,.proforma-invoice-table td small{display:block}.item-description strong{font-size:13px}.item-description span{margin-top: 3px;color:#4b5563}.item-description small,.proforma-invoice-table td small{margin-top: 3px;color:#7c8798;font-size:10px}
+.proforma-invoice-sheet{width:min(1050px,calc(100% - 48px));margin: var(--sp-6) auto;padding: var(--sp-8) var(--sp-8) var(--sp-8);box-sizing:border-box;border:1px solid #dfe4ea;border-radius:10px;background:#fff;box-shadow:0 5px 20px rgba(15,23,42,.06)}.proforma-invoice-title{margin: 0;text-align:center;font-family:inherit;font-size:30px;letter-spacing:.8px}.proforma-not-tax{margin: var(--sp-1) 0 var(--sp-7);text-align:center;color:#b42318;font-size:10px;font-weight:800;letter-spacing:1.1px}.proforma-letterhead{display:flex;justify-content:space-between;gap: var(--sp-7);padding-bottom: var(--sp-7);border-bottom:1px solid #dfe4ea}.proforma-entity,.proforma-bill-to{display:grid;align-content:start;gap: var(--sp-1);min-width:0}.proforma-entity small,.proforma-bill-to small{margin-bottom: var(--sp-1);color:#7c8798;font-size:10px;font-weight:700;letter-spacing:.7px}.proforma-entity strong{font-family:inherit;font-size:20px;font-weight:600}.proforma-bill-to strong{font-family:inherit;font-size:18px;font-weight:600}.proforma-entity span,.proforma-bill-to span{display:flex;align-items:flex-start;gap: var(--sp-2);color:#4b5563;font-size:12.5px;line-height:1.45}.proforma-logo-meta{width:300px;display:flex;flex-direction:column;align-items:flex-end;gap: var(--sp-4)}.proforma-logo-meta img{width:125px;height:68px;object-fit:contain}.proforma-logo-meta dl{width:100%;display:grid;gap: var(--sp-2);margin: 0}.proforma-logo-meta dl div{display:grid;grid-template-columns:125px 1fr;gap: var(--sp-3);font-size:12px}.proforma-logo-meta dt{color:#6b7280}.proforma-logo-meta dd{margin: 0;text-align:right;font-weight:700}.proforma-bill-to{margin-top: var(--sp-6);padding-bottom: var(--sp-6);border-bottom:1px solid #dfe4ea}
+.proforma-items-wrap{margin-top: var(--sp-7);overflow:auto;border:1px solid #dfe4ea;border-radius:8px}.proforma-invoice-table{width:100%;min-width:850px;border-collapse:collapse;font-family:inherit;font-size:12px}.proforma-invoice-table th{padding: var(--sp-3) var(--sp-2);border-bottom:1px solid #dfe4ea;background:#f8fafc;color:#374151;font-size:10px;font-weight:600;text-align:center;text-transform:uppercase;letter-spacing:.35px}.proforma-invoice-table th:nth-child(2){text-align:left}.proforma-invoice-table td{padding: var(--sp-3) var(--sp-2);border-bottom:1px solid #e2e7ed;text-align:right;vertical-align:top;white-space:nowrap}.proforma-invoice-table td:first-child,.proforma-invoice-table td:nth-child(3),.proforma-invoice-table td:nth-child(4){text-align:center}.proforma-invoice-table td.item-description{text-align:left;white-space:normal}.item-description strong,.item-description span,.proforma-invoice-table td small{display:block}.item-description strong{font-size:13px}.item-description span{margin-top: 3px;color:#4b5563}.item-description small,.proforma-invoice-table td small{margin-top: 3px;color:#7c8798;font-size:10px}
 .proforma-summary-row{display:flex;justify-content:flex-end;margin-top: var(--sp-7)}.proforma-summary-card{width:min(390px,100%);overflow:hidden;border:1px solid #dfe4ea;border-radius:9px}.proforma-summary-card h2{margin: 0;padding: var(--sp-3) var(--sp-4);border-bottom:1px solid #dfe4ea;background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.55px}.proforma-summary-card>div{display:flex;justify-content:space-between;gap: var(--sp-5);padding: var(--sp-2) var(--sp-4);border-bottom:1px solid #f0f2f5;color:#667085;font-size:12.5px}.proforma-summary-card>div strong{color:#1f2937}.proforma-summary-card .grand-total{padding: var(--sp-4) var(--sp-4);background:#eef4ff;color:#1d4ed8;font-size:15px;font-weight:750}.proforma-summary-card .grand-total strong{color:#1d4ed8;font-size:17px}.proforma-footer{display:grid;gap: var(--sp-1);margin-top: var(--sp-7);padding-top: var(--sp-4);border-top:1px solid #dfe4ea;color:#6b7280;font-size:11px}.proforma-footer strong{color:#374151}
 @media(max-width:760px){.proforma-view-header{padding: var(--sp-3) var(--sp-4);align-items:flex-start}.proforma-view-actions{flex-wrap:wrap;justify-content:flex-end}.proforma-invoice-sheet{width:calc(100% - 20px);margin: var(--sp-2) auto;padding: var(--sp-6) var(--sp-5)}.proforma-letterhead{display:grid}.proforma-logo-meta{width:100%;align-items:flex-start}.proforma-logo-meta dl div{grid-template-columns:120px 1fr}.proforma-logo-meta dd{text-align:left}}
 @media print {
@@ -574,6 +574,45 @@
 .proforma-invoice-sheet .proforma-invoice-table th{padding-left:5px;padding-right:5px}
 .proforma-invoice-sheet .proforma-invoice-table tbody td{padding-left:5px;padding-right:5px}
 .proforma-invoice-table td.item-description{overflow-wrap:anywhere}
+
+/* Clear, crisp visuals and bold headings on Proforma invoices (screen & print) */
+.proforma-invoice-sheet {
+  color: #0f172a;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif;
+}
+.proforma-invoice-sheet h1,
+.proforma-invoice-sheet h2,
+.proforma-invoice-sheet h3,
+.proforma-invoice-sheet .proforma-bill-to small,
+.proforma-invoice-sheet .proforma-meta small,
+.proforma-invoice-sheet .proforma-summary-card h2 {
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: 0.04em;
+}
+.proforma-invoice-sheet .proforma-invoice-table th,
+.proforma-invoice-sheet .vy-table--proforma th {
+  font-weight: 700 !important;
+  letter-spacing: 0.03em;
+}
+.proforma-invoice-sheet .proforma-invoice-table td,
+.proforma-invoice-sheet .vy-table--proforma td {
+  color: #111827;
+}
+.proforma-invoice-sheet .proforma-invoice-table td strong,
+.proforma-invoice-sheet .vy-table--proforma td strong {
+  font-weight: 700;
+  color: #0f172a;
+}
+.proforma-invoice-sheet .proforma-summary-card > div strong,
+.proforma-invoice-sheet .proforma-info-line strong {
+  font-weight: 700;
+  color: #0f172a;
+}
+.proforma-invoice-sheet .proforma-partno,
+.proforma-invoice-sheet .proforma-invoice-table td small {
+  color: #374151;
+}
 
 /* ===== Space above and below every printed proforma page =====
    cleanPrint.css has no page margin and puts 10mm around the whole document, so pages 2 onwards had no

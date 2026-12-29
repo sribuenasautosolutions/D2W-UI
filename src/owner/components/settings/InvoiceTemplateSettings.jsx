@@ -222,12 +222,15 @@ function InvoicePreview({ settings, store }) {
 export default function InvoiceTemplateSettings() {
   const { updateSettings: updateBrowserSettings } = usePrintSettings();
   const { activeStoreId, accessibleStores } = useAuth();
-  const store = useStoreInvoiceLayout(activeStoreId);
+  const [docType, setDocType] = useState("invoice"); // "invoice" | "proforma" (saved separately per store)
+  const isProformaTab = docType === "proforma";
+  const docLabel = isProformaTab ? "Proforma invoice" : "Sales invoice";
+  const store = useStoreInvoiceLayout(activeStoreId, docType);
   const settings = store.layout;
   const updateSettings = store.change;
   const locked = !store.canEdit;
   const company = useStoreCompanyDetails(activeStoreId);
-  const storeName = accessibleStores.find((store) => Number(store.id) === activeStoreId)?.storeName || "this store";
+  const storeName = accessibleStores.find((s) => Number(s.id) === activeStoreId)?.storeName || "this store";
   const navigate = useNavigate();
   const location = useLocation();
   const fromInvoice = location.state?.fromInvoice === true;
@@ -241,15 +244,15 @@ export default function InvoiceTemplateSettings() {
   };
 
   const handleSave = async () => {
-    // Vendor bills still follow the last layout saved in this browser, as before.
-    if (await store.save()) updateBrowserSettings(settings);
+    // Only Sales Invoice updates the browser fallback used by vendor bills.
+    if ((await store.save()) && !isProformaTab) updateBrowserSettings(settings);
   };
 
   let notice = "";
-  if (activeStoreId == null) notice = "Choose a store at the top of the page to change its invoice settings.";
+  if (activeStoreId == null) notice = `Choose a store at the top of the page to change its ${docLabel.toLowerCase()} settings.`;
   else if (store.loading) notice = "Loading…";
-  else if (store.readOnly) notice = `Only a manager can change the invoice settings of ${storeName}.`;
-  else if (!store.error && !store.saved) notice = `${storeName} has no saved layout yet. It still uses the old settings of this browser. Check the preview, then save.`;
+  else if (store.readOnly) notice = `Only a manager can change the ${docLabel.toLowerCase()} settings of ${storeName}.`;
+  else if (!store.error && !store.saved) notice = `${storeName} has no saved ${docLabel.toLowerCase()} layout yet. Check the preview, then save.`;
 
   const columns = visibleInvoiceColumns(settings, isBorderedTheme(settings.themeKey));
 
@@ -267,6 +270,27 @@ export default function InvoiceTemplateSettings() {
         <Button disabled={locked || (store.saved && !store.changed)} loading={store.saving} loadingText="Saving…" onClick={handleSave}><Save size={16} aria-hidden="true" /> Save</Button>
       </>}
     />
+
+    <div className="inv-set__doc-tabs" role="tablist" aria-label="Document type">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={!isProformaTab}
+        className={`inv-set__doc-tab${!isProformaTab ? " is-active" : ""}`}
+        onClick={() => setDocType("invoice")}
+      >
+        Sales Invoice Settings
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={isProformaTab}
+        className={`inv-set__doc-tab${isProformaTab ? " is-active" : ""}`}
+        onClick={() => setDocType("proforma")}
+      >
+        Proforma Invoice Settings
+      </button>
+    </div>
 
     <div className="inv-set__status" role="status">
       {notice && <p className="inv-set__note">{notice}</p>}
@@ -289,7 +313,11 @@ export default function InvoiceTemplateSettings() {
                 <span><b>{THEME_CARDS[key].name}</b><small>{THEME_CARDS[key].hint}</small></span>
               </label>)}
             </div>
-            <p className="inv-set__note">Proforma invoices of this store use the same theme.</p>
+            <p className="inv-set__note">
+              {isProformaTab
+                ? "Changes here apply only to Proforma invoices. Sales invoices keep their own theme."
+                : "Changes here apply only to Sales invoices. Proforma invoices keep their own theme."}
+            </p>
           </div>
         </section>
 
@@ -321,7 +349,7 @@ export default function InvoiceTemplateSettings() {
         </section>
 
         <section className="panel">
-          <header><h2>Invoice columns</h2></header>
+          <header><h2>{isProformaTab ? "Proforma columns" : "Invoice columns"}</h2></header>
           <div className="inv-set__body">
             <ul className="inv-set__fixed" aria-label="Always shown">
               {MANDATORY_INVOICE_COLUMNS.map((label) => <li key={label}><Lock size={14} aria-hidden="true" /> {label}<small>Always on</small></li>)}
@@ -333,7 +361,11 @@ export default function InvoiceTemplateSettings() {
               </label>)}
             </div>
             <p className="inv-set__note">Hiding a column never changes the bill amounts. A GST invoice may need HSN, unit, taxable value, GST rate and tax amount. Ask your CA before you turn these off.</p>
-            <p className="inv-set__note">These are for sales invoices. Only Discount also changes proforma invoices.</p>
+            <p className="inv-set__note">
+              {isProformaTab
+                ? "These switches apply only to Proforma invoices. Sales invoices are not affected."
+                : "These switches apply only to Sales invoices. Proforma invoices are not affected."}
+            </p>
           </div>
         </section>
 
