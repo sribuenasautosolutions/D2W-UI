@@ -7,15 +7,14 @@ import { STATE_NAMES } from "../../utils/gstin";
 import "./CustomerModal.css";
 
 /**
- * Adds or edits a party/customer from the New Sale and Proforma pages. A proforma is for GST-registered customers
- * and has no addresses of its own, so the address fields are not shown there; saved ones are kept. `toast` is the page's own.
+ * Adds or edits a party/customer. New Sale and Proforma show the same form. `toast` is the page's own.
  */
-export default function CustomerModal({ customer = null, storeId, isProforma = false, prefillMobile = "", toast, onClose, onSaved }) {
+export default function CustomerModal({ customer = null, storeId, prefillMobile = "", toast, onClose, onSaved }) {
     const [form, setForm] = useState(() => {
         const start = customerToForm(customer);
         return customer
-            ? { ...start, gstRegistrationType: isProforma ? "REGISTERED" : start.gstRegistrationType }
-            : { ...start, mobileNumber: prefillMobile, gstRegistrationType: isProforma ? "REGISTERED" : "UNREGISTERED" };
+            ? start
+            : { ...start, mobileNumber: prefillMobile, gstRegistrationType: "UNREGISTERED" };
     });
     const [errors, setErrors] = useState({});
     const [saving, setSaving] = useState(false);
@@ -142,17 +141,15 @@ export default function CustomerModal({ customer = null, storeId, isProforma = f
                                 <span>GST Status <span className="cm-req">*</span></span>
                             </span>
                             <div className="cm-segmented" role="radiogroup" aria-label="GST Status">
-                                {!isProforma && (
-                                    <button
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={!registered}
-                                        className={`cm-seg-btn ${!registered ? "active" : ""}`}
-                                        onClick={() => change("gstRegistrationType", "UNREGISTERED")}
-                                    >
-                                        Unregistered
-                                    </button>
-                                )}
+                                <button
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={!registered}
+                                    className={`cm-seg-btn ${!registered ? "active" : ""}`}
+                                    onClick={() => change("gstRegistrationType", "UNREGISTERED")}
+                                >
+                                    Unregistered
+                                </button>
                                 <button
                                     type="button"
                                     role="radio"
@@ -276,49 +273,45 @@ export default function CustomerModal({ customer = null, storeId, isProforma = f
                                     {renderError("email")}
                                 </div>
 
-                                {!isProforma && (
-                                    <>
-                                        <div className="cm-field cm-span-2">
-                                            <label className="cm-label" htmlFor={`${id}-billingAddress`}>
-                                                <span>Billing Address</span>
-                                                <span className="cm-opt">Optional</span>
-                                            </label>
-                                            <textarea
-                                                {...inputProps("billingAddress")}
-                                                className="cm-textarea"
-                                                placeholder="Street, area, city, PIN"
-                                                maxLength={500}
-                                            />
-                                            {renderError("billingAddress")}
-                                        </div>
+                                <div className="cm-field cm-span-2">
+                                    <label className="cm-label" htmlFor={`${id}-billingAddress`}>
+                                        <span>Billing Address</span>
+                                        <span className="cm-opt">Optional</span>
+                                    </label>
+                                    <textarea
+                                        {...inputProps("billingAddress")}
+                                        className="cm-textarea"
+                                        placeholder="Street, area, city, PIN"
+                                        maxLength={500}
+                                    />
+                                    {renderError("billingAddress")}
+                                </div>
 
-                                        <div className="cm-span-2">
-                                            <label className="cm-check">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={form.differentShipping}
-                                                    onChange={(event) => change("differentShipping", event.target.checked)}
-                                                />
-                                                Ship to a different address
-                                            </label>
-                                        </div>
+                                <div className="cm-span-2">
+                                    <label className="cm-check">
+                                        <input
+                                            type="checkbox"
+                                            checked={form.differentShipping}
+                                            onChange={(event) => change("differentShipping", event.target.checked)}
+                                        />
+                                        Ship to a different address
+                                    </label>
+                                </div>
 
-                                        {form.differentShipping && (
-                                            <div className="cm-field cm-span-2">
-                                                <label className="cm-label" htmlFor={`${id}-shippingAddress`}>
-                                                    <span>Shipping Address</span>
-                                                    <span className="cm-opt">Optional</span>
-                                                </label>
-                                                <textarea
-                                                    {...inputProps("shippingAddress")}
-                                                    className="cm-textarea"
-                                                    placeholder="Delivery street, area, city, PIN"
-                                                    maxLength={500}
-                                                />
-                                                {renderError("shippingAddress")}
-                                            </div>
-                                        )}
-                                    </>
+                                {form.differentShipping && (
+                                    <div className="cm-field cm-span-2">
+                                        <label className="cm-label" htmlFor={`${id}-shippingAddress`}>
+                                            <span>Shipping Address</span>
+                                            <span className="cm-opt">Optional</span>
+                                        </label>
+                                        <textarea
+                                            {...inputProps("shippingAddress")}
+                                            className="cm-textarea"
+                                            placeholder="Delivery street, area, city, PIN"
+                                            maxLength={500}
+                                        />
+                                        {renderError("shippingAddress")}
+                                    </div>
                                 )}
                             </div>
                         </section>
