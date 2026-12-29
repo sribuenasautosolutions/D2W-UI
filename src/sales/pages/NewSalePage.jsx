@@ -4028,7 +4028,6 @@ const handleItemCreated = async (result, submitted) => {
           customer={customerModal.customer}
           prefillMobile={customerModal.prefillMobile}
           storeId={selectedStoreId}
-          isProforma={isProforma}
           toast={toast}
           onClose={() => setCustomerModal(null)}
           onSaved={handleCustomerSaved}
