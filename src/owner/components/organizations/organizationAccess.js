@@ -41,11 +41,13 @@ export function resolveOrganizationAccess({ organizationId, flags, platformScope
         canAddMember: runsOrganization || hasOrg("ORG_MEMBERS.MANAGE"),
         canChangeMemberStatus: runsOrganization || hasOrg("ORG_MEMBERS.MANAGE"),
         canAppointPrimaryAdmin: owner,
-        canTransferPrimaryAdmin: owner || primaryAdmin,
+        canTransferPrimaryAdmin: owner,
         canAppointAsPlatformAdmin,
         isPrimaryAdmin: primaryAdmin,
         // Organization roles and appointing Organization Admins: Platform Owner and Primary Admin only.
         canManageOrganizationRoles: runsOrganization,
+        // Shared store roles: Platform Owner and Organization Owner only.
+        canManageStoreRoleTemplates: runsOrganization,
         canViewOrganizationRoles: runsOrganization || platformAdminReads,
         canViewStoreRoles: runsOrganization || platformAdminReads || has("ROLES.VIEW") || hasOrg("ORG_ROLES.VIEW"),
         canManageStoreRoles: runsOrganization || hasOrg("ORG_ROLES.MANAGE"),

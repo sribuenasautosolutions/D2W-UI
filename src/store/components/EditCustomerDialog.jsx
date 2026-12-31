@@ -15,16 +15,12 @@ export default function EditCustomerDialog({ customer, storeId, onClose, onSaved
     const [form, setForm] = useState(() => ({ ...customerToForm(customer), customerType: customer.customerType ?? "WALK_IN" }));
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
-    const { lookup, fetchDetails, clearLookup } = useGstLookup(form, setForm);
+    const { lookup, verifyGst, changeField, cancelLookup } = useGstLookup(form, setForm, { storeId, purpose: "CUSTOMER_UPDATE" });
     const registered = isRegistered(form);
-    const change = (key, value) => {
-        setForm((old) => ({ ...old, [key]: value }));
-        if (key === "gstin" || key === "gstRegistrationType") clearLookup();
-    };
     const field = (key) => ({
         value: form[key],
         error: errors[key],
-        onChange: (event) => change(key, event.target.value),
+        onChange: (event) => changeField(key, event.target.value),
     });
 
     const save = async (event) => {
@@ -33,6 +29,7 @@ export default function EditCustomerDialog({ customer, storeId, onClose, onSaved
         setErrors(wrong);
         if (Object.keys(wrong).length) return;
 
+        cancelLookup();
         setBusy(true);
         try {
             await updateCustomer(customer.id, { ...customerPayload(form, customer), customerType: form.customerType, storeId: Number(storeId) });
@@ -73,11 +70,11 @@ export default function EditCustomerDialog({ customer, storeId, onClose, onSaved
                             maxLength={15}
                             autoComplete="off"
                             {...field("gstin")}
-                            onChange={(event) => change("gstin", event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ""))}
+                            onChange={(event) => changeField("gstin", event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ""))}
                         />
                         <div className="customers-page__lookup">
-                            <Button variant="secondary" onClick={fetchDetails} loading={lookup.busy} disabled={form.gstin.length !== 15}>
-                                Fetch GST Details
+                            <Button variant="secondary" onClick={verifyGst} loading={lookup.busy} loadingText="Verifying..." disabled={form.gstin.length !== 15 || busy}>
+                                Verify GST
                             </Button>
                             {lookup.message && <span className={lookup.failed ? "ui-field__error" : undefined} role="status">{lookup.message}</span>}
                         </div>
@@ -92,7 +89,7 @@ export default function EditCustomerDialog({ customer, storeId, onClose, onSaved
                 <FormField label="Email (optional)" type="email" maxLength={150} {...field("email")} />
                 <FormField label="Billing address (optional)" as="textarea" rows={2} maxLength={500} {...field("billingAddress")} />
                 <label className="customers-page__check">
-                    <input type="checkbox" checked={form.differentShipping} onChange={(event) => change("differentShipping", event.target.checked)} />
+                    <input type="checkbox" checked={form.differentShipping} onChange={(event) => changeField("differentShipping", event.target.checked)} />
                     Ship to a different address
                 </label>
                 {form.differentShipping && (

@@ -11,6 +11,8 @@ import { getActiveStoresCached } from "../../../services/storeService";
 import { hasCost } from "../../../utils/purchaseCost";
 import VendorBillBulkUploader from "./VendorBillBulkUploader";
 import VendorPurchaseInvoiceView from "./VendorPurchaseInvoiceView";
+import VendorGstVerify from "./VendorGstVerify";
+import { VENDOR_PHONE_ERROR, cleanVendorPhone, isValidVendorPhone } from "../../../utils/vendorPhone";
 import "./VendorPurchasesSection.css";
 
 /* =========================================================
@@ -864,7 +866,7 @@ function ManualStockReceipt() {
     const targetStoreId = isSuperAdmin ? vendorModalStoreId : storeId;
     if (!targetStoreId) return setVendorModalMessage({ type: "error", text: "Please select a store." });
     if (!vendorForm.vendorName.trim()) return setVendorModalMessage({ type: "error", text: "Vendor name is required" });
-    if (!/^\d{10}$/.test(vendorForm.phone)) return setVendorModalMessage({ type: "error", text: "Vendor phone must contain 10 digits" });
+    if (!isValidVendorPhone(vendorForm.phone)) return setVendorModalMessage({ type: "error", text: VENDOR_PHONE_ERROR });
     if (!isValidGstValue(vendorForm.gstNumber)) return setVendorModalMessage({ type: "error", text: "GST number can only contain letters and numbers, up to 15 characters" });
 
     setVendorSaving(true);
@@ -2124,10 +2126,9 @@ function ManualStockReceipt() {
                 <span className="vp-field-label">Phone *</span>
                 <input
                   className="vp-meta-input"
-                  maxLength="10"
                   value={vendorForm.phone}
                   onChange={(e) =>
-                    setVendorForm({ ...vendorForm, phone: e.target.value.replace(/\D/g, "") })
+                    setVendorForm({ ...vendorForm, phone: cleanVendorPhone(e.target.value) })
                   }
                 />
               </label>
@@ -2165,6 +2166,13 @@ function ManualStockReceipt() {
                   }
                 />
               </label>
+              <VendorGstVerify
+                form={vendorForm}
+                setForm={setVendorForm}
+                storeId={isSuperAdmin ? vendorModalStoreId : storeId}
+                saving={vendorSaving}
+                buttonClass="vp-cancel-button"
+              />
               <label className="vp-meta-field">
                 <span className="vp-field-label">State</span>
                 <input

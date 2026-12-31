@@ -34,32 +34,47 @@ function MoreMenu({ label, items }) {
 /** stores: rows. salesOf: store id → sales figures. main / more: (store) => [[text, run, danger?]]. */
 export default function StoreCards({ stores, salesOf = {}, main, more }) {
     return (
-        <ul className="s-sheet">
+        <ul className="entity-grid">
             {stores.map((store) => {
                 const place = [store.address, store.district].filter(Boolean).join(", ");
                 const sales = salesOf[String(store.id)];
                 return (
-                    <li key={store.id} className="s-store">
-                        <span className="tint tint--green" aria-hidden="true"><Store size={20} /></span>
-                        <span className="s-store__text">
-                            <b>{store.storeName}</b>
-                            {place && <small><MapPin size={14} aria-hidden="true" />{place}</small>}
-                            {store.gstno && !isValidGstin(store.gstno) && <small className="is-wrong"><TriangleAlert size={14} aria-hidden="true" />GST number {store.gstno} is not valid</small>}
-                            {store.phone && <small><Phone size={14} aria-hidden="true" />{store.phone}</small>}
-                        </span>
-                        {sales && (
-                            <span className="s-store__nums">
-                                <span><small>Sales</small><b>{money(sales.revenue)}</b></span>
-                                <span><small>Orders</small><b>{sales.totalOrders || 0}</b></span>
-                                <span><small>Not paid</small><b>{money(sales.unpaidAmount)}</b></span>
-                                <span><small>Stock value</small><b>{money(sales.inventoryValue)}</b></span>
-                                <span><small>Low stock</small><b>{sales.lowStockItems || 0}</b></span>
+                    <li key={store.id} className="entity-card">
+                        <div className="entity-card__head">
+                            <span className="entity-card__title">
+                                <span className="tint tint--green" aria-hidden="true"><Store size={18} /></span>
+                                <span>
+                                    <b>{store.storeName}</b>
+                                    {store.storeCode && <small>{store.storeCode}</small>}
+                                </span>
                             </span>
-                        )}
-                        <span className="s-store__acts">
-                            {main(store).map(([text, run], index) => <Button key={text} variant={index ? "secondary" : "primary"} onClick={run}>{text}</Button>)}
                             <MoreMenu label={`More for ${store.storeName}`} items={more(store)} />
-                        </span>
+                        </div>
+                        {(place || store.phone || (store.gstno && !isValidGstin(store.gstno))) && (
+                            <div className="entity-card__meta">
+                                {place && <small><MapPin size={13} aria-hidden="true" />{place}</small>}
+                                {store.gstno && !isValidGstin(store.gstno) && <small className="is-wrong"><TriangleAlert size={13} aria-hidden="true" />GST number {store.gstno} is not valid</small>}
+                                {store.phone && <small><Phone size={13} aria-hidden="true" />{store.phone}</small>}
+                            </div>
+                        )}
+                        {sales && (
+                            <div className="entity-card__stats entity-card__stats--3">
+                                <span className="entity-stat"><small>Sales</small><b>{money(sales.revenue)}</b></span>
+                                <span className="entity-stat"><small>Orders</small><b>{sales.totalOrders || 0}</b></span>
+                                <span className="entity-stat"><small>Not paid</small><b>{money(sales.unpaidAmount)}</b></span>
+                                <span className="entity-stat"><small>Stock value</small><b>{money(sales.inventoryValue)}</b></span>
+                                <span className="entity-stat"><small>Low stock</small><b>{sales.lowStockItems || 0}</b></span>
+                            </div>
+                        )}
+                        <div className="entity-card__foot">
+                            <span className="entity-card__acts">
+                                {main(store).map(([text, run], index) => (
+                                    <Button key={text} small variant={index ? "secondary" : "primary"} onClick={run}>
+                                        {text}
+                                    </Button>
+                                ))}
+                            </span>
+                        </div>
                     </li>
                 );
             })}

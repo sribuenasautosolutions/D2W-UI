@@ -271,7 +271,7 @@ export default function OverviewTab({ organization, quota, access, onChanged, on
                     </div>
                 </div>
                 <div className="org-stat org-stat--indigo">
-                    <span className="org-stat__label">Organization Admin</span>
+                    <span className="org-stat__label">Organization Owner</span>
                     <div className="org-stat__value-row">
                         <strong className="org-stat__value org-stat__value--text">
                             {primaryAdmin === undefined ? "…" : primaryAdmin || "None yet"}

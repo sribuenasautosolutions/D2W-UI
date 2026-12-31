@@ -4,6 +4,8 @@ import api from "../../../services/api";
 import { useAuth } from "../../../auth/AuthContext";
 import { getActiveStoresCached } from "../../../services/storeService";
 
+import VendorGstVerify from "./VendorGstVerify";
+import { VENDOR_PHONE_ERROR, cleanVendorPhone, isValidVendorPhone } from "../../../utils/vendorPhone";
 import VendorStockModal from "./VendorStockModal";
 import "./vendorssection.css";
 const emptyVendor = {
@@ -136,7 +138,7 @@ export default function VendorsSection() {
     const saveVendor = async () => {
         if (isSuperAdmin && !modalStoreId) return setMessage({ type: "error", text: "Please select a store." });
         if (!form.vendorName.trim()) return setMessage({ type: "error", text: "Vendor name is required" });
-        if (!/^\d{10}$/.test(form.phone)) return setMessage({ type: "error", text: "Phone must contain 10 digits" });
+        if (!isValidVendorPhone(form.phone)) return setMessage({ type: "error", text: VENDOR_PHONE_ERROR });
         if (!isValidGstValue(form.gstNumber)) return setMessage({ type: "error", text: "GST number can contain only letters and numbers, up to 15 characters" });
         setSaving(true);
         try {
@@ -324,10 +326,11 @@ export default function VendorsSection() {
                                 </label>
                             )}
                             <Field label="Vendor Name *" value={form.vendorName} onChange={(value) => setForm({ ...form, vendorName: value })} autoFocus />
-                            <Field label="Phone *" value={form.phone} maxLength={10} onChange={(value) => setForm({ ...form, phone: value.replace(/\D/g, "") })} />
+                            <Field label="Phone *" value={form.phone} onChange={(value) => setForm({ ...form, phone: cleanVendorPhone(value) })} />
                             <Field label="Contact Person" value={form.contactPerson} onChange={(value) => setForm({ ...form, contactPerson: value })} />
                             <Field label="Email" type="email" value={form.email} onChange={(value) => setForm({ ...form, email: value })} />
                             <Field label="GST Number" value={form.gstNumber} maxLength={15} onChange={(value) => setForm({ ...form, gstNumber: value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 15) })} />
+                            <VendorGstVerify form={form} setForm={setForm} storeId={isSuperAdmin ? modalStoreId : storeId} saving={saving} buttonClass="vs-btn-secondary" />
                             <Field label="State" value={form.state} onChange={(value) => setForm({ ...form, state: value })} />
                             <Field label="Pincode" value={form.pincode} maxLength={6} onChange={(value) => setForm({ ...form, pincode: value.replace(/\D/g, "") })} />
                             <label className="vs-field vs-field--full">

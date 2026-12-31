@@ -19,7 +19,10 @@ export default function CustomerModal({ customer = null, storeId, prefillMobile 
     const [errors, setErrors] = useState({});
     const [saving, setSaving] = useState(false);
     const [showMore, setShowMore] = useState(() => Boolean(form.state || form.email || form.billingAddress || form.shippingAddress));
-    const { lookup, fetchDetails, clearLookup } = useGstLookup(form, setForm);
+    const { lookup, verifyGst, changeField, cancelLookup } = useGstLookup(form, setForm, {
+        storeId,
+        purpose: customer ? "CUSTOMER_UPDATE" : "CUSTOMER_CREATE",
+    });
     const id = useId();
 
     const registered = isRegistered(form);
@@ -34,9 +37,8 @@ export default function CustomerModal({ customer = null, storeId, prefillMobile 
     }, [onClose, saving]);
 
     const change = (key, value) => {
-        setForm((old) => ({ ...old, [key]: value }));
+        changeField(key, value);
         setErrors((old) => ({ ...old, [key]: undefined }));
-        if (key === "gstin" || key === "gstRegistrationType") clearLookup();
     };
 
     const inputProps = (key, extraClass = "") => ({
@@ -63,6 +65,7 @@ export default function CustomerModal({ customer = null, storeId, prefillMobile 
         if (Object.keys(wrong).length) return undefined;
 
         const payload = { ...customerPayload(form, customer), storeId: Number(storeId), customerType: customer?.customerType ?? "B2B" };
+        cancelLookup();
         setSaving(true);
         try {
             const saved = customer ? await updateCustomer(customer.id, payload) : await saveCustomer(payload);
@@ -184,11 +187,11 @@ export default function CustomerModal({ customer = null, storeId, prefillMobile 
                                     <button
                                         type="button"
                                         className="cm-fetch-btn"
-                                        disabled={!gstinComplete || lookup.busy}
-                                        onClick={fetchDetails}
+                                        disabled={!gstinComplete || lookup.busy || saving}
+                                        onClick={verifyGst}
                                     >
                                         {lookup.busy && <Loader2 size={14} className="cm-spin" />}
-                                        {lookup.busy ? "Fetching..." : "Fetch GST"}
+                                        {lookup.busy ? "Verifying..." : "Verify GST"}
                                     </button>
                                 </div>
                                 {renderError("gstin")}

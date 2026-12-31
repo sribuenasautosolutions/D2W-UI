@@ -23,11 +23,13 @@ import { addOrganizationAdmin } from "../../../services/peopleSetupService";
 import AddPersonDialog from "./AddPersonDialog";
 import AddPersonWizard from "./AddPersonWizard";
 import { words } from "../roles/roleLabels";
+import { initials } from "../simple/initials";
+import { organizationAccessOf, storeAccessOf } from "./memberAccess";
 import useLoad from "./useLoad";
 
 const STATUS_ACTIONS = {
-    ACTIVE: [["SUSPENDED", "Suspend"], ["REVOKED", "Revoke"]],
-    SUSPENDED: [["ACTIVE", "Reactivate"], ["REVOKED", "Revoke"]],
+    ACTIVE: [["SUSPENDED", "Deactivate"], ["REVOKED", "Remove"]],
+    SUSPENDED: [["ACTIVE", "Activate"], ["REVOKED", "Remove"]],
 };
 
 /** The user list is fetched only when this dialog opens. */
@@ -94,10 +96,43 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
     const [wizard, setWizard] = useState(false);
     const [viewing, setViewing] = useState(null);
     const [busyId, setBusyId] = useState(null);
+    const [peopleTab, setPeopleTab] = useState("ALL"); // "COMPANY" | "STORE"
+    const [storeFilter, setStoreFilter] = useState("ALL");
+    const [roleFilter, setRoleFilter] = useState("ALL");
 
     const load = useCallback(() => listMembers(organization.id), [organization.id]);
     const { data: members = [], loading, error, reload } = useLoad(load, "Unable to load members");
     const primary = members.find((m) => m.isPrimaryAdmin);
+
+    const isCompanyPerson = (m) =>
+        Boolean(m.isPrimaryAdmin) ||
+        organizationAccessOf(m) !== "None" ||
+        storeAccessOf(m).length === 0;
+    const isStoreStaff = (m) => !m.isPrimaryAdmin && storeAccessOf(m).length > 0;
+
+    const companyMembers = members.filter(isCompanyPerson);
+    const storeStaffMembers = members.filter(isStoreStaff);
+    const activeTabKey = peopleTab === "ALL" ? "COMPANY" : peopleTab;
+    const scopedMembers = activeTabKey === "COMPANY" ? companyMembers : storeStaffMembers;
+
+    const roleLabelOf = (m) => {
+        if (m.isPrimaryAdmin) return ["Organization Owner"];
+        if (!m.roles?.length) return [];
+        return m.roles.map((r) => {
+            const label = words(r);
+            return label.toLowerCase() === "manager" && m.stores?.length ? "Store Manager" : label;
+        });
+    };
+    const storeOptions = [...new Set(storeStaffMembers.flatMap((m) => m.stores || []))].sort();
+    const roleOptions = [...new Set(scopedMembers.flatMap(roleLabelOf))].sort();
+    const filteredMembers = scopedMembers.filter((m) => {
+        const matchesStore =
+            activeTabKey === "COMPANY" ||
+            storeFilter === "ALL" ||
+            (m.stores || []).includes(storeFilter);
+        const matchesRole = roleFilter === "ALL" || roleLabelOf(m).includes(roleFilter);
+        return matchesStore && matchesRole;
+    });
 
     // ?add=1 (from Home or "Add staff") opens the right form once the people are loaded.
     const [params, setParams] = useSearchParams();
@@ -134,9 +169,9 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
             member,
             {
                 title: `${label} ${member.userName}?`,
+                message: status === "REVOKED" ? "This person will lose access to this organization and its stores." : undefined,
                 confirmLabel: label,
                 danger: status !== "ACTIVE",
-                requireText: status === "REVOKED" ? "REVOKE" : null,
             },
             () => setMemberStatus(organization.id, member.id, status),
             "Membership updated"
@@ -146,14 +181,15 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
         run(
             member,
             {
-                title: `Make ${member.userName} the Primary Admin?`,
+                title: `Make ${member.userName} the Organization Owner?`,
                 message: primary
-                    ? `${primary.userName} will stop being the Primary Admin.${access.isPrimaryAdmin ? " You will lose that authority." : ""}`
-                    : undefined,
-                confirmLabel: primary ? "Transfer" : "Appoint",
+                    ? `${member.userName} gets full access to ${organization.name} and all its stores. ${primary.userName} stays a member, but loses every role, delegation and store access here and is signed out. They can sign in again, but have no access until it is given to them.`
+                    : `${member.userName} gets full access to ${organization.name} and all its stores.`,
+                confirmLabel: primary ? "Transfer ownership" : "Appoint",
+                danger: Boolean(primary),
             },
             () => (primary ? transferPrimaryAdmin : appointPrimaryAdmin)(organization.id, member.id),
-            "Primary Admin updated"
+            primary ? "Ownership transferred" : "Organization Owner appointed"
         );
 
     const canMakePrimary = primary ? access.canTransferPrimaryAdmin : access.canAppointPrimaryAdmin;
@@ -161,36 +197,61 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
     const columns = [
         {
             key: "userName",
-            header: "Name",
+            header: "Person",
             render: (m) => (
-                <span>
-                    {m.userName}
-                    {m.email && <span className="ui-table__sub" style={{ display: "block", overflowWrap: "anywhere" }}>{m.email}</span>}
-                </span>
+                <div className="people-identity">
+                    <span className="people-avatar" aria-hidden="true">{initials(m.userName)}</span>
+                    <span className="people-name">
+                        <strong>{m.userName}</strong>
+                        {m.email && <small>{m.email}</small>}
+                    </span>
+                </div>
             ),
         },
         {
-            key: "roles",
-            header: "Role",
+            key: "organizationAccess",
+            header: "Company role",
             render: (m) => {
-                if (m.isPrimaryAdmin) return "Organization Admin";
-                if (!m.roles?.length) return "None";
-                return m.roles
-                    .map((r) => {
-                        const label = words(r);
-                        return label.toLowerCase() === "manager" && m.stores?.length ? "Store Manager" : label;
-                    })
-                    .join(", ");
+                const label = organizationAccessOf(m);
+                if (!label || label === "None") return <span className="org-muted">—</span>;
+                return (
+                    <span className="people-chips">
+                        <span className="people-chip people-chip--brand">{label}</span>
+                    </span>
+                );
             },
         },
-        { key: "stores", header: "Stores", render: (m) => (m.isPrimaryAdmin ? "All stores" : m.stores?.length ? m.stores.join(", ") : "None") },
+        {
+            key: "storeAccess",
+            header: "Stores & roles",
+            render: (m) => {
+                const lines = storeAccessOf(m);
+                if (!lines.length) return <span className="org-muted">—</span>;
+                return (
+                    <div className="ui-stack" style={{ gap: 4 }}>
+                        {lines.map((line) => (
+                            <span key={line.key} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                                <span style={{ fontWeight: 500 }}>{line.store}</span>
+                                {line.roles ? (
+                                    line.roles.split(",").map((r) => r.trim()).filter(Boolean).map((roleLabel) => (
+                                        <span key={roleLabel} className="people-chip">{roleLabel}</span>
+                                    ))
+                                ) : (
+                                    <span className="org-muted">No role yet</span>
+                                )}
+                            </span>
+                        ))}
+                    </div>
+                );
+            },
+        },
         {
             key: "status",
             header: "Status",
             render: (m) => (
                 <span className="org-actions">
                     <StatusBadge status={m.status} />
-                    {m.isPrimaryAdmin && <span className="org-tag">Primary Admin</span>}
+                    {m.isPrimaryAdmin && <span className="people-chip people-chip--brand">Owner</span>}
                 </span>
             ),
         },
@@ -200,17 +261,27 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
             align: "right",
             render: (m) => (
                 <span className="org-actions org-actions--end">
-                    {canViewAccess && <Button small variant="secondary" onClick={() => setViewing(m)}>Access</Button>}
+                    {canViewAccess && m.status !== "REVOKED" && (
+                        <Button small variant="secondary" onClick={() => setViewing(m)}>
+                            {m.isPrimaryAdmin ? "View" : "Assign role"}
+                        </Button>
+                    )}
                     {!m.isPrimaryAdmin && (
                         <>
                         {canMakePrimary && m.status === "ACTIVE" && (
                             <Button small variant="secondary" disabled={busyId === m.id} onClick={() => makePrimary(m)}>
-                                Make Primary Admin
+                                Make Owner
                             </Button>
                         )}
                         {access.canChangeMemberStatus &&
                             (STATUS_ACTIONS[m.status] || []).map(([status, label]) => (
-                                <Button key={status} small variant="secondary" disabled={busyId === m.id} onClick={() => changeStatus(m, status, label)}>
+                                <Button
+                                    key={status}
+                                    small
+                                    variant={status === "REVOKED" ? "danger" : "secondary"}
+                                    disabled={busyId === m.id}
+                                    onClick={() => changeStatus(m, status, label)}
+                                >
                                     {label}
                                 </Button>
                             ))}
@@ -227,25 +298,93 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
     return (
         <>
             <div className="org-bar">
-                <h2 className="org-title">People</h2>
+                <div>
+                    <h2 className="org-title">People</h2>
+                    <p className="org-muted" style={{ margin: "2px 0 0" }}>
+                        {activeTabKey === "COMPANY"
+                            ? "Organization-level accounts. Store staff are managed under Store staff."
+                            : "Store-level staff and their branch roles."}
+                    </p>
+                </div>
                 <span className="org-actions">
-                    {/* One main button: "Add admin" while the organization has no Primary Admin, else "Add person". */}
-                    {access.canAddMember && orgActive && (
-                        <Button variant="secondary" onClick={() => setAdding(true)}>Add existing person</Button>
+                    {/* One clean action button; "New person / Existing account" toggle lives inside the dialog. */}
+                    {needsAdmin && <Button onClick={() => setAddingAdmin(true)}>Add Organization Owner</Button>}
+                    {!needsAdmin && canAddPeople && orgActive && (
+                        <Button onClick={() => setWizard(true)}>
+                            {activeTabKey === "COMPANY" ? "+ Add company user" : "+ Add store staff"}
+                        </Button>
                     )}
-                    {needsAdmin && <Button onClick={() => setAddingAdmin(true)}>Add Organization Admin</Button>}
-                    {!needsAdmin && canAddPeople && orgActive && <Button onClick={() => setWizard(true)}>Add person</Button>}
                 </span>
+            </div>
+
+            <div className="drawer-perms__bar" style={{ marginBottom: 12 }}>
+                <div className="drawer-perms__tabs" role="tablist" aria-label="People scope">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTabKey === "COMPANY"}
+                        className={`drawer-perms__tab${activeTabKey === "COMPANY" ? " is-active" : ""}`}
+                        onClick={() => {
+                            setPeopleTab("COMPANY");
+                            setStoreFilter("ALL");
+                            setRoleFilter("ALL");
+                        }}
+                    >
+                        Company people
+                        <span className="drawer-perms__count">{companyMembers.length}</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTabKey === "STORE"}
+                        className={`drawer-perms__tab${activeTabKey === "STORE" ? " is-active" : ""}`}
+                        onClick={() => {
+                            setPeopleTab("STORE");
+                            setStoreFilter("ALL");
+                            setRoleFilter("ALL");
+                        }}
+                    >
+                        Store staff
+                        <span className="drawer-perms__count">{storeStaffMembers.length}</span>
+                    </button>
+                </div>
+
+                {!loading && !error && scopedMembers.length > 0 && ((activeTabKey === "STORE" && storeOptions.length > 0) || roleOptions.length > 1) && (
+                    <div className="org-actions">
+                        {activeTabKey === "STORE" && storeOptions.length > 0 && (
+                            <FormField label="Filter by store" as="select" value={storeFilter} onChange={(e) => setStoreFilter(e.target.value)}>
+                                <option value="ALL">All stores</option>
+                                {storeOptions.map((storeName) => (
+                                    <option key={storeName} value={storeName}>{storeName}</option>
+                                ))}
+                            </FormField>
+                        )}
+                        {roleOptions.length > 1 && (
+                            <FormField label="Filter by role" as="select" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+                                <option value="ALL">All roles</option>
+                                {roleOptions.map((roleName) => (
+                                    <option key={roleName} value={roleName}>{roleName}</option>
+                                ))}
+                            </FormField>
+                        )}
+                    </div>
+                )}
             </div>
             <DataTable
                 stack
                 label={`Members of ${organization.name}`}
                 columns={columns}
-                rows={members}
+                rows={filteredMembers}
                 loading={loading}
                 error={error}
                 onRetry={reload}
-                emptyMessage="No members yet."
+                emptyMessage={
+                    scopedMembers.length
+                        ? "No people match the selected filters."
+                        : activeTabKey === "COMPANY"
+                        ? "No company-level users yet."
+                        : "No store staff yet."
+                }
             />
             {adding && (
                 <AddMemberDialog
@@ -260,15 +399,15 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
             )}
             {addingAdmin && (
                 <AddPersonDialog
-                    title={`Who is the Organization Admin of ${organization.name}?`}
-                    submitLabel="Add Organization Admin"
+                    title={`Who is the Organization Owner of ${organization.name}?`}
+                    submitLabel="Add Organization Owner"
                     onClose={() => {
                         setAddingAdmin(false);
                         changed();
                     }}
                     onSubmit={async (values) => {
                         const { failedStores } = await addOrganizationAdmin(organization.id, values);
-                        toast.success("Organization Admin added");
+                        toast.success("Organization Owner added");
                         if (failedStores.length) toast.error(`Not set up yet: ${failedStores.join(", ")}`);
                         setAddingAdmin(false);
                         changed();
@@ -279,6 +418,8 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
                 <AddPersonWizard
                     organization={organization}
                     isPlatformOwner={isPlatformOwner}
+                    canManageCompanyRoles={isPlatformOwner || access.isPrimaryAdmin || access.canManageOrganizationRoles || access.canAddMember}
+                    initialMode={activeTabKey === "COMPANY" ? "ORGANIZATION" : "STORE"}
                     onClose={() => setWizard(false)}
                     onDone={() => {
                         setWizard(false);
@@ -294,7 +435,7 @@ function MemberList({ organization, access, onChanged, canViewAccess, canAddPeop
                     canGiveRoles={canAddPeople || access.canAssignStoreRoles}
                     canManageOrganizationRoles={access.canManageOrganizationRoles}
                     isPlatformOwner={isPlatformOwner}
-                    onChanged={onChanged}
+                    onChanged={changed}
                     onClose={() => setViewing(null)}
                 />
             )}

@@ -284,16 +284,22 @@ export function resolveWorkspaceHome(auth = {}) {
     // Store / Organization Admin users: /store/* requires AppRoutesNew's store prefix gate.
     const canEnterStorePrefix = hasAnyPermissionInList(permissions, STORE_ROUTE_PREFIX_PERMISSIONS);
 
-    // Someone with a job in the open store starts in that store, also when they are the organization's
-    // Primary Admin. Store permissions come only from a role in that store.
+    // Organization Owners / Admins (anyone with organization workspace access) always land on
+    // their organization first, then pick a store to enter store-level operations.
+    if (flags.hasActiveOrgAdminMembership && flags.canViewOrganizationWorkspace) {
+        const activeOrgs = (Array.isArray(auth?.user?.organizationMemberships) ? auth.user.organizationMemberships : [])
+            .filter((m) => m && m.status === "ACTIVE" && m.organizationId != null);
+        if (activeOrgs.length === 1) {
+            return `/owner/organizations/${activeOrgs[0].organizationId}/stores`;
+        }
+        return "/owner/organizations";
+    }
+
+    // Store staff (without organization workspace access) start directly in their selected store.
     const storeHome = flags.hasValidSelectedStore ? resolveStoreHome(permissions, canEnterStorePrefix) : null;
     if (storeHome) return storeHome;
 
     if (flags.hasActiveOrgAdminMembership) {
-        // Without a job in the open store, organization administrators start in the organization.
-        if (flags.canViewOrganizationWorkspace) {
-            return "/owner/organizations";
-        }
         if (hasPermissionInList(permissions, "STORES.VIEW")) {
             return "/owner/stores";
         }

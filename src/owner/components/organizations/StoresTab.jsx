@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Boxes, HandCoins, IndianRupee, PackageSearch, Store, UsersRound } from "lucide-react";
 import toast from "react-hot-toast";
 import Button from "../../../components/ui/Button";
@@ -47,13 +47,13 @@ const STORE_COLUMNS = [
     { key: "storeType", header: "Type", render: (s) => (s.storeType === "WAREHOUSE" ? "Warehouse" : "Main store") },
 ];
 const NO_SALES = [];
-const VIEWS = { jobs: "jobs", roles: "detailed permissions", permissions: "store features" };
+const VIEWS = { jobs: "roles", roles: "roles & permissions", permissions: "store features" };
 
 /**
  * This organization's stores, managed in place: staff, roles, permissions, details and status.
  * One store's own view is in the address (?store=12&view=roles), so the browser's Back button works.
  */
-export default function StoresTab({ organization, quota, access, onChanged, isPlatformOwner, canAddStaff }) {
+export default function StoresTab({ mode = "stores", organization, quota, access, onChanged, isPlatformOwner, canAddStaff }) {
     const [form, setForm] = useState(null); // { store } while the form is open
     const [params, setParams] = useSearchParams();
     const show = (view, store) => setParams(view ? { store: String(store.id), view } : {});
@@ -161,10 +161,8 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
     ].filter(Boolean);
     const moreActions = (s) => [
         access.canEditStore && ["Edit details", () => edit(s)],
-        isPlatformOwner && access.canManageStoreRoles && ["What each job can do", () => show("jobs", s)],
-        !isPlatformOwner && access.canViewStoreRoles && ["Jobs", () => show("roles", s)],
         access.canDelegateStorePermissions && ["Store features", () => show("permissions", s)],
-        access.canChangeStoreStatus && ["Switch off", () => deactivate(s)],
+        access.canChangeStoreStatus && ["Deactivate", () => deactivate(s)],
         access.canDeleteStore && ["Delete", () => remove(s), true],
     ].filter(Boolean);
 
@@ -181,7 +179,12 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
                 {view === "jobs" ? (
                     <JobAccess key={opened.id} organization={organization} store={opened} canEdit={access.canManageStoreRoles} onDetails={() => show("roles", opened)} />
                 ) : view === "roles" ? (
-                    <StoreRoles store={opened} managesOrganizationRoles={access.canManageStoreRoles} />
+                    <StoreRoles
+                        store={opened}
+                        managesOrganizationRoles={access.canManageStoreRoles}
+                        ownsOrganization={access.isPrimaryAdmin}
+                        initialRoleId={Number(params.get("role")) || null}
+                    />
                 ) : (
                     <StorePermissions key={opened.id} store={opened} />
                 )}
@@ -203,18 +206,114 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
         );
     }
 
+    if (mode === "dashboard") {
+        return (
+            <div className="org-stack simple">
+                {quota.data && (
+                    <div className="kpis">
+                        <Kpi
+                            icon={IndianRupee}
+                            tone="blue"
+                            label="Total sales"
+                            value={money(total("revenue"))}
+                            note={shown.length > 0 ? `${count(total("totalOrders"), "order")}` : "Across all stores"}
+                        />
+                        <Kpi
+                            icon={Store}
+                            tone="green"
+                            label="Stores"
+                            value={quota.data.usedStores}
+                            note={quota.data.maxStores == null ? "No limit set" : `${quota.data.maxStores} allowed`}
+                        />
+                        <Kpi
+                            icon={UsersRound}
+                            tone="violet"
+                            label="People"
+                            value={quota.data.usedMembers}
+                            note={quota.data.maxMembers == null ? "No limit set" : `${quota.data.maxMembers} allowed`}
+                        />
+                        <Kpi
+                            icon={Boxes}
+                            tone="amber"
+                            label="Stock value"
+                            value={money(total("inventoryValue"))}
+                            note={shown.length > 0 ? `${total("lowStockItems")} low stock` : "At selling price"}
+                        />
+                    </div>
+                )}
+
+                {sales.error && <ErrorState message="Could not load the store sales. Please try again." onRetry={sales.reload} />}
+
+                <section className="panel">
+                    <header>
+                        <h2 className="org-title">Stores</h2>
+                        <Link to={`/owner/organizations/${organization.id}/stores`}>Manage stores</Link>
+                    </header>
+                    {loading ? (
+                        <LoadingState message="Loading stores…" />
+                    ) : error ? (
+                        <ErrorState message={error} onRetry={reload} />
+                    ) : stores.length === 0 ? (
+                        <p className="panel__empty">No stores yet. Open Stores to add your first store.</p>
+                    ) : (
+                        <div className="dt-wrap">
+                            <table className="dt">
+                                <thead>
+                                    <tr>
+                                        <th>Store</th>
+                                        <th className="num">Sales</th>
+                                        <th className="num">Orders</th>
+                                        <th className="num">Stock value</th>
+                                        <th className="num"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {stores.map((store) => {
+                                        const st = salesOf[String(store.id)];
+                                        return (
+                                            <tr key={store.id} onClick={() => canOpen(store) && openStore(store.id)}>
+                                                <td>
+                                                    <span className="who">
+                                                        <i className="mono tint--blue" aria-hidden="true">
+                                                            <Store size={16} />
+                                                        </i>
+                                                        <span>
+                                                            <b>{store.storeName}</b>
+                                                            <small>{store.storeCode || "No code"}</small>
+                                                        </span>
+                                                    </span>
+                                                </td>
+                                                <td className="num">{st ? money(st.revenue) : "—"}</td>
+                                                <td className="num">{st ? st.totalOrders ?? 0 : "—"}</td>
+                                                <td className="num">{st ? money(st.inventoryValue) : "—"}</td>
+                                                <td className="num">
+                                                    {canOpen(store) && (
+                                                        <Button
+                                                            small
+                                                            variant="secondary"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                openStore(store.id);
+                                                            }}
+                                                        >
+                                                            Open
+                                                        </Button>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
+            </div>
+        );
+    }
+
     return (
         <div className="org-stack simple">
-            {quota.data && (
-                <div className="kpis">
-                    {shown.length > 0 && <Kpi icon={IndianRupee} tone="blue" label="Total sales" value={money(total("revenue"))} note={`${count(total("totalOrders"), "order")} in ${shown.length} of ${count(stores.length, "store")}`} />}
-                    <Kpi icon={Store} tone="green" label="Stores" value={quota.data.usedStores} note={quota.data.maxStores == null ? "No limit set" : `${quota.data.maxStores} allowed`} />
-                    <Kpi icon={UsersRound} tone="violet" label="People" value={quota.data.usedMembers} note={quota.data.maxMembers == null ? "No limit set" : `${quota.data.maxMembers} allowed`} />
-                    {shown.length > 0 && <Kpi icon={HandCoins} tone="amber" label="Not paid yet" value={money(total("unpaidAmount"))} note="On issued bills" />}
-                    {shown.length > 0 && <Kpi icon={Boxes} tone="green" label="Stock value" value={money(total("inventoryValue"))} note="At selling price" />}
-                    {shown.length > 0 && <Kpi icon={PackageSearch} tone="amber" label="Low stock items" value={total("lowStockItems")} note={`${total("outOfStockItems")} out of stock`} />}
-                </div>
-            )}
             {sales.error && <ErrorState message="Could not load the store sales. Please try again." onRetry={sales.reload} />}
             <div className="org-bar">
                 <h2 className="org-title">Stores</h2>
@@ -253,6 +352,7 @@ export default function StoresTab({ organization, quota, access, onChanged, isPl
                     organization={organization}
                     stores={stores}
                     isPlatformOwner={isPlatformOwner}
+                    canSetUpOwner={isPlatformOwner || Boolean(access?.canCreateStores || access?.canManageStoreRoles || access?.canManageRoles)}
                     onClose={closeForm}
                     onSaved={() => {
                         closeForm();

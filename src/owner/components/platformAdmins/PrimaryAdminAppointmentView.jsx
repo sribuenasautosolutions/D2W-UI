@@ -133,12 +133,12 @@ function PrimaryAdminAppointmentView({ organizations = [], embedded = false }) {
         setSubmitError("");
         try {
             await api.put(url);
-            toast.success(`${selectedCandidate.name || "User"} is now the Primary Admin.`);
+            toast.success(`${selectedCandidate.name || "User"} is now the Organization Owner.`);
             setModalOpen(false);
             resetModal();
             await loadOverview(selectedOrgId);
         } catch (error) {
-            const message = apiErrorMessage(error, "Unable to assign the Primary Admin.");
+            const message = apiErrorMessage(error, "Unable to assign the Organization Owner.");
             setSubmitError(message);
             toast.error(message);
         } finally {
@@ -160,9 +160,9 @@ function PrimaryAdminAppointmentView({ organizations = [], embedded = false }) {
         <div className={embedded ? "space-y-5" : "p-6 space-y-5"}>
             {!embedded && <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-xl font-semibold text-slate-900">Organization Admin</h1>
+                    <h1 className="text-xl font-semibold text-slate-900">Organization Owner</h1>
                     <p className="text-sm text-slate-500 mt-1">
-                        Appoint the Primary Admin of an organization in your Platform Admin scope.
+                        Appoint the Organization Owner of an organization in your Platform Admin scope.
                     </p>
                 </div>
                 {organizations.length > 1 && (
@@ -215,7 +215,7 @@ function PrimaryAdminAppointmentView({ organizations = [], embedded = false }) {
                             </dd>
                         </div>
                         <div>
-                            <dt className="text-[11px] uppercase tracking-wider text-slate-500 font-medium">Primary Admin</dt>
+                            <dt className="text-[11px] uppercase tracking-wider text-slate-500 font-medium">Organization Owner</dt>
                             <dd className="mt-1 text-sm text-slate-900">
                                 {overview.primaryAdminAssigned ? (
                                     <span className="inline-flex items-center gap-1.5">
@@ -238,7 +238,7 @@ function PrimaryAdminAppointmentView({ organizations = [], embedded = false }) {
                             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors"
                         >
                             <ShieldCheck size={16} />
-                            Assign Primary Admin
+                            Assign Organization Owner
                         </button>
                     </div>
                 )}
@@ -248,7 +248,7 @@ function PrimaryAdminAppointmentView({ organizations = [], embedded = false }) {
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
                     <div className="bg-white rounded-2xl w-full max-w-lg mx-auto" role="dialog" aria-modal="true" aria-labelledby="assignPrimaryAdminTitle">
                         <div className="p-5 border-b border-slate-200 flex items-center justify-between">
-                            <h3 id="assignPrimaryAdminTitle" className="text-lg font-semibold text-slate-900">Assign Primary Admin</h3>
+                            <h3 id="assignPrimaryAdminTitle" className="text-lg font-semibold text-slate-900">Assign Organization Owner</h3>
                             <button type="button" onClick={closeModal} aria-label="Close" className="w-8 h-8 rounded-lg border-0 bg-transparent hover:bg-slate-100 text-slate-500 hover:text-slate-800 inline-flex items-center justify-center transition-colors cursor-pointer">
                                 <X size={16} />
                             </button>
@@ -328,7 +328,7 @@ function PrimaryAdminAppointmentView({ organizations = [], embedded = false }) {
                                     {saving
                                         ? "Assigning…"
                                         : selectedCandidate
-                                        ? `Assign ${selectedCandidate.name || "selected user"} as Primary Admin`
+                                        ? `Assign ${selectedCandidate.name || "selected user"} as Organization Owner`
                                         : "Select a user to assign"}
                                 </button>
                             </form>

@@ -75,17 +75,23 @@ async function loadHome() {
         listLimitRequests().catch(() => []),
     ]);
     const companies = [...(first.content || [])];
-    for (let page = 1; page < (first.totalPages || 1); page += 1) companies.push(...((await listOrganizationPage({ page, size: 100 })).content || []));
+    const totalPages = first.totalPages || 1;
+    if (totalPages > 1) {
+        const rest = await Promise.all(
+            Array.from({ length: totalPages - 1 }, (_, i) => listOrganizationPage({ page: i + 1, size: 100 }))
+        );
+        rest.forEach((p) => companies.push(...(p.content || [])));
+    }
     return { companies, requests };
 }
 
 /** Sales of the stores where a role gives the Platform Owner DASHBOARD.VIEW; none without such a role. */
 const loadSales = () => getPermittedStorePerformance();
 
-/** Latest changes in the newest companies; one company that cannot be read does not hide the others. */
+/** Latest changes in the 3 newest companies; one company that cannot be read does not hide the others. */
 async function loadActivity(companies) {
     const lists = await Promise.all(
-        companies.slice(-8).map((c) => getOrganizationActivity(c.id, { page: 0, size: 5 }).then((p) => (p.content || []).map((a) => ({ ...a, companyName: c.name })), () => []))
+        companies.slice(-3).map((c) => getOrganizationActivity(c.id, { page: 0, size: 5 }).then((p) => (p.content || []).map((a) => ({ ...a, companyName: c.name })), () => []))
     );
     return lists.flat().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 6);
 }
@@ -148,8 +154,8 @@ export default function SimpleHomePage() {
     const { accessibleStores, storesLoading } = useAuth();
     const { data, loading: homeLoading, error, reload } = useLoad(loadHome, "Unable to load organizations");
     const { data: ownSales, loading: salesLoading, error: salesError, reload: reloadSales } = useLoad(loadSales);
-    // The stores give each sale its organization.
-    const loading = homeLoading || (!error && (salesLoading || storesLoading));
+    // Show KPIs, Organizations, and To-do as soon as loadHome finishes; sales fill in asynchronously.
+    const loading = homeLoading;
     const [picking, setPicking] = useState("");
     const companies = data?.companies || NONE;
     const sales = useMemo(() => {

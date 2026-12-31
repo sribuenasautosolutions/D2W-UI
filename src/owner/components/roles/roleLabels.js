@@ -130,6 +130,10 @@ export function groupByModule(permissions) {
         }));
 }
 
-/** Permissions a role of exactly this scope can hold. The server refuses any other scope. */
+/** Permissions a role of this scope can hold. ORGANIZATION roles may hold both ORG and STORE permissions. */
 export const permissionsForScope = (permissions, scope) =>
-    permissions.filter((p) => p && p.scope === scope && (p.active ?? p.isActive) !== false && !UNUSED_CODES.has(p.code));
+    permissions.filter((p) => {
+        if (!p || (p.active ?? p.isActive) === false || UNUSED_CODES.has(p.code)) return false;
+        if (scope === "ORGANIZATION") return p.scope === "ORGANIZATION" || p.scope === "STORE";
+        return p.scope === scope;
+    });

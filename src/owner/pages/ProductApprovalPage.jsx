@@ -133,8 +133,6 @@ function ProductApprovalPage() {
             <header className="pa-navbar">
                 <nav className="pa-breadcrumb" aria-label="Breadcrumb">
                     <Boxes size={16} className="pa-breadcrumb-icon" />
-                    <span>Product Management</span>
-                    <ChevronRight size={16} className="pa-breadcrumb-sep" />
                     <span className="pa-breadcrumb-active">Product Approval</span>
                 </nav>
 
@@ -147,30 +145,6 @@ function ProductApprovalPage() {
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
-                    </div>
-
-                    <div className="pa-navbar-profile-wrap">
-                        <button
-                            type="button"
-                            className="pa-navbar-profile"
-                            onClick={() => setProfileOpen((v) => !v)}
-                            aria-expanded={profileOpen}
-                        >
-                            <span className="pa-navbar-profile-initials">{initials}</span>
-                            <span className="pa-navbar-profile-name">{displayName}</span>
-                            <ChevronDown
-                                size={14}
-                                className={`pa-navbar-profile-chev${profileOpen ? " is-open" : ""}`}
-                            />
-                        </button>
-
-                        {profileOpen && (
-                            <div className="pa-navbar-dropdown">
-                                <button type="button" onClick={() => navigate("/owner/profile")}>My profile</button>
-                                <button type="button" onClick={() => navigate("/owner/settings")}>Settings</button>
-                                <button type="button" className="is-danger" onClick={signOut}>Sign out</button>
-                            </div>
-                        )}
                     </div>
                 </div>
             </header>

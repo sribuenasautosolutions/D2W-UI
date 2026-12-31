@@ -174,12 +174,14 @@ export default function InvoiceThemeSwitch({ themeKey, onChange, themes = INVOIC
 //   details: [{ label, value, tone? }],          // tone => status badge
 //   showDiscount,
 //   items: [{ key, raw, name, showUnit, partNo, hsn, brand, batchNo?, qty, qtyOnly?, mrp, rate,
-//             discountAmount, discountPct, taxable, gst, gstPct, amount, extras? }],
+//             discountAmount, discountPct, discountText?, taxable, gst, gstPct, amount, extras? }],
 //   totals: { qty, qtyOnly?, discount, taxable, gst, amount },
 //   payments: [{ key, label, amount, ref }],
 //   description, words, dueDate, terms: [string], bank: [string],
 //   summary: [{ label, value, subtract?, strong?, bar? }],
-//   customerSignature, footerNote
+//   customerSignature, footerNote,
+//   hsnColumnOnly?                                // proforma table: HSN only in its column, not under the item name
+//   widerHsn?                                     // proforma table: keeps an 8 digit HSN on one line beside the Discount column
 // }
 
 const saleMoney = (value) => Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -198,24 +200,34 @@ export function SaleDocumentSheet({ doc, className = "", id, sheetRef, settings:
 
   const isLandscape = doc.landscape || doc.tableVariant === "landscape";
   const isProforma = doc.tableVariant === "proforma";
-  const showDiscount = Boolean(doc.showDiscount) && s.showDiscountCol !== false;
+  const hasText = (v) => v != null && String(v).trim() !== "" && String(v).trim() !== "-" && String(v).trim() !== "—";
+  const hasPos = (v) => Number(v || 0) > 0;
+  const hasPartNo = doc.items.some((i) => hasText(i.partNo));
+  const hasHsn = doc.items.some((i) => hasText(i.hsn));
+  const hasBrand = doc.items.some((i) => hasText(i.brand));
+  const hasRate = doc.items.some((i) => hasPos(i.rate));
+  const hasMrp = doc.items.some((i) => hasPos(i.mrp));
+  const hasGst = doc.items.some((i) => hasPos(i.gstPct) || hasPos(i.gst));
+  const showDiscount = Boolean(doc.showDiscount) && s.showDiscountCol !== false && doc.items.some((i) => hasPos(i.discountPct) || hasPos(i.discountAmount));
   const pfCols = {
     slNo: s.showSlNoCol !== false,
-    partNo: s.showPartNoCol !== false,
-    hsn: s.showHsnCol !== false,
-    brand: s.showBrandCol !== false,
-    rate: s.showRateCol !== false,
-    mrp: s.showMrpCol !== false,
+    partNo: s.showPartNoCol !== false && hasPartNo,
+    hsn: s.showHsnCol !== false && hasHsn,
+    brand: s.showBrandCol !== false && hasBrand,
+    rate: s.showRateCol !== false && hasRate,
+    mrp: s.showMrpCol !== false && hasMrp,
     discount: showDiscount,
-    gst: s.showGstRateCol !== false || s.showTaxAmountCol !== false,
+    gst: (s.showGstRateCol !== false || s.showTaxAmountCol !== false) && hasGst,
     gstRate: s.showGstRateCol !== false,
     taxAmount: s.showTaxAmountCol !== false,
   };
+  const hsnInDetails = pfCols.hsn && !doc.hsnColumnOnly;
+  const hsnExtra = doc.widerHsn && pfCols.hsn && pfCols.discount ? 1 : 0;
   const pfBaseWidths = [
     pfCols.slNo && 4,
-    24,
+    24 - hsnExtra,
     pfCols.partNo && 10,
-    pfCols.hsn && 8,
+    pfCols.hsn && 8 + hsnExtra,
     6,
     pfCols.rate && 10,
     pfCols.mrp && 10,
@@ -297,10 +309,10 @@ export function SaleDocumentSheet({ doc, className = "", id, sheetRef, settings:
           <td>
             <strong>{saleDash(item.name)}</strong>
             {item.showUnit && <ProductUnitLabel product={item.raw} />}
-            {(pfCols.brand || pfCols.hsn) && (
+            {(pfCols.brand || hsnInDetails) && (
               <small className="vy-partno">
                 {pfCols.brand && <span>Brand: {saleDash(item.brand)}</span>}
-                {pfCols.hsn && <span>HSN: {saleDash(item.hsn)}</span>}
+                {hsnInDetails && <span>HSN: {saleDash(item.hsn)}</span>}
               </small>
             )}
             {item.extras?.map((line, extraIndex) => line ? <small className="vy-extra" key={extraIndex}>{line}</small> : null)}
@@ -310,7 +322,7 @@ export function SaleDocumentSheet({ doc, className = "", id, sheetRef, settings:
           <td className="ctr">{item.qty}</td>
           {pfCols.rate && <td className="num">{SALE_RUPEE}{saleMoney(item.rate)}</td>}
           {pfCols.mrp && <td className="num">{SALE_RUPEE}{saleMoney(item.mrp)}</td>}
-          {pfCols.discount && <td className="num"><span>{item.discountPct}%</span><small>{SALE_RUPEE}{saleMoney(item.discountAmount)}</small></td>}
+          {pfCols.discount && <td className="num">{item.discountText ? <span>{item.discountText}</span> : <><span>{item.discountPct}%</span><small>{SALE_RUPEE}{saleMoney(item.discountAmount)}</small></>}</td>}
           {pfCols.gst && <td className="num">
             {pfCols.gstRate && <span>{item.gstPct}%</span>}
             {pfCols.taxAmount && <small>{SALE_RUPEE}{saleMoney(item.gst)}</small>}

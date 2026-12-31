@@ -45,7 +45,7 @@ export function validateUserProfileForm(values, { requirePassword = false } = {}
     return errors;
 }
 
-export function buildUserCreatePayload(values, { roleId = null, storeId = null } = {}) {
+export function buildUserCreatePayload(values, { roleId = null, storeId = null, organizationId = null } = {}) {
     return {
         name: (values.name || "").trim(),
         email: (values.email || "").trim(),
@@ -53,6 +53,7 @@ export function buildUserCreatePayload(values, { roleId = null, storeId = null }
         password: values.password || "",
         roleId: roleId != null && roleId !== "" ? Number(roleId) : null,
         storeId: storeId != null && storeId !== "" ? Number(storeId) : null,
+        ...(organizationId != null && organizationId !== "" ? { organizationId: Number(organizationId) } : {}),
     };
 }
 

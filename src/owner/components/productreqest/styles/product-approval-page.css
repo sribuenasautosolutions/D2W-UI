@@ -389,7 +389,18 @@
     color: var(--c-text-faint);
     font-size: 14px;
 }
-.pa-empty-icon { font-size: 28px; margin-bottom: var(--sp-2); }
+.pa-empty-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin: 0 auto var(--sp-3);
+    border-radius: 12px;
+    background: var(--c-border-soft, #f1f5f9);
+    color: var(--c-text-muted, #64748b);
+    font-size: 24px;
+}
 .pa-empty-title {
     font-size: 15px;
     font-weight: 700;

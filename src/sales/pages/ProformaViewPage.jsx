@@ -29,6 +29,9 @@ const maskPartNo = (value) => {
 // GST charged on one line (shown under the GST % in the GST column).
 const lineGstAmount = (item) => Number(item.cgstAmount || 0) + Number(item.sgstAmount || 0) + Number(item.igstAmount || 0);
 
+const hasText = (v) => v != null && String(v).trim() !== "" && String(v).trim() !== "-" && String(v).trim() !== "—";
+const hasPos = (v) => Number(v || 0) > 0;
+
 // Colour name for the status badge (styles: .doc-badge--* in ProformaPage.css).
 const statusTone = (s) => { const v = String(s || "").toUpperCase(); return v.includes("CANCEL") ? "danger" : v.includes("CONVERT") ? "ok" : "neutral"; };
 
@@ -45,7 +48,7 @@ const qtyText = (qty, unit) => `${qty} ${unit || "PCS"}`;
 /* ------------------------------------------------------------------ */
 /* 2. Data for the "Sale" layout (drawn by SaleDocumentSheet)          */
 /* ------------------------------------------------------------------ */
-const buildProformaSaleDoc = ({ record, items, maskPartNos, showDiscount, totalMrp, totalItemDiscount, grandTotal, advanceRows }) => {
+const buildProformaSaleDoc = ({ record, items, maskPartNos, showDiscount, showMrp, totalMrp, totalItemDiscount, grandTotal, advanceRows }) => {
   const gstin = String(record.customerGstin || "").trim();
   const gstType = String(record.customerGstRegistrationType || "").trim();
   const hasCustomerGst = Boolean(gstin) && !/^unregistered/i.test(gstin) && !/^unregistered/i.test(gstType);
@@ -112,14 +115,14 @@ const buildProformaSaleDoc = ({ record, items, maskPartNos, showDiscount, totalM
     terms: ["This is a proforma invoice and does not create a tax liability or deduct stock."],
     bank: [],
     summary: [
-      { label: "Total MRP", value: totalMrp },
-      { label: "Item Discount", value: totalItemDiscount, subtract: true },
+      showMrp && totalMrp > 0 && { label: "Total MRP", value: totalMrp },
+      totalItemDiscount > 0 && { label: "Item Discount", value: totalItemDiscount, subtract: true },
       Number(record.billDiscountAmount || 0) > 0 && { label: "Bill Discount", value: record.billDiscountAmount, subtract: true },
       { label: "Taxable Amount", value: record.taxableAmount, strong: true },
       Number(record.cgstAmount || 0) > 0 && { label: "CGST", value: record.cgstAmount },
       Number(record.sgstAmount || 0) > 0 && { label: "SGST", value: record.sgstAmount },
       Number(record.igstAmount || 0) > 0 && { label: "IGST", value: record.igstAmount },
-      { label: "Round Off", value: record.roundOffAmount },
+      Number(record.roundOffAmount || 0) !== 0 && { label: "Round Off", value: record.roundOffAmount },
       { label: "Grand Total", value: grandTotal, bar: true },
       ...advanceRows,
     ].filter(Boolean),
@@ -166,17 +169,23 @@ export default function ProformaViewPage() {
   const gstin = String(record.customerGstin || "").trim();
   const gstType = String(record.customerGstRegistrationType || "").trim();
   const hasCustomerGst = Boolean(gstin) && !/^unregistered/i.test(gstin) && !/^unregistered/i.test(gstType);
+  const hasBrand = items.some((item) => hasText(item.brandName));
+  const hasHsn = items.some((item) => hasText(item.hsnCode));
+  const hasPartNo = items.some((item) => hasText(item.partNumber));
+  const hasMrp = items.some((item) => hasPos(item.mrp));
+  const hasGst = items.some((item) => hasPos(item.gstPercentage) || lineGstAmount(item) > 0);
   const showDiscount = settings.showDiscountCol !== false && items.some((item) => Number(item.discountPercentage || 0) > 0 || Number(item.discountAmount || 0) > 0);
+  const showMrp = settings.showMrpCol !== false; // hides the MRP column and the Total MRP line together
   const cols = {
     slNo: settings.showSlNoCol !== false,
-    partNo: settings.showPartNoCol !== false,
-    brand: settings.showBrandCol !== false,
-    hsn: settings.showHsnCol !== false,
+    partNo: settings.showPartNoCol !== false && hasPartNo,
+    brand: settings.showBrandCol !== false && hasBrand,
+    hsn: settings.showHsnCol !== false && hasHsn,
     unit: settings.showUnitCol !== false,
     rate: settings.showRateCol !== false,
-    mrp: settings.showMrpCol !== false,
+    mrp: showMrp && hasMrp,
     discount: showDiscount,
-    gst: settings.showGstRateCol !== false || settings.showTaxAmountCol !== false,
+    gst: (settings.showGstRateCol !== false || settings.showTaxAmountCol !== false) && hasGst,
     gstRate: settings.showGstRateCol !== false,
     taxAmount: settings.showTaxAmountCol !== false,
   };
@@ -229,7 +238,7 @@ export default function ProformaViewPage() {
       className={themeKey === "landscape" ? "proforma-invoice-sheet vy-sheet--landscape" : "proforma-invoice-sheet"}
       settings={settings}
       doc={{
-        ...buildProformaSaleDoc({ record, items, maskPartNos, showDiscount, totalMrp, totalItemDiscount, grandTotal, advanceRows }),
+        ...buildProformaSaleDoc({ record, items, maskPartNos, showDiscount, showMrp, totalMrp, totalItemDiscount, grandTotal, advanceRows }),
         landscape: themeKey === "landscape",
         charcoal: themeKey === "charcoal",
       }}
@@ -336,14 +345,14 @@ export default function ProformaViewPage() {
       <section className="proforma-summary-row">
         <div className="proforma-summary-card">
           <h2>BILL SUMMARY</h2>
-          <div><span>Total MRP</span><strong>{money(totalMrp)}</strong></div>
-          <div><span>Item Discount</span><strong>- {money(totalItemDiscount)}</strong></div>
+          {showMrp && totalMrp > 0 && <div><span>Total MRP</span><strong>{money(totalMrp)}</strong></div>}
+          {totalItemDiscount > 0 && <div><span>Item Discount</span><strong>- {money(totalItemDiscount)}</strong></div>}
           {Number(record.billDiscountAmount || 0) > 0 && <div><span>Bill Discount</span><strong>- {money(record.billDiscountAmount)}</strong></div>}
           <div><span>Taxable Amount</span><strong>{money(record.taxableAmount)}</strong></div>
           {Number(record.cgstAmount || 0) > 0 && <div><span>CGST</span><strong>{money(record.cgstAmount)}</strong></div>}
           {Number(record.sgstAmount || 0) > 0 && <div><span>SGST</span><strong>{money(record.sgstAmount)}</strong></div>}
           {Number(record.igstAmount || 0) > 0 && <div><span>IGST</span><strong>{money(record.igstAmount)}</strong></div>}
-          <div><span>Round Off</span><strong>{money(record.roundOffAmount)}</strong></div>
+          {Number(record.roundOffAmount || 0) !== 0 && <div><span>Round Off</span><strong>{money(record.roundOffAmount)}</strong></div>}
           <div className="grand-total"><span>GRAND TOTAL</span><strong>{money(grandTotal)}</strong></div>
           {advanceRows.map((row) => <div key={row.label}><span>{row.label}</span><strong>{money(row.value)}</strong></div>)}
         </div>

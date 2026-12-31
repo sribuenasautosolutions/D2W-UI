@@ -69,7 +69,7 @@ export const NAVIGATION_SECTIONS = [
             {
                 id: "product-management",
                 type: "link",
-                label: "Product Management",
+                label: "Products",
                 icon: Boxes,
                 to: "/owner/products",
                 visibility: {
@@ -79,7 +79,7 @@ export const NAVIGATION_SECTIONS = [
             {
                 id: "product-approval",
                 type: "link",
-                label: "Product Approval",
+                label: "Approvals",
                 icon: ClipboardCheck,
                 to: "/owner/product-approval",
                 visibility: {
@@ -91,7 +91,7 @@ export const NAVIGATION_SECTIONS = [
             {
                 id: "vehicle-management",
                 type: "link",
-                label: "Vehicle Management",
+                label: "Vehicles",
                 icon: CarFront,
                 to: "/owner/vehicles",
                 visibility: {
@@ -339,15 +339,33 @@ export const NAVIGATION_SECTIONS = [
  */
 export const OWNER_PLATFORM_SECTIONS = [
     {
-        id: "owner-platform",
+        id: "owner-home-section",
         label: null,
         items: [
-            { id: "owner-home", type: "link", label: "Home", icon: House, to: "/owner/platform-dashboard", visibility: { platformOwnerOnly: true } },
+            { id: "owner-home", type: "link", label: "Dashboard", icon: House, to: "/owner/platform-dashboard", visibility: { platformOwnerOnly: true } },
+        ],
+    },
+    {
+        id: "owner-tenants",
+        label: "Tenants",
+        items: [
             { id: "owner-organizations", type: "link", label: "Organizations", icon: Building2, to: "/owner/organizations", visibility: { platformOwnerOnly: true, organizationWorkspaceOnly: true } },
-            { id: "owner-catalogue", type: "link", label: "Products", icon: Boxes, to: "/owner/catalogue", visibility: { platformOwnerOnly: true } },
-            { id: "owner-platform-team", type: "link", label: "My team", icon: UserCog, to: "/owner/platform-team", visibility: { platformOwnerOnly: true } },
-            { id: "owner-all-users", type: "link", label: "All people", icon: UsersRound, to: "/owner/users", visibility: { platformOwnerOnly: true } },
-            { id: "owner-activity", type: "link", label: "Activity", icon: LifeBuoy, to: "/owner/activity", visibility: { platformOwnerOnly: true } },
+            { id: "owner-all-users", type: "link", label: "All Users", icon: UsersRound, to: "/owner/users", visibility: { platformOwnerOnly: true } },
+        ],
+    },
+    {
+        id: "owner-catalog",
+        label: "Global Catalog",
+        items: [
+            { id: "owner-catalogue", type: "link", label: "Global Products", icon: Boxes, to: "/owner/catalogue", visibility: { platformOwnerOnly: true } },
+        ],
+    },
+    {
+        id: "owner-platform-access",
+        label: "Platform Access",
+        items: [
+            { id: "owner-platform-team", type: "link", label: "Platform Team", icon: UserCog, to: "/owner/platform-team", visibility: { platformOwnerOnly: true } },
+            { id: "owner-activity", type: "link", label: "Activity Log", icon: LifeBuoy, to: "/owner/activity", visibility: { platformOwnerOnly: true } },
             { id: "owner-settings", type: "link", label: "Settings", icon: Settings, to: "/owner/settings", visibility: { platformOwnerOnly: true } },
         ],
     },
@@ -356,5 +374,5 @@ export const OWNER_PLATFORM_SECTIONS = [
 /** The store items that are daily work, as opposed to managing the store. */
 export const DAILY_WORK_ITEM_IDS = ["operational-dashboard", "inventory", "purchases", "sales", "customers", "reports"];
 
-/** Items of NAVIGATION_SECTIONS the Platform Owner sees inside an open store (same visibility rules). */
-export const STORE_MODE_ITEM_IDS = [...DAILY_WORK_ITEM_IDS, "store-roles"];
+/** Items of NAVIGATION_SECTIONS visible inside an open store (same visibility rules). */
+export const STORE_MODE_ITEM_IDS = [...DAILY_WORK_ITEM_IDS, "owner-users", "store-roles"];

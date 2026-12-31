@@ -24,9 +24,12 @@ export const getStorePerformanceStoreIds = async () => {
  * only when one of those stores is allowed. If the allowed stores cannot be read, the backend decides.
  */
 export const getPermittedStorePerformance = async (storeIds) => {
-    const allowed = await getStorePerformanceStoreIds().catch(() => null);
-    const wanted = storeIds?.map(String);
-    if (allowed && !allowed.some((id) => !wanted || wanted.includes(String(id)))) return [];
+    // Only pre-check allowed store ids when scoped to specific stores; otherwise call directly to avoid a 2-step waterfall.
+    if (storeIds && storeIds.length > 0) {
+        const allowed = await getStorePerformanceStoreIds().catch(() => null);
+        const wanted = storeIds.map(String);
+        if (allowed && !allowed.some((id) => wanted.includes(String(id)))) return [];
+    }
     try {
         return await getStorePerformance();
     } catch (failure) {

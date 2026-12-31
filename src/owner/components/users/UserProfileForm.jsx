@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { validateUserProfileForm } from "./userFormHelpers";
 
 /**
@@ -25,6 +26,7 @@ function UserProfileForm({
         active: initialValues.active !== undefined ? Boolean(initialValues.active) : true,
     });
     const [clientErrors, setClientErrors] = useState({});
+    const [showPassword, setShowPassword] = useState(false);
 
     const mergedErrors = { ...clientErrors, ...serverFieldErrors };
 
@@ -50,7 +52,7 @@ function UserProfileForm({
     };
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3">
             {serverError && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
                     {serverError}
@@ -58,7 +60,7 @@ function UserProfileForm({
             )}
 
             <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Full Name *</label>
                 <input
                     type="text"
                     value={values.name}
@@ -71,7 +73,7 @@ function UserProfileForm({
             </div>
 
             <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Email</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Email *</label>
                 <input
                     type="email"
                     value={values.email}
@@ -84,7 +86,7 @@ function UserProfileForm({
             </div>
 
             <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Phone (10 digits)</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Phone (10 digits) *</label>
                 <input
                     type="text"
                     value={values.phone}
@@ -98,16 +100,26 @@ function UserProfileForm({
 
             {isCreate && (
                 <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Password</label>
-                    <input
-                        type="password"
-                        value={values.password}
-                        disabled={!canSubmit || busy}
-                        onChange={(e) => handleChange("password", e.target.value)}
-                        placeholder="Min 8 chars, upper, lower, number, symbol"
-                        autoComplete="new-password"
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50"
-                    />
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Password *</label>
+                    <div className="relative">
+                        <input
+                            type={showPassword ? "text" : "password"}
+                            value={values.password}
+                            disabled={!canSubmit || busy}
+                            onChange={(e) => handleChange("password", e.target.value)}
+                            placeholder="Min 8 chars, upper, lower, number, symbol"
+                            autoComplete="new-password"
+                            className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-9 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50"
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            aria-label={showPassword ? "Hide password" : "Show password"}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-600"
+                        >
+                            {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+                    </div>
                     {mergedErrors.password && (
                         <p className="mt-1 text-xs text-red-600">{mergedErrors.password}</p>
                     )}
