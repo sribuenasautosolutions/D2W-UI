@@ -2,7 +2,7 @@ import { billStatusTone, displayBillStatus } from "../../../utils/vendorBillStat
 import { formatDate, formatDateTime } from "../../../utils/formatDate";
 import { useEffect, useRef } from "react";
 import { ArrowLeft, PackageCheck, Pencil, Printer } from "lucide-react";
-import { useInvoiceTheme, SaleDocumentSheet } from "../../../components/InvoiceThemeSwitch";
+import { useInvoiceTheme, usePrintSettings, SaleDocumentSheet } from "../../../components/InvoiceThemeSwitch";
 import { costText, hasCost } from "../../../utils/purchaseCost";
 import { printDisplayedInvoice } from "../../../pos/utils/printInvoice";
 import "../../../pos/pages/InvoicePage.css";
@@ -23,9 +23,22 @@ function computeLineAmount(item) {
   return qty * price;
 }
 
+const lineDiscount = (item) => Number(item.discountAmount || 0) * Number(item.acceptedQuantity || 0);
+const hasDiscountPct = (item) => Number(item.discountPercentage || 0) > 0;
+
+// The purchase price already includes the discount, so many bills save only the percentage (amount 0).
+// Those lines show the percentage alone. Returns null when the usual amount display applies.
+function percentOnlyDiscountText(item, billHasDiscountAmount) {
+  if (lineDiscount(item) > 0) return null;
+  if (hasDiscountPct(item)) return `${Number(item.discountPercentage)}%`;
+  return billHasDiscountAmount ? null : "-";
+}
+
 // Build a `doc` object compatible with SaleDocumentSheet (used for sale / charcoal / landscape themes)
 function buildPurchaseBillDoc(bill, items) {
   const isIgst = bill.gstMode === "IGST";
+
+  const totalDiscount = items.reduce((sum, item) => sum + lineDiscount(item), 0);
 
   const docItems = items.map((item, index) => ({
     key: item.itemId || index,
@@ -34,23 +47,19 @@ function buildPurchaseBillDoc(bill, items) {
     showUnit: false,
     partNo: item.partNumber || "—",
     hsn: item.hsnCode || "—",
-    brand: item.brand || "—",
+    brand: item.brandName || "—",
     qty: item.acceptedQuantity ?? item.receivedQuantity ?? 0,
     mrp: Number(item.mrp || 0),
     rate: Number(item.purchasePrice || 0),
-    discountAmount: Number(item.discountAmount || 0) * Number(item.acceptedQuantity || 0),
+    discountAmount: lineDiscount(item),
     discountPct: Number(item.discountPercentage || 0),
+    discountText: percentOnlyDiscountText(item, totalDiscount > 0),
     taxable: Number(item.taxableAmount || 0),
     gst: Number(item.gstAmount || 0),
     gstPct: Number(item.gstPercentage || 0),
     amount: computeLineAmount(item),
     extras: hasCost(item.purchasePrice) ? [] : ["Purchase cost unknown, not in the total"],
   }));
-
-  const totalDiscount = items.reduce(
-    (sum, item) => sum + Number(item.discountAmount || 0) * Number(item.acceptedQuantity || 0),
-    0
-  );
 
   const summary = [
     { label: "Taxable Amount", value: Number(bill.taxableAmount || 0) },
@@ -109,7 +118,7 @@ function buildPurchaseBillDoc(bill, items) {
     ],
     logo: bill.vendorLogoUrl || null,
     invoiceNumber: bill.vendorInvoiceNumber,
-    showDiscount: totalDiscount > 0,
+    showDiscount: totalDiscount > 0 || items.some(hasDiscountPct),
     items: docItems,
     totals,
     summary,
@@ -126,6 +135,8 @@ function buildPurchaseBillDoc(bill, items) {
       ? `Last edited${bill.editedAt ? ` on ${formatDateTime(bill.editedAt)}` : ""}: ${bill.lastEditReason}`
       : "This is a computer-generated purchase invoice.",
     tableVariant: "proforma",
+    hsnColumnOnly: true,
+    widerHsn: totalDiscount <= 0,
   };
 }
 
@@ -138,6 +149,7 @@ export default function VendorPurchaseInvoiceView({
 }) {
   // Theme is read solely from Settings (no theme switcher in this view)
   const { themeKey } = useInvoiceTheme();
+  const { settings } = usePrintSettings();
   const invoiceSheetRef = useRef(null);
   const billNumber = bill?.vendorInvoiceNumber;
 
@@ -154,11 +166,16 @@ export default function VendorPurchaseInvoiceView({
   const items = bill.items || [];
   const isIgst = bill.gstMode === "IGST";
 
-  const totalItemDiscount = items.reduce(
-    (total, item) => total + Number(item.discountAmount || 0) * Number(item.acceptedQuantity || 0),
-    0
-  );
-  const hasDiscount = totalItemDiscount > 0;
+  const totalItemDiscount = items.reduce((total, item) => total + lineDiscount(item), 0);
+  const hasText = (v) => v != null && String(v).trim() !== "" && String(v).trim() !== "-" && String(v).trim() !== "—";
+  const hasPos = (v) => Number(v || 0) > 0;
+  const hasPartNo = items.some((i) => hasText(i.partNumber));
+  const hasHsn = settings.showHsnCol !== false && items.some((i) => hasText(i.hsnCode));
+  const hasRate = items.some((i) => hasPos(i.purchasePrice));
+  const hasMrp = items.some((i) => hasPos(i.mrp));
+  const hasGst = items.some((i) => hasPos(i.gstPercentage) || hasPos(i.gstAmount));
+  const hasDiscount = settings.showDiscountCol !== false && (totalItemDiscount > 0 || items.some(hasDiscountPct));
+  const colCount = 4 + (hasPartNo ? 1 : 0) + (hasHsn ? 1 : 0) + (hasRate ? 1 : 0) + (hasMrp ? 1 : 0) + (hasDiscount ? 1 : 0) + (hasGst ? 1 : 0);
   const totalQty = items.reduce(
     (sum, item) => sum + Number((item.acceptedQuantity ?? item.receivedQuantity) || 0),
     0
@@ -299,38 +316,37 @@ export default function VendorPurchaseInvoiceView({
                           <tr>
                             <th>Sl No</th>
                             <th>Item Description</th>
-                            <th>Part No</th>
-                            <th>HSN</th>
+                            {hasPartNo && <th>Part No</th>}
+                            {hasHsn && <th>HSN</th>}
                             <th className="invoice-num">Qty</th>
-                            <th className="invoice-num">Rate</th>
-                            <th className="invoice-num">MRP</th>
+                            {hasRate && <th className="invoice-num">Rate</th>}
+                            {hasMrp && <th className="invoice-num">MRP</th>}
                             {hasDiscount && <th className="invoice-num">Discount</th>}
-                            <th className="invoice-num">GST %</th>
+                            {hasGst && <th className="invoice-num">GST %</th>}
                             <th className="invoice-num">Amount</th>
                           </tr>
                         </thead>
                         <tbody>
                           {items.map((item, index) => {
-                            const discAmt =
-                              Number(item.discountAmount || 0) * Number(item.acceptedQuantity || 0);
+                            const discAmt = lineDiscount(item);
                             return (
                               <tr key={item.itemId || index}>
                                 <td>{index + 1}</td>
                                 <td>
                                   <strong>{item.itemName || "—"}</strong>
-                                  {item.brand && (
+                                  {item.brandName && (
                                     <small className="invoice-partno">
-                                      <span>Brand: {item.brand}</span>
+                                      <span>Brand: {item.brandName}</span>
                                     </small>
                                   )}
                                 </td>
-                                <td className="vy-partno-col">{item.partNumber || "—"}</td>
-                                <td>{item.hsnCode || "—"}</td>
+                                {hasPartNo && <td className="vy-partno-col">{item.partNumber || "—"}</td>}
+                                {hasHsn && <td>{item.hsnCode || "—"}</td>}
                                 <td className="invoice-num">
                                   {item.acceptedQuantity ?? item.receivedQuantity}
                                 </td>
-                                <td className="invoice-num">{costText(item.purchasePrice, formatMoney)}</td>
-                                <td className="invoice-num">{formatMoney(item.mrp)}</td>
+                                {hasRate && <td className="invoice-num">{costText(item.purchasePrice, formatMoney)}</td>}
+                                {hasMrp && <td className="invoice-num">{formatMoney(item.mrp)}</td>}
                                 {hasDiscount && (
                                   <td className="invoice-num">
                                     {discAmt > 0 ? (
@@ -341,14 +357,16 @@ export default function VendorPurchaseInvoiceView({
                                         </small>
                                       </>
                                     ) : (
-                                      "-"
+                                      percentOnlyDiscountText(item, totalItemDiscount > 0) || "-"
                                     )}
                                   </td>
                                 )}
-                                <td className="invoice-num">
-                                  <span>{Number(item.gstPercentage || 0)}%</span>
-                                  <small className="invoice-sub">{formatMoney(item.gstAmount)}</small>
-                                </td>
+                                {hasGst && (
+                                  <td className="invoice-num">
+                                    <span>{Number(item.gstPercentage || 0)}%</span>
+                                    <small className="invoice-sub">{formatMoney(item.gstAmount)}</small>
+                                  </td>
+                                )}
                                 <td className="invoice-num">
                                   <strong>{formatMoney(computeLineAmount(item))}</strong>
                                 </td>
@@ -357,7 +375,7 @@ export default function VendorPurchaseInvoiceView({
                           })}
                           {!items.length && (
                             <tr>
-                              <td colSpan={hasDiscount ? 10 : 9} className="invoice-empty">
+                              <td colSpan={colCount} className="invoice-empty">
                                 No invoice items found.
                               </td>
                             </tr>
@@ -368,15 +386,15 @@ export default function VendorPurchaseInvoiceView({
                             <tr>
                               <td></td>
                               <td>Total</td>
-                              <td></td>
-                              <td></td>
+                              {hasPartNo && <td></td>}
+                              {hasHsn && <td></td>}
                               <td className="invoice-num">{totalQty}</td>
-                              <td></td>
-                              <td></td>
+                              {hasRate && <td></td>}
+                              {hasMrp && <td></td>}
                               {hasDiscount && (
-                                <td className="invoice-num">{formatMoney(totalItemDiscount)}</td>
+                                <td className="invoice-num">{totalItemDiscount > 0 ? formatMoney(totalItemDiscount) : ""}</td>
                               )}
-                              <td className="invoice-num">{formatMoney(bill.totalGstAmount)}</td>
+                              {hasGst && <td className="invoice-num">{formatMoney(bill.totalGstAmount)}</td>}
                               <td className="invoice-num">{formatMoney(bill.totalAmount)}</td>
                             </tr>
                           </tfoot>
@@ -418,7 +436,7 @@ export default function VendorPurchaseInvoiceView({
                           <span>Taxable Amount</span>
                           <strong>{"\u20B9"} {formatMoney(bill.taxableAmount)}</strong>
                         </div>
-                        {hasDiscount && (
+                        {totalItemDiscount > 0 && (
                           <div className="invoice-total-line">
                             <span>Total Discount</span>
                             <strong>(-) {"\u20B9"} {formatMoney(totalItemDiscount)}</strong>

@@ -5,6 +5,10 @@ const OPERATIONS = {
     ROLE_UPDATED: "Role changed",
     ROLE_ACTIVATED: "Role activated",
     ROLE_DEACTIVATED: "Role deactivated",
+    STORE_ROLE_TEMPLATE_CREATED: "Shared store role created",
+    STORE_ROLE_TEMPLATE_UPDATED: "Shared store role changed",
+    STORE_ROLE_TEMPLATE_ACTIVATED: "Shared store role switched on",
+    STORE_ROLE_TEMPLATE_DEACTIVATED: "Shared store role switched off",
     ROLE_ASSIGNED: "Role given",
     ROLE_ASSIGNMENT_DEACTIVATED: "Role taken away",
     ROLE_ASSIGNMENT_REACTIVATED: "Role given back",
@@ -15,8 +19,9 @@ const OPERATIONS = {
     MEMBERSHIP_ADDED: "Person added",
     MEMBERSHIP_REMOVED: "Person removed",
     MEMBERSHIP_STATUS_CHANGED: "Person status changed",
-    MEMBERSHIP_PRIMARY_ADMIN_ASSIGNED: "Organization Admin appointed",
-    MEMBERSHIP_PRIMARY_ADMIN_TRANSFERRED: "Primary Admin changed",
+    MEMBERSHIP_PRIMARY_ADMIN_ASSIGNED: "Organization Owner appointed",
+    MEMBERSHIP_PRIMARY_ADMIN_TRANSFERRED: "Ownership transferred",
+    MEMBERSHIP_PRIMARY_ADMIN_REMOVED: "Ownership ended",
     ADMIN_AUTHORITY_GRANT_CREATED: "Delegation added",
     ADMIN_AUTHORITY_GRANT_REVOKED: "Delegation revoked",
     ADMIN_AUTHORITY_REVOKED: "Delegation revoked",
@@ -40,8 +45,9 @@ export const describe = ({ operation, summary, targetUserName: person, storeName
         const sentence = {
             MEMBERSHIP_ADDED: `${person} joined ${company}`,
             MEMBERSHIP_REMOVED: `${person} no longer belongs to ${company}`,
-            MEMBERSHIP_PRIMARY_ADMIN_ASSIGNED: `${person} is now the Primary Admin of ${company}`,
-            MEMBERSHIP_PRIMARY_ADMIN_TRANSFERRED: `${person} is now the Primary Admin of ${company}`,
+            MEMBERSHIP_PRIMARY_ADMIN_ASSIGNED: `${person} is now the Organization Owner of ${company}`,
+            MEMBERSHIP_PRIMARY_ADMIN_TRANSFERRED: `${person} is now the Organization Owner of ${company}`,
+            MEMBERSHIP_PRIMARY_ADMIN_REMOVED: `${person} is no longer the Organization Owner of ${company}`,
             PLATFORM_ADMIN_SCOPE_GRANTED: `${person} looks after ${store || company}`,
             PLATFORM_ADMIN_SCOPE_REVOKED: `${person} no longer looks after ${store || company}`,
             ROLE_ASSIGNED: `${person} got a role${at}`,
@@ -60,6 +66,8 @@ export const formatSummary = (summary) => {
     if (!summary) return "";
     return String(summary)
         .replace(/Configurable role assigned to employee/gi, "Role assigned to staff member")
+        .replace(/Role added to the store from the store role template:/gi, "Shared role added:")
+        .replace(/Store role template (created|updated|switched on|switched off):/gi, "Shared store role $1:")
         .replace(/Configurable role created:/gi, "Role created:")
         .replace(/Configurable role updated:/gi, "Role updated:")
         .replace(/Configurable role/gi, "Role");

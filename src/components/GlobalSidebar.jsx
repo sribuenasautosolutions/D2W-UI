@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronDown, ChevronRight, LogOut, Menu, X } from "lucide-react";
+import { Building2, ChevronDown, ChevronRight, House, LogOut, Menu, Settings, ShieldCheck, SlidersHorizontal, UsersRound, X } from "lucide-react";
 
 // Dark-on-light logo for the light sidebar (the previous white logo was for the dark one).
 import logo from "../assets/logo.png";
 import { useAuth } from "../auth/AuthContext";
 import { DAILY_WORK_ITEM_IDS, NAVIGATION_SECTIONS, OWNER_PLATFORM_SECTIONS, STORE_MODE_ITEM_IDS } from "../config/navigationConfig";
 import { resolveNavigation } from "../utils/navigationResolver";
-import { isPlatformPath } from "../utils/ownerWorkspace";
+import { isCatalogPath, isPlatformPath } from "../utils/ownerWorkspace";
+import { roleLabelOf } from "../utils/roleLabel";
 import useMediaQuery from "../utils/useMediaQuery";
 import "../owner/components/Sidebar.css";
 
@@ -28,7 +29,7 @@ function readSavedCollapsed() {
  * Under 1024px the sidebar is a drawer opened from the top bar's menu button.
  */
 function GlobalSidebar() {
-    const { user, permissions, activeStoreId, platformScope, accessibleStores, logoutSession } = useAuth();
+    const { user, permissions, activeStoreId, platformScope, accessibleStores, storesLoading, logoutSession } = useAuth();
     const location = useLocation();
 
     const auth = useMemo(
@@ -45,16 +46,101 @@ function GlobalSidebar() {
     const onPlatformPage = isPlatformPath(location.pathname);
     const ownerPlatformMode = flags.isPlatformOwner && (!flags.canAccessOperationalStore || onPlatformPage);
     const ownerStoreMode = flags.isPlatformOwner && flags.canAccessOperationalStore && !onPlatformPage;
+    // Organization Admin on an organization or catalog page: show Organization + Catalog menus (no store menus).
+    // Keep /owner/users?view=store inside Store mode when opened from inside a store.
+    const viewingStoreUsers =
+        location.pathname.startsWith("/owner/users") && new URLSearchParams(location.search).get("view") === "store";
+    const onOrgPage = (onPlatformPage && !viewingStoreUsers) || isCatalogPath(location.pathname);
+    const orgWorkspaceMode =
+        !flags.isPlatformOwner && !flags.isPlatformAdmin && flags.canViewOrganizationWorkspace && onOrgPage;
+    // Organization Admin inside a store: show only Store menus (no Organization or global Catalog menus).
+    const orgStoreMode =
+        !flags.isPlatformOwner && !flags.isPlatformAdmin && flags.canViewOrganizationWorkspace && flags.canAccessOperationalStore && !onOrgPage;
 
     const sections = useMemo(() => {
         if (ownerPlatformMode) return resolveNavigation(OWNER_PLATFORM_SECTIONS, auth, location).sections;
-        if (ownerStoreMode) {
+        if (ownerStoreMode || orgStoreMode) {
             return regularSections
                 .map((section) => ({ ...section, label: null, items: section.items.filter((item) => STORE_MODE_ITEM_IDS.includes(item.id)) }))
                 .filter((section) => section.items.length > 0);
         }
+        if (orgWorkspaceMode) {
+            const urlOrgMatch = location.pathname.match(/^\/owner\/organizations\/(\d+)/);
+            const activeMemberships = (user?.organizationMemberships || []).filter(
+                (m) => m && m.status === "ACTIVE" && m.organizationId != null
+            );
+            const activeOrgId =
+                urlOrgMatch?.[1] ||
+                (activeMemberships.length === 1 ? String(activeMemberships[0].organizationId) : null);
+
+            if (activeOrgId) {
+                const can = (code) =>
+                    flags.isActivePrimaryAdmin || (Array.isArray(permissions) && permissions.includes(code));
+                const base = `/owner/organizations/${activeOrgId}`;
+                const orgItems = [
+                    {
+                        id: "org-dashboard",
+                        type: "link",
+                        label: "Dashboard",
+                        icon: House,
+                        to: `${base}/dashboard`,
+                        active: location.pathname === base || location.pathname === `${base}/dashboard`,
+                    },
+                    {
+                        id: "org-stores",
+                        type: "link",
+                        label: "Stores",
+                        icon: Building2,
+                        to: `${base}/stores`,
+                        active: location.pathname.startsWith(`${base}/stores`),
+                    },
+                    (can("ORG_MEMBERS.VIEW") || can("ORG_MEMBERS.MANAGE")) && {
+                        id: "org-people",
+                        type: "link",
+                        label: "People",
+                        icon: UsersRound,
+                        to: `${base}/members`,
+                        active: location.pathname.startsWith(`${base}/members`),
+                    },
+                    (can("ORG_ROLES.VIEW") || can("ORG_ROLES.MANAGE") || can("ORG_ROLES.ASSIGN")) && {
+                        id: "org-roles",
+                        type: "link",
+                        label: "Org roles",
+                        icon: ShieldCheck,
+                        to: `${base}/roles`,
+                        active: location.pathname.startsWith(`${base}/roles`),
+                    },
+                    can("ORG_ROLES.MANAGE") && {
+                        id: "org-store-roles",
+                        type: "link",
+                        label: "Store roles",
+                        icon: SlidersHorizontal,
+                        to: `${base}/store-roles`,
+                        active: location.pathname.startsWith(`${base}/store-roles`),
+                    },
+                    {
+                        id: "org-settings",
+                        type: "link",
+                        label: "Settings",
+                        icon: Settings,
+                        to: `${base}/settings`,
+                        active: location.pathname.startsWith(`${base}/settings`),
+                    },
+                ].filter(Boolean);
+
+                const orgSection = {
+                    id: "organization-nav",
+                    label: "Organization",
+                    items: orgItems,
+                };
+                const catalogSections = regularSections.filter((section) => section.id === "catalog");
+                return [orgSection, ...catalogSections];
+            }
+
+            return regularSections.filter((section) => section.id === "organization" || section.id === "catalog");
+        }
         return regularSections;
-    }, [ownerPlatformMode, ownerStoreMode, regularSections, auth, location]);
+    }, [ownerPlatformMode, ownerStoreMode, orgStoreMode, orgWorkspaceMode, regularSections, auth, location, user, permissions, flags.isActivePrimaryAdmin]);
 
     const [openGroups, setOpenGroups] = useState({});
     const isDrawer = useMediaQuery("(max-width: 1023px)");
@@ -162,13 +248,7 @@ function GlobalSidebar() {
             .map((part) => part[0].toUpperCase())
             .join("") || "DU";
     // Descriptive label only: never used for authorization or routing.
-    const roleLabel = flags.isPlatformOwner
-        ? "Platform Owner"
-        : flags.isPlatformAdmin
-        ? "Platform Admin"
-        : flags.isActivePrimaryAdmin
-        ? "Organization Admin"
-        : user?.role || "User";
+    const roleLabel = roleLabelOf({ user, flags, activeStoreId, accessibleStores, storesLoading });
 
     const hasDailyWork = sections.some((section) => section.items.some((item) => DAILY_WORK_ITEM_IDS.includes(item.id)));
     let menuNotice = "";
@@ -216,10 +296,12 @@ function GlobalSidebar() {
                             {section.items.map((item) => {
                                 const Icon = item.icon;
                                 if (item.type === "link") {
+                                    const targetTo =
+                                        orgStoreMode && item.to === "/owner/users" ? "/owner/users?view=store" : item.to;
                                     return (
                                         <Link
                                             key={item.id}
-                                            to={item.to}
+                                            to={targetTo}
                                             className="sidebar__link"
                                             aria-current={item.active ? "page" : undefined}
                                             onClick={closeAfterChoice}

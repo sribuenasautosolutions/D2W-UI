@@ -118,7 +118,7 @@
 .sidebar__user-text strong,
 .sidebar__user-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar__user-text strong { font-size: var(--fs-14); font-weight: var(--fw-600); }
-.sidebar__user-text small { color: var(--c-text-muted); font-size: var(--fs-12); }
+.sidebar__user-text small { color: var(--c-text-muted); font-size: 11px; white-space: normal; line-height: 1.2; }
 
 .sidebar-divider { height: 1px; margin: var(--sp-3) var(--sp-2); background: var(--c-border); }
 

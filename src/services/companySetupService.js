@@ -65,9 +65,18 @@ const STEPS = {
         await appointPrimaryAdmin(done.organization.id, done.member.id);
     },
     // Before the store, so that an email already in use stops everything early.
+    // Pass organizationId so the backend adds the new user to this organization atomically.
     person: async (v, done) => {
-        done.storeOwner ??= await createUser(buildUserCreatePayload(v.person));
-        done.storeOwnerMember ??= await addOrganizationMember(done.organization.id, done.storeOwner.id);
+        done.storeOwner ??= await createUser(buildUserCreatePayload(v.person, { organizationId: done.organization.id }));
+        if (!done.storeOwnerMember) {
+            try {
+                done.storeOwnerMember = await addOrganizationMember(done.organization.id, done.storeOwner.id);
+            } catch (err) {
+                // Already added atomically during createUser.
+                if (err?.response?.status !== 409) throw err;
+                done.storeOwnerMember = { alreadyMember: true };
+            }
+        }
     },
     store: async (v, done) => {
         const owner = v.person ? { ownerName: v.person.name, phone: v.person.phone, email: v.person.email } : {};
@@ -76,20 +85,10 @@ const STEPS = {
     jobs: async (v, done) => {
         done.jobs = await setUpStore(done.organization.id, done.store.id);
     },
-    // The store owner's job is Manager. This opens only this store.
+    // Grants store access only; the exact chosen role is assigned by the dialog.
     access: async (v, done) => {
         const userId = v.person ? done.storeOwner.id : v.userId;
-        const manager = done.jobs.find((r) => r.name.toLowerCase() === "manager");
-        if (!manager) {
-            const error = new Error("The Manager job is switched off in this store.");
-            error.setupMessage = error.message;
-            throw error;
-        }
         await grantUserStoreAccess(userId, done.store.id);
-        const assignments = await getUserAssignments(userId);
-        if (!assignments.some((a) => String(a.roleId) === String(manager.id))) {
-            await assignRole({ userId, roleId: manager.id, storeId: done.store.id });
-        }
     },
 };
 

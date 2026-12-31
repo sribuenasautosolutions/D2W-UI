@@ -8,15 +8,19 @@ import SlideOverDrawer from "../../../components/ui/SlideOverDrawer";
 import useConfirm from "../../../components/ui/useConfirm";
 import { count } from "../../../utils/count";
 import PermissionGrid from "./PermissionGrid";
-import { permissionLabel, words } from "./roleLabels";
+import { words } from "./roleLabels";
 
 const people = (n) => count(n, "person", "people");
+// The message is at the top of a long form, so bring it into view.
+const showError = (element) => element?.scrollIntoView({ block: "center" });
 
 /**
  * Create a role, or edit `role`. The level and place are fixed by the page that opens the form.
+ * onSave(payload): saves somewhere else than the roles, for example a shared store role.
+ * nameLocked: the name stays as it is. note: shown above the form.
  * `permissions` is exactly what this person may put into a role here, so nothing else is shown.
  */
-export default function RoleFormDrawer({ role, scope, organizationId = null, storeId = null, place, roles, permissions, onClose, onSaved }) {
+export default function RoleFormDrawer({ role, scope, organizationId = null, storeId = null, place, roles, permissions, onSave, nameLocked = false, note, onClose, onSaved }) {
     const editing = Boolean(role);
     const affected = editing ? role.assignedUserCount || 0 : 0;
     const [confirm, confirmDialog] = useConfirm();
@@ -25,14 +29,20 @@ export default function RoleFormDrawer({ role, scope, organizationId = null, sto
     // Codes the role holds but may no longer hold here: the server refuses them, so saving drops them.
     const dropped = useMemo(() => (role?.permissions || []).filter((code) => !offered.has(code)), [role, offered]);
     const [chosen, setChosen] = useState(() => new Set((role?.permissions || []).filter((code) => offered.has(code))));
-    const [search, setSearch] = useState("");
+    const [activeScopeTab, setActiveScopeTab] = useState("ORGANIZATION");
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
 
-    const query = search.trim().toLowerCase();
-    const shown = query
-        ? permissions.filter((p) => [permissionLabel(p), p.code, p.module, p.description].some((v) => v?.toLowerCase().includes(query)))
+    const isOrgMixed = scope === "ORGANIZATION"
+        && permissions.some((p) => p.scope === "ORGANIZATION")
+        && permissions.some((p) => p.scope === "STORE");
+    const orgPerms = useMemo(() => permissions.filter((p) => p.scope === "ORGANIZATION"), [permissions]);
+    const storePerms = useMemo(() => permissions.filter((p) => p.scope === "STORE"), [permissions]);
+    const shown = isOrgMixed
+        ? (activeScopeTab === "ORGANIZATION" ? orgPerms : storePerms)
         : permissions;
+    const orgSelected = orgPerms.filter((p) => chosen.has(p.code)).length;
+    const storeSelected = storePerms.filter((p) => chosen.has(p.code)).length;
 
     const setPermissions = (codes, on) =>
         setChosen((current) => {
@@ -82,7 +92,8 @@ export default function RoleFormDrawer({ role, scope, organizationId = null, sto
 
         setSaving(true);
         try {
-            if (editing) await api.put(`/access-control/roles/${role.id}`, payload);
+            if (onSave) await onSave(payload);
+            else if (editing) await api.put(`/access-control/roles/${role.id}`, payload);
             else await api.post("/access-control/roles", payload);
             toast.success(editing ? "Role updated" : "Role created");
             await onSaved();
@@ -108,7 +119,8 @@ export default function RoleFormDrawer({ role, scope, organizationId = null, sto
                 }
             >
                 <form id="role-form" className="ui-stack" onSubmit={save} noValidate>
-                    {error && <p className="ui-field__error" role="alert">{error}</p>}
+                    {error && <p ref={showError} className="ui-field__error" role="alert">{error}</p>}
+                    {note && <p className="ui-note">{note}</p>}
                     {affected > 0 && (
                         <p className="ui-note ui-note--attention">
                             {people(affected)} {affected === 1 ? "has" : "have"} this role. Changes apply to them as soon as you save.
@@ -119,25 +131,44 @@ export default function RoleFormDrawer({ role, scope, organizationId = null, sto
                             {count(dropped.length, "permission")} in this role can no longer be used here and will be removed when you save: {dropped.map(words).join(", ")}.
                         </p>
                     )}
-                    <FormField label="Role name" value={name} maxLength={100} placeholder="For example, Counter staff" onChange={(e) => setName(e.target.value)} />
-                    <div className="ui-inline-form">
-                        <FormField label="Find a permission" value={search} onChange={(e) => setSearch(e.target.value)} />
-                        {roles.some((r) => r.id !== role?.id) && (
-                            <FormField label="Copy permissions from" as="select" value="" onChange={(e) => copyFrom(e.target.value)}>
-                                <option value="">Choose a role</option>
-                                {roles.filter((r) => r.id !== role?.id).map((r) => (
-                                    <option key={r.id} value={String(r.id)}>{words(r.name)}</option>
-                                ))}
-                            </FormField>
+                    <FormField label="Role name" value={name} maxLength={100} disabled={nameLocked} placeholder="For example, Counter staff" onChange={(e) => setName(e.target.value)} />
+                    {!editing && roles.some((r) => r.id !== role?.id) && (
+                        <FormField label="Copy permissions from" as="select" value="" onChange={(e) => copyFrom(e.target.value)}>
+                            <option value="">Choose a role</option>
+                            {roles.filter((r) => r.id !== role?.id).map((r) => (
+                                <option key={r.id} value={String(r.id)}>{words(r.name)}</option>
+                            ))}
+                        </FormField>
+                    )}
+                    <div className="drawer-perms__bar">
+                        {isOrgMixed && (
+                            <div className="drawer-perms__tabs" role="tablist" aria-label="Permission scope">
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={activeScopeTab === "ORGANIZATION"}
+                                    className={`drawer-perms__tab${activeScopeTab === "ORGANIZATION" ? " is-active" : ""}`}
+                                    onClick={() => setActiveScopeTab("ORGANIZATION")}
+                                >
+                                    Organization
+                                    <span className="drawer-perms__count">{orgSelected}/{orgPerms.length}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={activeScopeTab === "STORE"}
+                                    className={`drawer-perms__tab${activeScopeTab === "STORE" ? " is-active" : ""}`}
+                                    onClick={() => setActiveScopeTab("STORE")}
+                                >
+                                    Store
+                                    <span className="drawer-perms__count">{storeSelected}/{storePerms.length}</span>
+                                </button>
+                            </div>
                         )}
-                    </div>
-                    <div className="ui-row">
-                        {!query && (
-                            <>
-                                <Button small variant="secondary" onClick={() => setPermissions(permissions.map((p) => p.code), true)}>Select all</Button>
-                                <Button small variant="secondary" onClick={() => setChosen(new Set())}>Clear all</Button>
-                            </>
-                        )}
+                        <div className="ui-row">
+                            <Button small variant="secondary" onClick={() => setPermissions(shown.map((p) => p.code), true)}>Select all</Button>
+                            <Button small variant="secondary" onClick={() => setPermissions(shown.map((p) => p.code), false)}>Clear all</Button>
+                        </div>
                     </div>
                     {shown.length ? (
                         <PermissionGrid
@@ -146,10 +177,9 @@ export default function RoleFormDrawer({ role, scope, organizationId = null, sto
                             onToggle={(code) => setPermissions([code], !chosen.has(code))}
                             onToggleModule={setPermissions}
                             showCodes={false}
-                            expandAll={Boolean(query)}
                         />
                     ) : (
-                        <p className="ui-block__hint">{query ? "No permission matches your search" : "There is no permission you can give here"}</p>
+                        <p className="ui-block__hint">There is no permission you can give here</p>
                     )}
                 </form>
             </SlideOverDrawer>

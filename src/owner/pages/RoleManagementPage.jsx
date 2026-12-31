@@ -20,7 +20,7 @@ function RoleManagementPage() {
         <div className="ui-page">
             <PageHeader title="Store roles" subtitle="A role is a named set of permissions you give to this store's staff" />
             {store ? (
-                <StoreRoles store={store} managesOrganizationRoles={isPlatformOwner || isPrimaryAdmin || permissions.includes("ORG_ROLES.MANAGE")} />
+                <StoreRoles store={store} ownsOrganization={isPrimaryAdmin} managesOrganizationRoles={isPlatformOwner || isPrimaryAdmin || permissions.includes("ORG_ROLES.MANAGE")} />
             ) : (
                 <EmptyState title="Choose a store" message="Pick a store at the top of the page to see its roles." />
             )}

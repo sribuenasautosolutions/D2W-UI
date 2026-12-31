@@ -395,7 +395,7 @@ function UserDetailsDrawer({
                                                         <StatusBadge status={m.status} />
                                                         {m.primaryAdmin && (
                                                             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 border border-amber-200">
-                                                                Primary Admin
+                                                                Organization Owner
                                                             </span>
                                                         )}
                                                     </div>

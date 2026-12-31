@@ -129,6 +129,10 @@ const under = (pathname, path) => pathname === path || pathname.startsWith(`${pa
 /** Home, Organizations, Platform team, …: pages about the platform, even while a store is still selected. */
 export const isPlatformPath = (pathname) => PLATFORM_PATHS.some((path) => under(pathname, path));
 
+/** Organization/platform catalog pages: Product Management, Product Approval, Vehicle Management. */
+export const isCatalogPath = (pathname) =>
+    ["/owner/products", "/owner/product-approval", "/owner/vehicles"].some((path) => under(pathname, path));
+
 /** Fired with the store as detail when the owner has no daily work in it; OpenStoreDialog answers. */
 export const NEEDS_ROLE_EVENT = "store:needs-role";
 

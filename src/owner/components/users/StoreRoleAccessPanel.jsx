@@ -12,7 +12,10 @@ import {
     reactivateAssignment,
     revokeUserStoreAccess,
 } from "../../../services/userManagementService";
+import { formatDate } from "../../../utils/formatDate";
+import { accessWithoutOldRoles, removeStoreAccessQuestion } from "../organizations/storeAccessQuestion";
 import { formatRoleName } from "../platformAdmins/formatRoleName";
+import { canGiveBack } from "./giveBack";
 
 const same = (a, b) => a != null && b != null && String(a) === String(b);
 
@@ -54,6 +57,7 @@ export default function StoreRoleAccessPanel({
     // Without the right to manage store access the server sends no access records at all, so an empty
     // list says nothing. It still refuses a role in a store the person cannot open, and says why.
     const seesAccess = canManageStoreAccess;
+    const accessTo = (id) => access.find((a) => same(a.storeId, id));
     const hasAccess = (id) => access.some((a) => a.active && same(a.storeId, id));
     const holds = (roleId) => assignments.some((a) => a.active && same(a.roleId, roleId));
     // The Platform Owner and an organization's admins reach its stores without a store access record.
@@ -68,6 +72,10 @@ export default function StoreRoleAccessPanel({
         ]),
     ];
     const organizationAssignments = assignments.filter((a) => a.active && roleOf(a)?.scope === "ORGANIZATION");
+    // Ended roles with no store block above to list them in, for example those of a former Organization Owner.
+    const endedElsewhere = assignments.filter(
+        (a) => !a.active && (a.storeId != null ? !shownStoreIds.includes(String(a.storeId)) : roleOf(a)?.scope === "ORGANIZATION" && !holds(a.roleId))
+    );
     const platformAssignments = assignments.filter((a) => a.active && roleOf(a)?.scope === "SYSTEM");
 
     const storeChoices = stores.filter((s) => s.isActive !== false);
@@ -142,12 +150,7 @@ export default function StoreRoleAccessPanel({
         });
 
     const takeAccess = (id) =>
-        run(() => revokeUserStoreAccess(person.id, Number(id)), "Store access removed", {
-            title: `Remove access to ${storeName(id)}?`,
-            message: `${person.name} can no longer open this store. Their roles there stop working.`,
-            confirmLabel: "Remove access",
-            danger: true,
-        });
+        run(() => revokeUserStoreAccess(person.id, Number(id)), "Store access removed", removeStoreAccessQuestion(person.name, storeName(id)));
 
     const roleRow = (a, where, canTake) => (
         <li key={a.id}>
@@ -155,6 +158,8 @@ export default function StoreRoleAccessPanel({
             {canTake && <Button small variant="secondary" disabled={busy} onClick={() => takeRole(a, where)}>Remove</Button>}
         </li>
     );
+
+    const endedOn = (a) => a.revokedAt && <span className="ui-table__sub">Ended {formatDate(a.revokedAt)}</span>;
 
     const giveLabel = !storeRoleId && willGiveAccess ? "Give access" : willGiveAccess ? "Give access and role" : "Give role";
 
@@ -204,7 +209,11 @@ export default function StoreRoleAccessPanel({
                         </p>
                     ) : (
                         willGiveAccess && (
-                            <p className="ui-block__hint">{person.name} cannot open {storeName(storeId)} yet. This gives them access too.</p>
+                            <p className="ui-block__hint">
+                                {accessTo(storeId)
+                                    ? accessWithoutOldRoles(person.name)
+                                    : `${person.name} cannot open ${storeName(storeId)} yet. This gives them access too.`}
+                            </p>
                         )
                     )}
                 </section>
@@ -238,10 +247,12 @@ export default function StoreRoleAccessPanel({
                                     <ul className="ui-rows">
                                         {earlier.map((a) => (
                                             <li key={a.id}>
-                                                <span className="ui-row__grow">{roleName(a)}</span>
-                                                <Button small variant="secondary" disabled={busy} onClick={() => run(() => reactivateAssignment(a.id), "Role given back")}>
-                                                    Give back
-                                                </Button>
+                                                <span className="ui-row__grow">{roleName(a)}{endedOn(a)}</span>
+                                                {canGiveBack(a, accessTo(id), needsNoAccess(id)) && (
+                                                    <Button small variant="secondary" disabled={busy} onClick={() => run(() => reactivateAssignment(a.id), "Role given back")}>
+                                                        Give back
+                                                    </Button>
+                                                )}
                                             </li>
                                         ))}
                                     </ul>
@@ -306,6 +317,21 @@ export default function StoreRoleAccessPanel({
                         </div>
                     )}
                 </section>
+            )}
+
+            {canAssignRoles && endedElsewhere.length > 0 && (
+                <details>
+                    <summary className="ui-link">Earlier roles ({endedElsewhere.length})</summary>
+                    <p className="ui-block__hint">Kept as history. These give no access now.</p>
+                    <ul className="ui-rows">
+                        {endedElsewhere.map((a) => (
+                            <li key={a.id}>
+                                <span className="ui-row__grow">{roleName(a)}{endedOn(a)}</span>
+                                <span className="ui-table__sub">{a.storeId != null ? storeName(a.storeId) : organizationName(roleOf(a).organizationId)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </details>
             )}
 
             {platformAssignments.length > 0 && (

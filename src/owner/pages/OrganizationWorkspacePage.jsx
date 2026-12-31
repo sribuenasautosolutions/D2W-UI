@@ -8,6 +8,7 @@ import MembersTab from "../components/organizations/MembersTab";
 import OrganizationActivity from "../components/organizations/OrganizationActivity";
 import OverviewTab from "../components/organizations/OverviewTab";
 import RolesTab from "../components/organizations/RolesTab";
+import StoreRoleTemplatesTab from "../components/organizations/StoreRoleTemplatesTab";
 import StoresTab from "../components/organizations/StoresTab";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
 import useLoad from "../components/organizations/useLoad";
@@ -89,6 +90,8 @@ export default function OrganizationWorkspacePage() {
             access={accessFor(summary.id)}
             tab={tab}
             isPlatformOwner={flags.isPlatformOwner}
+            showTabs={flags.isPlatformOwner || flags.isPlatformAdmin}
+            showBackLink={flags.isPlatformOwner || flags.isPlatformAdmin || organizations.length > 1}
             hasPermission={hasPermission}
             onTab={(next) => navigate(`/owner/organizations/${summary.id}/${next}`, { replace: true })}
             onListChanged={list.reload}
@@ -100,7 +103,7 @@ export default function OrganizationWorkspacePage() {
     );
 }
 
-function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab, onListChanged, onDeleted }) {
+function Workspace({ summary, access, tab, isPlatformOwner, showTabs = true, showBackLink = true, hasPermission, onTab, onListChanged, onDeleted }) {
     const id = summary.id;
     const appointmentOnly = access.appointmentOnly === true;
     const showRoles = access.canViewOrganizationRoles || access.canViewDelegations;
@@ -114,11 +117,14 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
     );
     const organizationState = useLoad(loadOrganization, "Unable to load the organization");
     const quota = useLoad(loadQuota, "Unable to load limits");
-    const primary = useLoad(loadPrimary, "Unable to load the Primary Admin");
+    const primary = useLoad(loadPrimary, "Unable to load the Organization Owner");
 
     const tabs = [
+        !appointmentOnly && { id: "dashboard", label: "Dashboard" },
         !appointmentOnly && { id: "stores", label: "Stores" },
         (access.canReadMembers || access.canAppointAsPlatformAdmin) && { id: "members", label: "People" },
+        !appointmentOnly && showRoles && { id: "roles", label: "Organization roles" },
+        !appointmentOnly && access.canManageStoreRoleTemplates && { id: "store-roles", label: "Store roles" },
         !appointmentOnly && { id: "settings", label: "Settings" },
     ].filter(Boolean);
 
@@ -127,8 +133,8 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
     // and a change made in one tab is never shown stale in another.
     const openTab = (key) => onTab(key);
 
-    // Links to the old tabs open the same content inside Settings.
-    if (!appointmentOnly && ["overview", "limits", "roles", "activity"].includes(tab)) {
+    // Links to the old settings subsections open the same content inside Settings.
+    if (!appointmentOnly && ["overview", "limits", "activity"].includes(tab)) {
         return <Navigate to={`/owner/organizations/${id}/settings?open=${tab}`} replace />;
     }
     if (tab && tab !== active) return <Navigate to={`/owner/organizations/${id}/${active}`} replace />;
@@ -152,8 +158,20 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
                 onDeleted={onDeleted}
             />
         ),
+        dashboard: (
+            <StoresTab
+                mode="dashboard"
+                organization={organization}
+                quota={quota}
+                access={access}
+                onChanged={quota.reload}
+                isPlatformOwner={isPlatformOwner}
+                canAddStaff={isPlatformOwner || access.isPrimaryAdmin || hasPermission("EMPLOYEES.CREATE")}
+            />
+        ),
         stores: (
             <StoresTab
+                mode="stores"
                 organization={organization}
                 quota={quota}
                 access={access}
@@ -175,6 +193,7 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
             />
         ),
         roles: <RolesTab organization={organization} isPlatformOwner={isPlatformOwner} access={access} />,
+        "store-roles": <StoreRoleTemplatesTab organization={organization} />,
         limits: <OverviewTab mode="limits" organization={organization} quota={quota} access={access} onChanged={changed} />,
         catalogues: (
             <BlockedNote title="Organization catalogues are not available yet">
@@ -190,7 +209,6 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
             sections={[
                 { id: "limits", title: "Limits", note: "How many stores and people this organization can have", content: panels.limits },
                 { id: "overview", title: "Organization details", note: "Rename, switch off or delete", content: panels.overview },
-                showRoles && { id: "roles", title: "Organization-wide roles", note: "For helpers who manage every store", content: panels.roles },
                 access.canViewActivity && { id: "activity", title: "Activity", note: "Who changed what", content: panels.activity },
             ].filter(Boolean)}
         />
@@ -198,10 +216,13 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
 
     return (
         <div className="ui-page">
+            {(showBackLink || showTabs) && (
             <div className="s-band s-band--tabs simple">
-            <Link to="/owner/organizations" className="org-back">
-                <ArrowLeft size={15} aria-hidden="true" /> Organizations
-            </Link>
+            {showBackLink && (
+                <Link to="/owner/organizations" className="org-back">
+                    <ArrowLeft size={15} aria-hidden="true" /> Organizations
+                </Link>
+            )}
             <div className="org-header-card">
                 <span className="org-header-card__avatar" aria-hidden="true">
                     {initialsOf(organization.name)}
@@ -211,19 +232,22 @@ function Workspace({ summary, access, tab, isPlatformOwner, hasPermission, onTab
                         title={organization.name}
                         context={!appointmentOnly && !organizationState.loading && <StatusBadge status={organization.isActive === false ? "INACTIVE" : "ACTIVE"} />}
                         subtitle={
-                            !primary.loading && primary.data ? `Organization Admin: ${primary.data}` : undefined
+                            !primary.loading && primary.data ? `Organization Owner: ${primary.data}` : undefined
                         }
                     />
                 </div>
             </div>
-            <div className="ui-tabs ui-tabs--page" role="tablist" aria-label="Organization sections">
-                {tabs.map((t) => (
-                    <button key={t.id} type="button" role="tab" aria-selected={active === t.id} onClick={() => openTab(t.id)}>
-                        {t.label}
-                    </button>
-                ))}
+            {showTabs && (
+                <div className="ui-tabs ui-tabs--page" role="tablist" aria-label="Organization sections">
+                    {tabs.map((t) => (
+                        <button key={t.id} type="button" role="tab" aria-selected={active === t.id} onClick={() => openTab(t.id)}>
+                            {t.label}
+                        </button>
+                    ))}
+                </div>
+            )}
             </div>
-            </div>
+            )}
             {organizationState.loading ? (
                 <TableSkeleton rows={4} />
             ) : organizationState.error ? (

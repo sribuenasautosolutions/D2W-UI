@@ -15,13 +15,23 @@ const BORDERED_STYLE = { table: "invoice-items", num: "invoice-num", details: "i
 export default function InvoiceItemsTable({ items, totals, hasDiscount, settings, bordered = false }) {
   const show = visibleInvoiceColumns(settings, bordered);
   const style = bordered ? BORDERED_STYLE : SALE_STYLE;
+  const hasText = (v) => v != null && String(v).trim() !== "" && String(v).trim() !== "-" && String(v).trim() !== "—";
+  const hasPos = (v) => Number(v || 0) > 0;
+  const hasItemsData = items.length > 0;
+  const hasPartNo = !hasItemsData || items.some((i) => hasText(i.partNo));
+  const hasBrand = !hasItemsData || items.some((i) => hasText(i.brand));
+  const hasHsn = !hasItemsData || items.some((i) => hasText(i.hsn));
+  const hasMrp = !hasItemsData || items.some((i) => hasPos(i.mrp));
+  const hasRate = !hasItemsData || items.some((i) => hasPos(i.rate));
+  const hasGst = !hasItemsData || items.some((i) => hasPos(i.gstPct) || hasPos(i.gst));
+  const hasDiscountData = hasDiscount && (!hasItemsData || items.some((i) => hasPos(i.discountPct) || hasPos(i.discountAmount)));
   const withSub = (value, sub) => <><span>{value}</span><small className={style.sub}>({sub})</small></>;
 
   // Printed under the item name, because these have no column of their own in this layout.
   const details = (item) => [
-    bordered && show.partNo && `Part No: ${dash(item.partNo)}`,
-    !bordered && show.brand && `Brand: ${dash(item.brand)}`,
-    show.hsn && `HSN: ${dash(item.hsn)}`,
+    bordered && show.partNo && hasText(item.partNo) && `Part No: ${dash(item.partNo)}`,
+    !bordered && show.brand && hasText(item.brand) && `Brand: ${dash(item.brand)}`,
+    show.hsn && hasText(item.hsn) && `HSN: ${dash(item.hsn)}`,
     show.batch && item.batchNo && `Batch: ${item.batchNo}`,
   ].filter(Boolean);
 
@@ -44,14 +54,14 @@ export default function InvoiceItemsTable({ items, totals, hasDiscount, settings
         </>;
       },
     },
-    !bordered && show.partNo && { key: "partNo", head: "Part No", className: "vy-partno-col", cell: (item) => dash(item.partNo) },
-    bordered && show.brand && { key: "brand", head: "Brand", cell: (item) => dash(item.brand) },
+    !bordered && show.partNo && hasPartNo && { key: "partNo", head: "Part No", className: "vy-partno-col", cell: (item) => dash(item.partNo) },
+    bordered && show.brand && hasBrand && { key: "brand", head: "Brand", cell: (item) => dash(item.brand) },
     { key: "qty", head: "Qty", num: true, cell: (item) => (show.unit ? item.qty : item.qtyOnly), total: show.unit ? totals.qty : totals.qtyOnly },
-    show.mrp && { key: "mrp", head: "MRP", num: true, cell: (item) => money(item.mrp) },
-    show.rate && { key: "rate", head: "Rate", num: true, cell: (item) => money(item.rate) },
-    hasDiscount && show.discount && { key: "discount", head: "Discount", num: true, cell: (item) => (item.discountAmount > 0 ? withSub(money(item.discountAmount), `${item.discountPct}%`) : "-"), total: money(totals.discount) },
+    show.mrp && hasMrp && { key: "mrp", head: "MRP", num: true, cell: (item) => money(item.mrp) },
+    show.rate && hasRate && { key: "rate", head: "Rate", num: true, cell: (item) => money(item.rate) },
+    hasDiscountData && show.discount && { key: "discount", head: "Discount", num: true, cell: (item) => (item.discountAmount > 0 ? withSub(money(item.discountAmount), `${item.discountPct}%`) : "-"), total: money(totals.discount) },
     show.taxable && { key: "taxable", head: "Taxable", num: true, cell: (item) => money(item.taxable), total: money(totals.taxable) },
-    (show.gstRate || show.taxAmount) && { key: "gst", head: !show.taxAmount ? "GST %" : show.gstRate ? "GST" : "GST Amt", num: true, cell: gstCell, total: show.taxAmount && money(totals.gst) },
+    (show.gstRate || show.taxAmount) && hasGst && { key: "gst", head: !show.taxAmount ? "GST %" : show.gstRate ? "GST" : "GST Amt", num: true, cell: gstCell, total: show.taxAmount && money(totals.gst) },
     { key: "amount", head: "Amount", num: true, cell: (item) => <strong>{money(item.amount)}</strong>, total: money(totals.amount) },
   ].filter(Boolean);
   const widths = invoiceColumnWidths(columns.map((column) => column.key), bordered);

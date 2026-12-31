@@ -13,6 +13,7 @@ import { count } from "../../../utils/count";
 import PermissionGrid from "./PermissionGrid";
 import RoleFormDrawer from "./RoleFormDrawer";
 import { SCOPE_LABELS, isStandardRole, permissionsForScope, words } from "./roleLabels";
+import { mayPutInRole } from "./roleRules";
 import "./roles.css";
 
 const people = (n) => `${n} ${n === 1 ? "person" : "people"}`;
@@ -20,7 +21,9 @@ const people = (n) => `${n} ${n === 1 ? "person" : "people"}`;
 function RoleBadges({ role }) {
     return (
         <span className="ui-chips">
-            {isStandardRole(role)
+            {role.templateId
+                ? <span className="ui-badge ui-badge--brand">Shared role</span>
+                : isStandardRole(role)
                 ? <span className="ui-badge ui-badge--brand">Standard</span>
                 : <span className="ui-badge ui-badge--neutral">Custom</span>}
             {!role.active && <span className="ui-badge ui-badge--warning">Inactive</span>}
@@ -31,6 +34,8 @@ function RoleBadges({ role }) {
 /**
  * The roles of ONE place: the platform, one organization, or one store. It never mixes levels.
  * canCreate / canUpdate: whether to offer the buttons (the server authorizes every change).
+ * managesSensitive: the Platform Owner, or the Organization Owner in their own stores.
+ * initialRoleId: the role to open first.
  * heldCodes: set when the person may only hand out permissions they hold themselves.
  * roleActions(role): extra buttons for the open role, for example "Appoint Organization Admin".
  */
@@ -40,6 +45,8 @@ export default function RolesPanel({
     storeId = null,
     place,
     isPlatformOwner = false,
+    managesSensitive = isPlatformOwner,
+    initialRoleId = null,
     canCreate = false,
     canUpdate = false,
     heldCodes = null,
@@ -50,7 +57,7 @@ export default function RolesPanel({
 }) {
     const { refreshPermissions } = useAuth();
     const [confirm, confirmDialog] = useConfirm();
-    const [selectedId, setSelectedId] = useState(null);
+    const [selectedId, setSelectedId] = useState(initialRoleId);
     const [search, setSearch] = useState("");
     const [form, setForm] = useState(null); // { role? }
     const [busy, setBusy] = useState(false);
@@ -82,10 +89,7 @@ export default function RolesPanel({
     const sensitive = new Set(permissions.filter((p) => p.sensitive).map((p) => p.code));
     const hasSensitive = (role) => (role.permissions || []).some((code) => sensitive.has(code));
 
-    // The server never accepts sensitive permissions in an organization role, and accepts them in a
-    // store role only from the Platform Owner.
-    const mayGive = (p) =>
-        (!p.sensitive || (isPlatformOwner && scope !== "ORGANIZATION")) && (!heldCodes || heldCodes.includes(p.code));
+    const mayGive = (p) => mayPutInRole(p, { scope, managesSensitive, heldCodes });
     // While editing, a permission already in the role may stay even if this person could not add it.
     const offeredFor = (role) => permissions.filter((p) => mayGive(p) || (role?.permissions || []).includes(p.code));
 
@@ -107,8 +111,8 @@ export default function RolesPanel({
         return Math.min(100, Math.round((held / permissions.length) * 100));
     };
     const lockedReason =
-        selected && canUpdate && !isPlatformOwner && scope === "STORE" && hasSensitive(selected)
-            ? "This role includes sensitive permissions, so only the Platform Owner can change it. You can create your own role without them."
+        selected && canUpdate && !managesSensitive && scope === "STORE" && hasSensitive(selected)
+            ? "This role includes sensitive permissions, so only the Organization Owner or the Platform Owner can change it. You can create your own role without them."
             : "";
     const formReady = !permissionsError;
 
@@ -207,6 +211,11 @@ export default function RolesPanel({
                                     )}
                                 </span>
                             </div>
+                            {selected.templateId && (
+                                <p className="ui-note">
+                                    Made from the shared role {words(selected.templateName)}. Changes here apply only to {place}. Other stores keep their own permissions.
+                                </p>
+                            )}
                             {lockedReason && <p className="ui-note">{lockedReason}</p>}
                             <PermissionGrid key={selected.id} permissions={shownFor(selected)} selected={selected.permissions || []} showCodes={false} />
                         </section>
@@ -223,6 +232,8 @@ export default function RolesPanel({
                     place={`${SCOPE_LABELS[scope]} role · ${place}`}
                     roles={roles}
                     permissions={offeredFor(form.role)}
+                    nameLocked={Boolean(form.role?.templateId)}
+                    note={form.role?.templateId ? `Changes apply only to ${place}. Other stores keep their own permissions.` : undefined}
                     onClose={() => setForm(null)}
                     onSaved={() => {
                         setForm(null);

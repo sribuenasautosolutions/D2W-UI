@@ -16,6 +16,10 @@
 
 .role-detail { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px 20px; }
 .role-detail h2 { font-size: 19px; font-weight: 700; }
+@media (max-width: 600px) {
+  .role-detail > .ui-row { flex-wrap: wrap; }
+  .role-detail > .ui-row > .ui-row__grow { flex-basis: 100%; }
+}
 .role-muted { color: var(--c-text-muted); font-size: 12px; }
 .role-link { padding: 0; border: 0; background: transparent; color: var(--c-primary); font-size: 12px; font-weight: 600; cursor: pointer; }
 .role-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

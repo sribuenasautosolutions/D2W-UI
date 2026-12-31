@@ -1,16 +1,21 @@
-import { GST_STATES, GSTIN_ERROR, isValidGstin } from "../utils/gstin";
+import api from "./api";
+import { GSTIN_ERROR, isValidGstin } from "../utils/gstin";
 
 /**
- * Details that belong to a GSTIN: any of legalName, tradeName, state and billingAddress.
+ * GST details of a GSTIN: { gstin, legalName, tradeName, state, principalAddress, pincode }. Everything except the GSTIN
+ * and legal name can be null. The server reuses details that any store has looked up before.
  *
- * No free GST API was found that gives names and addresses (only paid ones and short trials), so this reads what the
- * number itself holds: the state. Nothing is sent anywhere. To use an API later, return its values here; the forms
- * already handle every field, a failure and a slow answer.
+ * `purpose` decides which permission the server checks: CUSTOMER_CREATE, CUSTOMER_UPDATE or VENDOR_CREATE in the store, or
+ * STORE_CREATE in the organization that gets a new store.
  */
-export async function fetchGstDetails(gstin) {
+export async function fetchGstDetails({ gstin, storeId, organizationId, purpose }) {
     const value = String(gstin || "").trim().toUpperCase();
     if (!isValidGstin(value)) throw new Error(GSTIN_ERROR);
-    const state = GST_STATES[value.slice(0, 2)];
-    if (!state) throw new Error("The state of this GST number is not known. Please enter the details yourself.");
-    return { state };
+    const { data } = await api.post("/gst-verifications/verify", {
+        ...(organizationId ? { organizationId: Number(organizationId) } : { storeId: Number(storeId) }),
+        gstin: value,
+        purpose,
+    });
+    if (data?.gstin !== value) throw new Error("The answer is for another GSTIN");
+    return data;
 }

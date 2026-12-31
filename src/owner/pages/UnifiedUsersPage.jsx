@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { resolveAuthContextFlags } from "../../utils/navigationResolver";
 import StatusBadge from "../components/platformAdmins/StatusBadge";
@@ -59,9 +60,22 @@ function UnifiedUsersPage() {
         [user, permissions, activeStoreId, platformScope, accessibleStores]
     );
 
+    const location = useLocation();
+    const isStoreView = new URLSearchParams(location.search).get("view") === "store";
     const isPlatformOwner = flags.isPlatformOwner;
     const isPlatformAdmin = flags.isPlatformAdmin;
     const isActivePrimaryAdmin = flags.isActivePrimaryAdmin;
+    const activeStoreObj = useMemo(
+        () =>
+            activeStoreId != null
+                ? (Array.isArray(accessibleStores) ? accessibleStores : []).find(
+                      (s) => Number(s.id) === Number(activeStoreId)
+                  ) || null
+                : null,
+        [activeStoreId, accessibleStores]
+    );
+    const inSingleStore =
+        !isPlatformOwner && !isPlatformAdmin && Boolean(activeStoreObj) && (isStoreView || !flags.canViewOrganizationWorkspace);
 
     const canCreateUser = isPlatformOwner || hasPermission?.("EMPLOYEES.CREATE") === true;
     const canUpdateUser = isPlatformOwner || isActivePrimaryAdmin || hasPermission?.("EMPLOYEES.UPDATE") === true;
@@ -77,21 +91,22 @@ function UnifiedUsersPage() {
     const [contextFilter, setContextFilter] = useState("ALL");
     const [organizationFilter, setOrganizationFilter] = useState("");
     const [storeFilter, setStoreFilter] = useState(() =>
-        activeStoreId != null && !isPlatformOwner && !isPlatformAdmin ? String(activeStoreId) : ""
+        inSingleStore && activeStoreId != null ? String(activeStoreId) : ""
     );
     const [roleFilter, setRoleFilter] = useState("");
     const [page, setPage] = useState(0);
 
-    const prevActiveStoreIdRef = useRef(activeStoreId);
+    const prevContextRef = useRef({ activeStoreId, inSingleStore });
     useEffect(() => {
-        if (prevActiveStoreIdRef.current !== activeStoreId) {
-            prevActiveStoreIdRef.current = activeStoreId;
+        if (
+            prevContextRef.current.activeStoreId !== activeStoreId ||
+            prevContextRef.current.inSingleStore !== inSingleStore
+        ) {
+            prevContextRef.current = { activeStoreId, inSingleStore };
             setPage(0);
-            setStoreFilter(
-                activeStoreId != null && !isPlatformOwner && !isPlatformAdmin ? String(activeStoreId) : ""
-            );
+            setStoreFilter(inSingleStore && activeStoreId != null ? String(activeStoreId) : "");
         }
-    }, [activeStoreId, isPlatformOwner, isPlatformAdmin]);
+    }, [activeStoreId, inSingleStore]);
 
     // Directory data
     const [directory, setDirectory] = useState({
@@ -256,14 +271,20 @@ function UnifiedUsersPage() {
     const roleOptions = useMemo(() => {
         const names = new Set();
         scopedRoles.forEach((r) => {
-            if (r?.name) names.add(formatRoleName(r.name));
+            if (!r?.name) return;
+            if (inSingleStore) {
+                if (r.scope !== "STORE" || String(r.storeId) !== String(activeStoreObj.id)) return;
+            }
+            names.add(formatRoleName(r.name));
         });
-        directory.content.forEach((u) => {
-            if (u?.roleName) names.add(formatRoleName(u.roleName));
-            if (Array.isArray(u?.roleNames)) u.roleNames.forEach((n) => n && names.add(formatRoleName(n)));
-        });
+        if (!inSingleStore) {
+            directory.content.forEach((u) => {
+                if (u?.roleName) names.add(formatRoleName(u.roleName));
+                if (Array.isArray(u?.roleNames)) u.roleNames.forEach((n) => n && names.add(formatRoleName(n)));
+            });
+        }
         return [{ value: "", label: "All roles" }, ...[...names].sort().map((n) => ({ value: n, label: n }))];
-    }, [scopedRoles, directory.content]);
+    }, [scopedRoles, directory.content, inSingleStore, activeStoreObj]);
 
     const filters = [
         {
@@ -285,8 +306,8 @@ function UnifiedUsersPage() {
             onChange: filterBy(setRoleFilter),
             options: roleOptions,
         },
-        { key: "context", more: true, label: "Access type", value: contextFilter, onChange: filterBy(setContextFilter), options: contextOptions },
-        scopedStores.length > 0 && {
+        !inSingleStore && { key: "context", more: true, label: "Access type", value: contextFilter, onChange: filterBy(setContextFilter), options: contextOptions },
+        !inSingleStore && scopedStores.length > 0 && {
             key: "store",
             more: true,
             label: "Store",
@@ -294,7 +315,7 @@ function UnifiedUsersPage() {
             onChange: filterBy(setStoreFilter),
             options: [{ value: "", label: "All stores" }, ...scopedStores.map((s) => ({ value: s.id, label: s.storeName }))],
         },
-        scopedOrganizations.length > 0 && {
+        !inSingleStore && scopedOrganizations.length > 1 && {
             key: "organization",
             label: "Organization",
             value: organizationFilter,
@@ -303,7 +324,12 @@ function UnifiedUsersPage() {
         },
     ].filter(Boolean);
 
-    const filtered = Boolean(searchInput || statusFilter || roleFilter || contextFilter !== "ALL" || organizationFilter || storeFilter);
+    const filtered = Boolean(
+        searchInput ||
+        statusFilter ||
+        roleFilter ||
+        (!inSingleStore && (contextFilter !== "ALL" || organizationFilter || storeFilter))
+    );
     const resetFilters = () => {
         setPage(0);
         setSearchInput("");
@@ -312,7 +338,7 @@ function UnifiedUsersPage() {
         setRoleFilter("");
         setContextFilter("ALL");
         setOrganizationFilter("");
-        setStoreFilter("");
+        setStoreFilter(inSingleStore ? String(activeStoreObj.id) : "");
     };
 
     const getUserRoleLabels = (u) => {
@@ -353,7 +379,11 @@ function UnifiedUsersPage() {
             header: "Works at",
             render: (u) => {
                 const more = Number(u.storeCount || 0) - 1;
-                return u.storeName ? <>{u.storeName}{more > 0 && <span className="ui-table__sub">and {count(more, "more store")}</span>}</> : <span className="org-muted">No store</span>;
+                if (u.storeName) {
+                    return <>{u.storeName}{more > 0 && <span className="ui-table__sub">and {count(more, "more store")}</span>}</>;
+                }
+                const isOrgMember = (u.contexts || []).includes("ORGANIZATION");
+                return <span className="org-muted">{isOrgMember ? "Organization-wide" : "No store"}</span>;
             },
         },
         {
@@ -419,10 +449,20 @@ function UnifiedUsersPage() {
     return (
         <section className="ui-page">
             <PageHeader
-                title="All people"
-                subtitle={isPlatformOwner ? "Everyone in every organization and store" : "People in the organizations and stores you manage"}
+                title={inSingleStore ? `Staff — ${activeStoreObj.storeName}` : "Users"}
+                subtitle={
+                    inSingleStore
+                        ? `People working in ${activeStoreObj.storeName}`
+                        : isPlatformOwner
+                        ? "Everyone in every organization and store"
+                        : "People in the organizations and stores you manage"
+                }
                 actions={
-                    canCreateUser && <Button onClick={() => setCreateOpen(true)}><Plus size={16} aria-hidden="true" /> Add person</Button>
+                    canCreateUser && (
+                        <Button onClick={() => setCreateOpen(true)}>
+                            <Plus size={16} aria-hidden="true" /> {inSingleStore ? "Add staff" : "Add person"}
+                        </Button>
+                    )
                 }
             />
 
@@ -468,9 +508,13 @@ function UnifiedUsersPage() {
                 <CreateUserModal
                     isPlatformOwner={isPlatformOwner}
                     canCreate={canCreateUser}
-                    stores={scopedStores}
+                    stores={inSingleStore ? [activeStoreObj] : scopedStores}
                     organizations={scopedOrganizations}
-                    roles={scopedRoles}
+                    roles={
+                        inSingleStore
+                            ? scopedRoles.filter((r) => r.scope === "STORE" && String(r.storeId) === String(activeStoreObj.id))
+                            : scopedRoles
+                    }
                     onCreated={(created) => {
                         setCreateOpen(false);
                         loadDirectory(0);

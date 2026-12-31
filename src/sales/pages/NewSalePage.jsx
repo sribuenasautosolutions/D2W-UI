@@ -3257,7 +3257,17 @@ const handleItemCreated = async (result, submitted) => {
                   <th rowSpan={2} className="num">Qty</th>
                   <th rowSpan={2} className="num">MRP</th>
                   <th rowSpan={2} className="num">
-                    Price / Unit
+                    <div>Price / Unit</div>
+                    <select
+                      className="ns-th-select"
+                      value={columnPriceMode}
+                      onChange={(event) => setColumnPriceMode(event.target.value)}
+                      aria-label="Price tax mode"
+                      style={{ marginTop: 4 }}
+                    >
+                      <option value="GST_EXCLUSIVE">Without Tax</option>
+                      <option value="GST_INCLUSIVE">With Tax</option>
+                    </select>
                   </th>
                   <th colSpan={2} className="ctr">Discount</th>
                   <th rowSpan={2} className="num">Taxable</th>

@@ -3,19 +3,34 @@ import { GSTIN_ERROR, isValidGstin } from "./gstin.js";
 /* Rules of the customer forms. The server checks the same ones in CustomerService. */
 
 const TEXT_FIELDS = ["customerName", "mobileNumber", "gstin", "legalName", "tradeName", "state", "email", "billingAddress", "shippingAddress"];
-const LOOKUP_FIELDS = ["legalName", "tradeName", "state", "billingAddress"];
+// The billing address is not here: GST details never change it.
+const LOOKUP_FIELDS = ["customerName", "legalName", "tradeName", "state"];
+const LABELS = { customerName: "Party name", legalName: "Legal name", tradeName: "Trade name", state: "State", shippingAddress: "Shipping address" };
+const MAX_NAME = 150;
+const MAX_ADDRESS = 500;
 
 const text = (value) => String(value ?? "").trim();
+/** A looked-up detail for a field. The party name is the legal name; one that is too long is not cut but left to the user. */
+const lookedUp = (details, key) => {
+    if (key !== "customerName") return text(details?.[key]);
+    const name = text(details?.legalName);
+    return name.length > MAX_NAME ? "" : name;
+};
 export const isRegistered = (customer) => customer?.gstRegistrationType === "REGISTERED";
 
-/** The form of a saved customer, or an empty one. The shipping address follows the billing address unless it differs. */
+/**
+ * The form of a saved customer, or an empty one. The shipping address follows the billing address unless it differs.
+ * `shippingAuto` is true while nobody typed the shipping address: it is empty, a copy of billing or from GST details.
+ */
 export function customerToForm(customer = null) {
     const form = Object.fromEntries(TEXT_FIELDS.map((key) => [key, customer?.[key] ?? ""]));
     const shipping = text(form.shippingAddress);
+    const differentShipping = Boolean(shipping) && shipping !== text(form.billingAddress);
     return {
         ...form,
         gstRegistrationType: isRegistered(customer) ? "REGISTERED" : "UNREGISTERED",
-        differentShipping: Boolean(shipping) && shipping !== text(form.billingAddress),
+        differentShipping,
+        shippingAuto: !differentShipping,
     };
 }
 
@@ -50,20 +65,76 @@ export function customerPayload(form, original = null) {
     return { ...values, gstRegistrationType: form.gstRegistrationType };
 }
 
+/** One edit by the user. Ticking "Ship to a different address" uses the GST details that are already loaded, if any. */
+export function changeCustomerField(form, key, value, details = null) {
+    const next = { ...form, [key]: value };
+    if (key === "shippingAddress") next.shippingAuto = false;
+    if (key === "differentShipping" && value && details) return fillShipping(next, details);
+    return { form: next, shipping: null };
+}
+
 /**
- * Fills in looked-up details. What the user typed is kept: only an empty field, or one that still has the value of the
- * last lookup, changes.
+ * Fills in looked-up details. What the user typed is kept: only an empty field, or one that still has the value of an
+ * earlier lookup, changes. A detail that was not found clears nothing.
  */
-export function mergeGstDetails(form, details, lastDetails = {}) {
+export function mergeGstDetails(form, details, earlier = {}) {
     const next = { ...form };
     const filled = [];
+    const kept = [];
+    const outdated = [];
     for (const key of LOOKUP_FIELDS) {
-        const found = text(details?.[key]);
+        const found = lookedUp(details, key);
         const current = text(form[key]);
-        if (found && found !== current && (!current || current === text(lastDetails?.[key]))) {
+        const fromLookup = Boolean(current) && current === text(earlier[key]);
+        if (!found) {
+            if (fromLookup) outdated.push(key);
+        } else if (found !== current && (!current || fromLookup)) {
             next[key] = found;
             filled.push(key);
+        } else if (key !== "customerName" && found.toLowerCase() !== current.toLowerCase()) {
+            // A party name of the user's own is normal, so it is kept without a message.
+            kept.push(key);
         }
     }
-    return { form: next, filled };
+    return { ...fillShipping(next, details), filled, kept, outdated };
+}
+
+/** The principal address goes to the shipping address only, and only when the user ticked it and typed nothing there. */
+function fillShipping(form, details) {
+    const found = text(details?.principalAddress);
+    const current = text(form.shippingAddress);
+    if (!found) return { form, shipping: null };
+    if (!form.differentShipping) return { form, shipping: "NOT_TICKED" };
+    if (current === found) return { form, shipping: null };
+    if (current && !form.shippingAuto) return { form, shipping: "KEPT" };
+    if (found.length > MAX_ADDRESS) return { form, shipping: "TOO_LONG" };
+    return { form: { ...form, shippingAddress: found, shippingAuto: true }, shipping: "FILLED" };
+}
+
+/** Adds the found details to those of earlier lookups. */
+export function rememberGstDetails(earlier, details) {
+    return { ...earlier, ...Object.fromEntries(LOOKUP_FIELDS.filter((key) => lookedUp(details, key)).map((key) => [key, lookedUp(details, key)])) };
+}
+
+/** What a lookup, or ticking the shipping address after it, did to the form. */
+export function gstLookupMessage({ filled = [], kept = [], outdated = [], shipping = null }) {
+    const names = (keys) => keys.map((key) => LABELS[key]).join(", ");
+    const changed = shipping === "FILLED" ? [...filled, "shippingAddress"] : filled;
+    const unchanged = shipping === "KEPT" ? [...kept, "shippingAddress"] : kept;
+    return [
+        changed.length ? `Filled: ${names(changed)}.` : "GST details found. Nothing was changed.",
+        unchanged.length ? `Kept as entered: ${names(unchanged)}.` : "",
+        outdated.length ? `Not in this GST record, please check: ${names(outdated)}.` : "",
+        shipping === "NOT_TICKED" ? "Tick \"Ship to a different address\" to use the GST address." : "",
+        shipping === "TOO_LONG" ? `The GST address is longer than ${MAX_ADDRESS} characters. Please type the shipping address.` : "",
+    ].filter(Boolean).join(" ");
+}
+
+/** The message for a failed lookup. The details can always be typed instead. */
+export function gstLookupError(error) {
+    if (error?.message === GSTIN_ERROR) return GSTIN_ERROR;
+    const { status, data } = error?.response ?? {};
+    if (status === 403) return "You do not have permission to verify GST details for this store";
+    if ([400, 404, 503].includes(status) && data?.message) return data.message;
+    return "GST details are not available right now. Enter the details yourself";
 }
