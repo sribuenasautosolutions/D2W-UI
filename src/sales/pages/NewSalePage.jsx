@@ -2473,6 +2473,32 @@ const handleItemCreated = async (result, submitted) => {
     }
 
     if (calcError || !calculation) {
+      if (!usesProformaCalculation && !isInvoiceEdit) {
+        const missingStockRow = items.findIndex((it) => {
+          const hasText =
+            (it.partNumber && it.partNumber.trim()) ||
+            (it.itemName && it.itemName.trim()) ||
+            Number(it.sellingPrice) > 0 ||
+            Number(it.mrp) > 0;
+          const hasInventory =
+            it.inventoryId &&
+            !String(it.inventoryId).startsWith("row-") &&
+            !String(it.inventoryId).startsWith("item-");
+          return hasText && !hasInventory;
+        });
+        if (missingStockRow !== -1) {
+          const bad = items[missingStockRow];
+          const label =
+            (bad.partNumber || "").trim() ||
+            (bad.itemName || "").trim() ||
+            `Row ${missingStockRow + 1}`;
+          toast.error(
+            `Row ${missingStockRow + 1}: "${label}" is not selected from store stock. Pick an item from the search dropdown, or use Proforma Invoices for custom items.`,
+          );
+          return;
+        }
+      }
+
       toast.error(
         calcError ||
           "Bill calculation is not available. Please check the bill before saving.",

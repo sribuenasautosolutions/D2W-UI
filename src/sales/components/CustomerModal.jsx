@@ -109,50 +109,11 @@ export default function CustomerModal({ customer = null, storeId, prefillMobile 
 
                 <div className="cm-body">
                     <section className="cm-section">
-                        <h3 className="cm-section-title">Party Details</h3>
-                        <div className="cm-grid">
-                            <div className="cm-field">
-                                <label className="cm-label" htmlFor={`${id}-customerName`}>
-                                    <span>Party Name <span className="cm-req">*</span></span>
-                                </label>
-                                <input
-                                    {...inputProps("customerName")}
-                                    placeholder="Enter party name"
-                                    maxLength={150}
-                                    autoFocus
-                                />
-                                {renderError("customerName")}
-                            </div>
-
-                            <div className="cm-field">
-                                <label className="cm-label" htmlFor={`${id}-mobileNumber`}>
-                                    <span>Mobile Number <span className="cm-req">*</span></span>
-                                </label>
-                                <input
-                                    {...inputProps("mobileNumber")}
-                                    placeholder="10-digit mobile"
-                                    inputMode="numeric"
-                                    maxLength={10}
-                                    onChange={(event) => change("mobileNumber", event.target.value.replace(/\D/g, "").slice(0, 10))}
-                                />
-                                {renderError("mobileNumber")}
-                            </div>
-                        </div>
-
                         <div className="cm-field">
                             <span className="cm-label">
                                 <span>GST Status <span className="cm-req">*</span></span>
                             </span>
                             <div className="cm-segmented" role="radiogroup" aria-label="GST Status">
-                                <button
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={!registered}
-                                    className={`cm-seg-btn ${!registered ? "active" : ""}`}
-                                    onClick={() => change("gstRegistrationType", "UNREGISTERED")}
-                                >
-                                    Unregistered
-                                </button>
                                 <button
                                     type="button"
                                     role="radio"
@@ -162,13 +123,19 @@ export default function CustomerModal({ customer = null, storeId, prefillMobile 
                                 >
                                     Registered
                                 </button>
+                                <button
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={!registered}
+                                    className={`cm-seg-btn ${!registered ? "active" : ""}`}
+                                    onClick={() => change("gstRegistrationType", "UNREGISTERED")}
+                                >
+                                    Unregistered
+                                </button>
                             </div>
                         </div>
-                    </section>
 
-                    {registered && (
-                        <section className="cm-section">
-                            <h3 className="cm-section-title">GST Details</h3>
+                        {registered && (
                             <div className="cm-field">
                                 <label className="cm-label" htmlFor={`${id}-gstin`}>
                                     <span>GSTIN <span className="cm-req">*</span></span>
@@ -177,8 +144,9 @@ export default function CustomerModal({ customer = null, storeId, prefillMobile 
                                 <div className="cm-gstin-row">
                                     <input
                                         {...inputProps("gstin", "mono")}
-                                        placeholder="15-character GSTIN"
+                                        placeholder="Enter 15-character GSTIN"
                                         maxLength={15}
+                                        autoFocus
                                         autoComplete="off"
                                         onChange={(event) =>
                                             change("gstin", event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ""))
@@ -202,7 +170,43 @@ export default function CustomerModal({ customer = null, storeId, prefillMobile 
                                     </div>
                                 )}
                             </div>
+                        )}
 
+                        <div className="cm-grid">
+                            <div className="cm-field">
+                                <label className="cm-label" htmlFor={`${id}-customerName`}>
+                                    <span>Party Name <span className="cm-req">*</span></span>
+                                </label>
+                                <input
+                                    {...inputProps("customerName")}
+                                    placeholder="Enter party name"
+                                    maxLength={150}
+                                    autoFocus={!registered}
+                                />
+                                {renderError("customerName")}
+                            </div>
+
+                            <div className="cm-field">
+                                <label className="cm-label" htmlFor={`${id}-mobileNumber`}>
+                                    <span>
+                                        Phone (Mobile or Landline){!registered && <> <span className="cm-req">*</span></>}
+                                    </span>
+                                </label>
+                                <input
+                                    {...inputProps("mobileNumber")}
+                                    placeholder="6–15 digits (optional if GST)"
+                                    inputMode="numeric"
+                                    maxLength={15}
+                                    onChange={(event) => change("mobileNumber", event.target.value.replace(/\D/g, "").slice(0, 15))}
+                                />
+                                {renderError("mobileNumber")}
+                            </div>
+                        </div>
+                    </section>
+
+                    {registered && (
+                        <section className="cm-section">
+                            <h3 className="cm-section-title">GST Business Names</h3>
                             <div className="cm-grid">
                                 <div className="cm-field">
                                     <label className="cm-label" htmlFor={`${id}-legalName`}>

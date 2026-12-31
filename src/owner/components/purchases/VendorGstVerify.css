@@ -10,6 +10,7 @@
 
 .vgv-result {
     grid-column: 1 / -1;
+    flex-basis: 100%;
     padding: 10px 12px;
     border: 1px solid var(--c-border);
     border-radius: 6px;

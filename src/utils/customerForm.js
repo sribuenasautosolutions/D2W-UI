@@ -37,9 +37,15 @@ export function customerToForm(customer = null) {
 /** { field: message } for everything that is wrong. `original` is the saved customer when editing. */
 export function customerFormErrors(form, original = null) {
     const errors = {};
+    const registered = isRegistered(form);
+    const phone = text(form.mobileNumber);
     if (!text(form.customerName)) errors.customerName = "Enter the customer name.";
-    if (!/^\d{10}$/.test(text(form.mobileNumber))) errors.mobileNumber = "Enter a 10-digit mobile number.";
-    if (isRegistered(form)) {
+    if (!registered && !phone) {
+        errors.mobileNumber = "Enter a phone number.";
+    } else if (phone && !/^\d{6,15}$/.test(phone)) {
+        errors.mobileNumber = "Enter a phone number with 6 to 15 digits.";
+    }
+    if (registered) {
         const gstin = text(form.gstin).toUpperCase();
         // A number saved before the check digit was checked stays usable until it is changed.
         const unchanged = /^[0-9A-Z]{15}$/.test(gstin) && gstin === text(original?.gstin).toUpperCase();

@@ -4,7 +4,7 @@ import api from "../../../services/api";
 import { useAuth } from "../../../auth/AuthContext";
 import { getActiveStoresCached } from "../../../services/storeService";
 
-import VendorGstVerify from "./VendorGstVerify";
+import VendorModal from "./VendorModal";
 import { VENDOR_PHONE_ERROR, cleanVendorPhone, isValidVendorPhone } from "../../../utils/vendorPhone";
 import VendorStockModal from "./VendorStockModal";
 import "./vendorssection.css";
@@ -138,7 +138,7 @@ export default function VendorsSection() {
     const saveVendor = async () => {
         if (isSuperAdmin && !modalStoreId) return setMessage({ type: "error", text: "Please select a store." });
         if (!form.vendorName.trim()) return setMessage({ type: "error", text: "Vendor name is required" });
-        if (!isValidVendorPhone(form.phone)) return setMessage({ type: "error", text: VENDOR_PHONE_ERROR });
+        if ((form.phone || !form.gstNumber) && !isValidVendorPhone(form.phone)) return setMessage({ type: "error", text: VENDOR_PHONE_ERROR });
         if (!isValidGstValue(form.gstNumber)) return setMessage({ type: "error", text: "GST number can contain only letters and numbers, up to 15 characters" });
         setSaving(true);
         try {
@@ -301,49 +301,19 @@ export default function VendorsSection() {
             </div>
 
             {modalOpen && (
-                <div className="vs-backdrop" onMouseDown={closeModal}>
-                    <div className="vs-modal" role="dialog" aria-modal="true" aria-label="Add vendor" onMouseDown={(event) => event.stopPropagation()}>
-                        <div className="vs-modal-header">
-                            <div><h2>Add Vendor</h2><p>Create a supplier for the selected store.</p></div>
-                            <button type="button" onClick={closeModal}><X size={18} /></button>
-                        </div>
-
-                        {message && (
-                            <div className={`vs-message vs-message--modal vs-message--${message.type === "error" ? "error" : "success"}`}>
-                                {message.text}
-                                <button type="button" onClick={() => setMessage(null)}>×</button>
-                            </div>
-                        )}
-
-                        <div className="vs-form-grid">
-                            {isSuperAdmin && (
-                                <label className="vs-field vs-field--full">
-                                    <span>Store *</span>
-                                    <select className="vs-input" value={modalStoreId} onChange={(event) => setModalStoreId(event.target.value)}>
-                                        <option value="">Select Store</option>
-                                        {stores.map((store) => <option key={store.id} value={store.id}>{store.storeName}</option>)}
-                                    </select>
-                                </label>
-                            )}
-                            <Field label="Vendor Name *" value={form.vendorName} onChange={(value) => setForm({ ...form, vendorName: value })} autoFocus />
-                            <Field label="Phone *" value={form.phone} onChange={(value) => setForm({ ...form, phone: cleanVendorPhone(value) })} />
-                            <Field label="Contact Person" value={form.contactPerson} onChange={(value) => setForm({ ...form, contactPerson: value })} />
-                            <Field label="Email" type="email" value={form.email} onChange={(value) => setForm({ ...form, email: value })} />
-                            <Field label="GST Number" value={form.gstNumber} maxLength={15} onChange={(value) => setForm({ ...form, gstNumber: value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 15) })} />
-                            <VendorGstVerify form={form} setForm={setForm} storeId={isSuperAdmin ? modalStoreId : storeId} saving={saving} buttonClass="vs-btn-secondary" />
-                            <Field label="State" value={form.state} onChange={(value) => setForm({ ...form, state: value })} />
-                            <Field label="Pincode" value={form.pincode} maxLength={6} onChange={(value) => setForm({ ...form, pincode: value.replace(/\D/g, "") })} />
-                            <label className="vs-field vs-field--full">
-                                <span>Address</span>
-                                <textarea className="vs-textarea" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} />
-                            </label>
-                        </div>
-                        <div className="vs-modal-actions">
-                            <button type="button" className="vs-btn-secondary" onClick={closeModal} disabled={saving}>Cancel</button>
-                            <button type="button" className="vs-btn-primary" onClick={saveVendor} disabled={saving}>{saving ? "Saving..." : "Save Vendor"}</button>
-                        </div>
-                    </div>
-                </div>
+                <VendorModal
+                    form={form}
+                    setForm={setForm}
+                    storeId={storeId}
+                    stores={stores}
+                    isSuperAdmin={isSuperAdmin}
+                    modalStoreId={modalStoreId}
+                    setModalStoreId={setModalStoreId}
+                    message={message}
+                    saving={saving}
+                    onClose={closeModal}
+                    onSave={saveVendor}
+                />
             )}
             {selectedVendor && <VendorStockModal vendor={selectedVendor} onClose={() => setSelectedVendor(null)} />}
         </section>

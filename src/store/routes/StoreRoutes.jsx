@@ -329,7 +329,9 @@ function StoreRoutes() {
           path="/sales/payment/:orderId"
           element={
             <ProtectedRoute requiredPermissions={["SALES.PAYMENT"]}>
-              <PaymentPage />
+              <DashboardLayout>
+                <PaymentPage />
+              </DashboardLayout>
             </ProtectedRoute>
           }
         />

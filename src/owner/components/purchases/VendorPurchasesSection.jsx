@@ -2,8 +2,8 @@ import { displayBillStatus } from "../../../utils/vendorBillStatus";
 import { formatDate } from "../../../utils/formatDate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowLeft, CirclePlus, Download, Filter,
-  MoreHorizontal, PackageCheck, ReceiptText, RotateCcw, Search, Trash2, Upload, X,
+  AlertTriangle, ArrowLeft, CirclePlus, Download, Filter, Lock,
+  MoreHorizontal, MoreVertical, PackageCheck, ReceiptText, RotateCcw, Search, Trash2, Upload, X,
 } from "lucide-react";
 import api from "../../../services/api";
 import { useAuth } from "../../../auth/AuthContext";
@@ -11,7 +11,7 @@ import { getActiveStoresCached } from "../../../services/storeService";
 import { hasCost } from "../../../utils/purchaseCost";
 import VendorBillBulkUploader from "./VendorBillBulkUploader";
 import VendorPurchaseInvoiceView from "./VendorPurchaseInvoiceView";
-import VendorGstVerify from "./VendorGstVerify";
+import VendorModal from "./VendorModal";
 import { VENDOR_PHONE_ERROR, cleanVendorPhone, isValidVendorPhone } from "../../../utils/vendorPhone";
 import "./VendorPurchasesSection.css";
 
@@ -36,6 +36,8 @@ const emptyRow = () => ({
   rejectedQuantity: "",
   purchasePrice: "",
   discountPercentage: "",
+  splDiscountPercentage: "",
+  bulkDiscountPercentage: "",
   mrp: "",
   gstPercentage: "18",
   rackNumber: "",
@@ -125,13 +127,21 @@ function isPriceGroupEmpty(row) {
   return row.purchasePrice === "" && row.mrp === "" && row.sellingPrice === "";
 }
 
+function getEffectiveDiscountFactor(row, billBulkPct = 0) {
+  const clamp = (v) => Math.min(99.99, Math.max(0, Number(v || 0)));
+  const d1 = clamp(row.discountPercentage);
+  const d2 = clamp(row.splDiscountPercentage);
+  const d3 = clamp(billBulkPct);
+  return (1 - d1 / 100) * (1 - d2 / 100) * (1 - d3 / 100);
+}
+
+function getCombinedDiscountPercentage(row, billBulkPct = 0) {
+  const factor = getEffectiveDiscountFactor(row, billBulkPct);
+  return Number(((1 - factor) * 100).toFixed(2));
+}
+
 function calculatePricesFromSource(row, source, sourceValue) {
   const sourcePrice = Number(sourceValue);
-
-  const discount = Math.min(
-    99.99,
-    Math.max(0, Number(row.discountPercentage || 0))
-  );
 
   const gst = Math.min(
     100,
@@ -144,7 +154,7 @@ function calculatePricesFromSource(row, source, sourceValue) {
     return null;
   }
 
-  const discountFactor = 1 - discount / 100;
+  const discountFactor = getEffectiveDiscountFactor(row);
 
   let mrp;
   let sellingPrice;
@@ -153,9 +163,11 @@ function calculatePricesFromSource(row, source, sourceValue) {
   if (source === "SELLING_PRICE") {
     sellingPrice = sourcePrice;
     mrp = Number((sourcePrice * gstFactor).toFixed(2));
+    purchasePrice = mrp * discountFactor;
   } else if (source === "MRP") {
     mrp = sourcePrice;
     sellingPrice = sourcePrice / gstFactor;
+    purchasePrice = mrp * discountFactor;
   } else if (source === "PURCHASE_PRICE") {
     purchasePrice = sourcePrice;
     mrp = Number((sourcePrice / discountFactor).toFixed(2));
@@ -179,8 +191,8 @@ function isCompleteRow(row) {
     && Number(row.quantity) > 0
     && Number(row.damagedQuantity || 0) + Number(row.rejectedQuantity || 0) < Number(row.quantity)
     && (row.purchasePrice === "" || Number(row.purchasePrice) > 0)
-    && Number(row.mrp) > 0
-    && Number(row.sellingPrice) > 0
+    && (row.mrp === "" || Number(row.mrp) >= 0)
+    && (row.sellingPrice === "" || Number(row.sellingPrice) >= 0)
   );
 }
 
@@ -210,21 +222,29 @@ function withTrailingEmptyRow(rows, defaults = {}) {
    Excel-Style Resizable Columns Hook
    ========================================================= */
 const ITEM_TABLE_COLUMNS = [
-  { id: "slNo", label: "Sl. No.", defaultWidth: 60, minWidth: 40, maxWidth: 120 },
-  { id: "partNumber", label: "Part No.", defaultWidth: 110, minWidth: 80, maxWidth: 350 },
-  { id: "itemName", label: "Item Name", defaultWidth: 150, minWidth: 100, maxWidth: 500 },
+  { id: "slNo", label: "Sl. No.", defaultWidth: 60, minWidth: 40, maxWidth: 120, locked: true },
+  { id: "partNumber", label: "Part No.", defaultWidth: 110, minWidth: 80, maxWidth: 350, locked: true },
+  { id: "itemName", label: "Item Name", defaultWidth: 150, minWidth: 100, maxWidth: 500, locked: true },
   { id: "brandName", label: "Brand", defaultWidth: 90, minWidth: 60, maxWidth: 250 },
   { id: "hsnCode", label: "HSN", defaultWidth: 70, minWidth: 50, maxWidth: 160 },
   { id: "quantity", label: "Qty", defaultWidth: 60, minWidth: 45, maxWidth: 150 },
   { id: "purchasePrice", label: "Purchase Price", defaultWidth: 130, minWidth: 105, maxWidth: 300 },
   { id: "mrp", label: "MRP", defaultWidth: 85, minWidth: 60, maxWidth: 200 },
-  { id: "sellingPrice", label: "Selling", defaultWidth: 85, minWidth: 60, maxWidth: 200 },
-  { id: "discountPercent", label: "Disc %", defaultWidth: 60, minWidth: 45, maxWidth: 150 },
-  { id: "gstPercent", label: "GST %", defaultWidth: 60, minWidth: 45, maxWidth: 150 },
+  { id: "sellingPrice", label: "Selling Price", defaultWidth: 98, minWidth: 75, maxWidth: 200 },
+  { id: "discountPercent", label: "Disc %", defaultWidth: 66, minWidth: 45, maxWidth: 150 },
+  { id: "splDiscountPercent", label: "Spl Disc %", defaultWidth: 84, minWidth: 65, maxWidth: 150, extra: true },
+  { id: "gstPercent", label: "GST %", defaultWidth: 64, minWidth: 45, maxWidth: 150 },
   { id: "rackLocation", label: "Rack", defaultWidth: 70, minWidth: 50, maxWidth: 180 },
-  { id: "amount", label: "Amount", defaultWidth: 100, minWidth: 70, maxWidth: 250 },
-  { id: "action", label: "", defaultWidth: 36, minWidth: 36, maxWidth: 60, resizable: false },
+  { id: "amount", label: "Amount", defaultWidth: 100, minWidth: 70, maxWidth: 250, locked: true },
+  { id: "action", label: "", defaultWidth: 36, minWidth: 36, maxWidth: 60, resizable: false, locked: true },
 ];
+
+const DEFAULT_VISIBLE_COLUMNS = ITEM_TABLE_COLUMNS.reduce((acc, col) => {
+  acc[col.id] = !col.extra;
+  return acc;
+}, {});
+
+const VISIBLE_COLS_STORAGE_KEY = "vendor_purchases_visible_cols_v1";
 
 const TOTAL_DEFAULT_WIDTH = ITEM_TABLE_COLUMNS.reduce((sum, col) => sum + col.defaultWidth, 0);
 
@@ -427,6 +447,67 @@ function ManualStockReceipt() {
   const [gstMode, setGstMode] = useState("CGST_SGST");
   const [gstPercentage, setGstPercentage] = useState("18");
   const [columnPriceMode, setColumnPriceMode] = useState("GST_INCLUSIVE");
+  const [bulkDiscountPct, setBulkDiscountPct] = useState("");
+  const [autoCalculate, setAutoCalculate] = useState(true);
+  const [colsMenuOpen, setColsMenuOpen] = useState(false);
+  const colsMenuRef = useRef(null);
+
+  const [visibleCols, setVisibleCols] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(VISIBLE_COLS_STORAGE_KEY) || "null");
+      if (saved && typeof saved === "object") {
+        const merged = { ...DEFAULT_VISIBLE_COLUMNS, ...saved };
+        ITEM_TABLE_COLUMNS.forEach((col) => {
+          if (col.locked) merged[col.id] = true;
+        });
+        return merged;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return { ...DEFAULT_VISIBLE_COLUMNS };
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(VISIBLE_COLS_STORAGE_KEY, JSON.stringify(visibleCols));
+    } catch {
+      // ignore storage errors
+    }
+  }, [visibleCols]);
+
+  useEffect(() => {
+    if (!colsMenuOpen) return undefined;
+    const handleOutside = (e) => {
+      if (colsMenuRef.current && !colsMenuRef.current.contains(e.target)) {
+        setColsMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [colsMenuOpen]);
+
+  const toggleColumn = (colId) => {
+    const col = ITEM_TABLE_COLUMNS.find((c) => c.id === colId);
+    if (!col || col.locked) return;
+    setVisibleCols((prev) => ({ ...prev, [colId]: !prev[colId] }));
+  };
+
+  const resetVisibleColumns = () => {
+    setVisibleCols({ ...DEFAULT_VISIBLE_COLUMNS });
+  };
+
+  const isColVisible = (colId) => visibleCols[colId] !== false;
+
+  const visibleItemColumns = useMemo(
+    () => ITEM_TABLE_COLUMNS.filter((col) => visibleCols[col.id] !== false),
+    [visibleCols]
+  );
+
+  const visibleDefaultWidth = useMemo(
+    () => visibleItemColumns.reduce((sum, col) => sum + col.defaultWidth, 0),
+    [visibleItemColumns]
+  );
 
   const itemsTableRef = useRef(null);
 
@@ -436,12 +517,16 @@ function ManualStockReceipt() {
     startResize: startItemColResize,
     resetColumn: resetItemCol,
     resetAllColumns: resetAllItemCols,
-    totalTableWidth: itemsTableTotalWidth,
   } = useResizableColumns({
     tableKey: "vendor_purchases_items",
-    columnsConfig: ITEM_TABLE_COLUMNS,
+    columnsConfig: visibleItemColumns,
     tableRef: itemsTableRef,
   });
+
+  const visibleTableTotalWidth = useMemo(
+    () => visibleItemColumns.reduce((sum, col) => sum + (itemColWidths[col.id] ?? col.defaultWidth), 0),
+    [visibleItemColumns, itemColWidths]
+  );
 
   const [vendors, setVendors] = useState([]);
   const [purchases, setPurchases] = useState([]);
@@ -580,6 +665,11 @@ function ManualStockReceipt() {
         current.map((row) => {
           if (row.key !== key) return row;
 
+          // ----- When Auto-calculate is OFF, only update the typed field -----
+          if (!autoCalculate) {
+            return { ...row, [field]: value, priceSource: "MANUAL", importErrors: [] };
+          }
+
           // ----- Typing into MRP / Selling / Purchase -----
           if (sourceByField[field]) {
             const source = sourceByField[field];
@@ -606,8 +696,13 @@ function ManualStockReceipt() {
               : { ...row, [field]: value, priceSource: source, importErrors: [] };
           }
 
-          // ----- Typing into Discount% or GST% recalculates from source -----
-          if (field === "discountPercentage" || field === "gstPercentage") {
+          // ----- Typing into Discount%, Spl Disc%, Bulk Disc%, or GST% recalculates from source -----
+          if (
+            field === "discountPercentage"
+            || field === "splDiscountPercentage"
+            || field === "bulkDiscountPercentage"
+            || field === "gstPercentage"
+          ) {
             const nextRow = { ...row, [field]: value };
             const sourceField = fieldBySource[row.priceSource];
             if (!sourceField) return nextRow;
@@ -757,9 +852,13 @@ function ManualStockReceipt() {
       if (row.purchasePrice !== "" && !(Number(row.purchasePrice) > 0)) return `${label}: Purchase Price must be greater than zero, or leave it blank if you do not know it`;
       const discountPct = Number(row.discountPercentage || 0);
       if (Number.isNaN(discountPct) || discountPct < 0 || discountPct >= 100) return `${label}: Discount % must be at least 0 and below 100`;
-      if (Number(row.mrp) <= 0) return `${label}: MRP must be greater than zero`;
-      if (Number(row.sellingPrice) <= 0) return `${label}: Selling Price is required`;
-      if (Number(row.sellingPrice) > Number(row.mrp)) return `${label}: Selling Price cannot be greater than MRP`;
+      const splDiscPct = Number(row.splDiscountPercentage || 0);
+      if (Number.isNaN(splDiscPct) || splDiscPct < 0 || splDiscPct >= 100) return `${label}: Special Discount % must be at least 0 and below 100`;
+      const mrpVal = row.mrp === "" ? 0 : Number(row.mrp);
+      const sellingVal = row.sellingPrice === "" ? 0 : Number(row.sellingPrice);
+      if (mrpVal < 0) return `${label}: MRP cannot be negative`;
+      if (sellingVal < 0) return `${label}: Selling Price cannot be negative`;
+      if (mrpVal > 0 && sellingVal > 0 && sellingVal > mrpVal) return `${label}: Selling Price cannot be greater than MRP`;
     }
     return "";
   };
@@ -800,10 +899,10 @@ function ManualStockReceipt() {
             damagedQuantity: Number(row.damagedQuantity || 0),
             rejectedQuantity: Number(row.rejectedQuantity || 0),
             purchasePrice: row.purchasePrice === "" ? null : Number(row.purchasePrice),
-            discountPercentage: Number(row.discountPercentage || 0),
+            discountPercentage: getCombinedDiscountPercentage(row, bulkDiscountPct),
             discountAmount: amounts.discountAmount,
-            sellingPrice: Number(row.sellingPrice),
-            mrp: Number(row.mrp),
+            sellingPrice: row.sellingPrice === "" ? 0 : Number(row.sellingPrice),
+            mrp: row.mrp === "" ? 0 : Number(row.mrp),
             priceSource: row.priceSource || "MRP",
             priceMode: columnPriceMode,
             hsnCode: row.hsnCode.trim() || null,
@@ -831,6 +930,7 @@ function ManualStockReceipt() {
 
       setRows([emptyRow()]);
       setInvoiceNumber("");
+      setBulkDiscountPct("");
       setInvoiceDate(new Date().toISOString().slice(0, 10));
       setDueDate(new Date().toISOString().slice(0, 10));
       setEditReason("");
@@ -866,7 +966,7 @@ function ManualStockReceipt() {
     const targetStoreId = isSuperAdmin ? vendorModalStoreId : storeId;
     if (!targetStoreId) return setVendorModalMessage({ type: "error", text: "Please select a store." });
     if (!vendorForm.vendorName.trim()) return setVendorModalMessage({ type: "error", text: "Vendor name is required" });
-    if (!isValidVendorPhone(vendorForm.phone)) return setVendorModalMessage({ type: "error", text: VENDOR_PHONE_ERROR });
+    if ((vendorForm.phone || !vendorForm.gstNumber) && !isValidVendorPhone(vendorForm.phone)) return setVendorModalMessage({ type: "error", text: VENDOR_PHONE_ERROR });
     if (!isValidGstValue(vendorForm.gstNumber)) return setVendorModalMessage({ type: "error", text: "GST number can only contain letters and numbers, up to 15 characters" });
 
     setVendorSaving(true);
@@ -1129,19 +1229,29 @@ function ManualStockReceipt() {
       }
     });
 
-    const roundOff = Math.round(grandTotal) - grandTotal;
+    const rawBulk = Number(bulkDiscountPct || 0);
+    const validBulk = Number.isFinite(rawBulk) ? Math.min(99.99, Math.max(0, rawBulk)) : 0;
+    const bulkFactor = 1 - validBulk / 100;
+    const bulkDiscountAmount = grandTotal * (1 - bulkFactor);
+    const discountedTaxable = taxableAmount * bulkFactor;
+    const discountedCgst = cgstAmount * bulkFactor;
+    const discountedSgst = sgstAmount * bulkFactor;
+    const discountedIgst = igstAmount * bulkFactor;
+    const discountedTotal = grandTotal * bulkFactor;
+    const roundOff = Math.round(discountedTotal) - discountedTotal;
 
     return {
       totalItems,
       unknownCostItems,
-      taxableAmount: Number(taxableAmount.toFixed(2)),
-      cgstAmount: Number(cgstAmount.toFixed(2)),
-      sgstAmount: Number(sgstAmount.toFixed(2)),
-      igstAmount: Number(igstAmount.toFixed(2)),
-      totalGstAmount: Number((cgstAmount + sgstAmount + igstAmount).toFixed(2)),
+      taxableAmount: Number(discountedTaxable.toFixed(2)),
+      cgstAmount: Number(discountedCgst.toFixed(2)),
+      sgstAmount: Number(discountedSgst.toFixed(2)),
+      igstAmount: Number(discountedIgst.toFixed(2)),
+      totalGstAmount: Number((discountedCgst + discountedSgst + discountedIgst).toFixed(2)),
+      bulkDiscountAmount: Number(bulkDiscountAmount.toFixed(2)),
       roundOffAmount: Number(roundOff.toFixed(2)),
-      totalAmount: Math.round(grandTotal),
-      balanceDue: paymentStatus === "PAID" ? 0 : Math.round(grandTotal),
+      totalAmount: Math.round(discountedTotal),
+      balanceDue: paymentStatus === "PAID" ? 0 : Math.round(discountedTotal),
     };
   })();
 
@@ -1596,15 +1706,17 @@ function ManualStockReceipt() {
                   </div>
 
                   <div className="vp-items-heading-right">
-                    <button
-                      type="button"
-                      className="vp-reset-cols-btn"
-                      onClick={resetAllItemCols}
-                      title="Reset all column widths to default (Double-click any column header border to reset that column)"
+                    <label
+                      className="vp-autocalc-toggle"
+                      title="When ON, typing MRP / Selling / Disc % auto-calculates the other prices. Turn OFF to type only the values from your bill."
                     >
-                      <RotateCcw size={12} />
-                      <span>Reset Columns</span>
-                    </button>
+                      <input
+                        type="checkbox"
+                        checked={autoCalculate}
+                        onChange={(e) => setAutoCalculate(e.target.checked)}
+                      />
+                      <span>Auto-calculate</span>
+                    </label>
 
                     <label className="vp-items-tax-inline">
                       <span>Tax split</span>
@@ -1632,6 +1744,72 @@ function ManualStockReceipt() {
                         <span>%</span>
                       </div>
                     </label>
+
+                    <div className="vp-cols-menu-wrap" ref={colsMenuRef}>
+                      <button
+                        type="button"
+                        className={`vp-cols-dots-btn ${colsMenuOpen ? "is-open" : ""}`}
+                        onClick={() => setColsMenuOpen((open) => !open)}
+                        title="Show / hide columns"
+                        aria-label="Column settings"
+                      >
+                        <MoreVertical size={16} />
+                      </button>
+
+                      {colsMenuOpen && (
+                        <div className="vp-cols-popover">
+                          <div className="vp-cols-popover-head">
+                            <strong>Columns</strong>
+                            <button
+                              type="button"
+                              className="vp-cols-reset-link"
+                              onClick={resetVisibleColumns}
+                            >
+                              Reset
+                            </button>
+                          </div>
+
+                          <div className="vp-cols-section-label">SHOW / HIDE COLUMNS</div>
+
+                          <div className="vp-cols-list">
+                            {ITEM_TABLE_COLUMNS.filter((col) => col.id !== "slNo" && col.id !== "action").map((col) => (
+                              <label
+                                key={col.id}
+                                className={`vp-cols-item ${col.locked ? "is-locked" : ""} ${col.extra && isColVisible(col.id) ? "is-extra-active" : ""}`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isColVisible(col.id)}
+                                  disabled={Boolean(col.locked)}
+                                  onChange={() => toggleColumn(col.id)}
+                                />
+                                <span className="vp-cols-item-label">{col.label}</span>
+                                {col.locked && <Lock size={11} className="vp-cols-lock" />}
+                                {col.extra && (
+                                  <span className={`vp-cols-badge ${isColVisible(col.id) ? "is-on" : ""}`}>
+                                    Extra
+                                  </span>
+                                )}
+                              </label>
+                            ))}
+                          </div>
+
+                          <div className="vp-cols-popover-foot">
+                            <button
+                              type="button"
+                              className="vp-cols-width-reset-btn"
+                              onClick={() => {
+                                resetAllItemCols();
+                                setColsMenuOpen(false);
+                              }}
+                            >
+                              <RotateCcw size={12} />
+                              <span>Reset column widths</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -1640,19 +1818,19 @@ function ManualStockReceipt() {
                     ref={itemsTableRef}
                     className="vp-items-table"
                     style={{
-                      width: hasItemCustomWidths ? `${itemsTableTotalWidth}px` : "100%",
-                      minWidth: hasItemCustomWidths ? `${itemsTableTotalWidth}px` : "100%",
+                      width: hasItemCustomWidths ? `${visibleTableTotalWidth}px` : "100%",
+                      minWidth: hasItemCustomWidths ? `${visibleTableTotalWidth}px` : "100%",
                       tableLayout: "fixed",
                     }}
                   >
                     <colgroup>
-                      {ITEM_TABLE_COLUMNS.map((col) => (
+                      {visibleItemColumns.map((col) => (
                         <col
                           key={col.id}
                           style={{
                             width: hasItemCustomWidths
-                              ? `${itemColWidths[col.id]}px`
-                              : `${((col.defaultWidth / TOTAL_DEFAULT_WIDTH) * 100).toFixed(3)}%`,
+                              ? `${itemColWidths[col.id] ?? col.defaultWidth}px`
+                              : `${((col.defaultWidth / visibleDefaultWidth) * 100).toFixed(3)}%`,
                           }}
                         />
                       ))}
@@ -1686,6 +1864,7 @@ function ManualStockReceipt() {
                             title="Drag to resize, double-click to reset"
                           />
                         </th>
+                        {isColVisible("brandName") && (
                         <th style={{ width: hasItemCustomWidths ? `${itemColWidths.brandName}px` : undefined }}>
                           <span>Brand</span>
                           <div
@@ -1695,6 +1874,8 @@ function ManualStockReceipt() {
                             title="Drag to resize, double-click to reset"
                           />
                         </th>
+                        )}
+                        {isColVisible("hsnCode") && (
                         <th style={{ width: hasItemCustomWidths ? `${itemColWidths.hsnCode}px` : undefined }}>
                           <span>HSN</span>
                           <div
@@ -1704,6 +1885,8 @@ function ManualStockReceipt() {
                             title="Drag to resize, double-click to reset"
                           />
                         </th>
+                        )}
+                        {isColVisible("quantity") && (
                         <th style={{ width: hasItemCustomWidths ? `${itemColWidths.quantity}px` : undefined }}>
                           <span>Qty</span>
                           <div
@@ -1713,6 +1896,8 @@ function ManualStockReceipt() {
                             title="Drag to resize, double-click to reset"
                           />
                         </th>
+                        )}
+                        {isColVisible("purchasePrice") && (
                         <th
                           className="vp-th-pp"
                           style={{ width: hasItemCustomWidths ? `${itemColWidths.purchasePrice}px` : undefined }}
@@ -1738,6 +1923,8 @@ function ManualStockReceipt() {
                             title="Drag to resize, double-click to reset"
                           />
                         </th>
+                        )}
+                        {isColVisible("mrp") && (
                         <th style={{ width: hasItemCustomWidths ? `${itemColWidths.mrp}px` : undefined }}>
                           <span>MRP</span>
                           <div
@@ -1747,8 +1934,10 @@ function ManualStockReceipt() {
                             title="Drag to resize, double-click to reset"
                           />
                         </th>
+                        )}
+                        {isColVisible("sellingPrice") && (
                         <th style={{ width: hasItemCustomWidths ? `${itemColWidths.sellingPrice}px` : undefined }}>
-                          <span>Selling</span>
+                          <span>Selling Price</span>
                           <div
                             className="vp-col-resizer"
                             onMouseDown={(e) => startItemColResize("sellingPrice", e)}
@@ -1756,6 +1945,8 @@ function ManualStockReceipt() {
                             title="Drag to resize, double-click to reset"
                           />
                         </th>
+                        )}
+                        {isColVisible("discountPercent") && (
                         <th style={{ width: hasItemCustomWidths ? `${itemColWidths.discountPercent}px` : undefined }}>
                           <span>Disc %</span>
                           <div
@@ -1765,6 +1956,19 @@ function ManualStockReceipt() {
                             title="Drag to resize, double-click to reset"
                           />
                         </th>
+                        )}
+                        {isColVisible("splDiscountPercent") && (
+                        <th style={{ width: hasItemCustomWidths ? `${itemColWidths.splDiscountPercent}px` : undefined }}>
+                          <span>Spl Disc %</span>
+                          <div
+                            className="vp-col-resizer"
+                            onMouseDown={(e) => startItemColResize("splDiscountPercent", e)}
+                            onDoubleClick={() => resetItemCol("splDiscountPercent")}
+                            title="Drag to resize, double-click to reset"
+                          />
+                        </th>
+                        )}
+                        {isColVisible("gstPercent") && (
                         <th style={{ width: hasItemCustomWidths ? `${itemColWidths.gstPercent}px` : undefined }}>
                           <span>GST %</span>
                           <div
@@ -1774,6 +1978,8 @@ function ManualStockReceipt() {
                             title="Drag to resize, double-click to reset"
                           />
                         </th>
+                        )}
+                        {isColVisible("rackLocation") && (
                         <th style={{ width: hasItemCustomWidths ? `${itemColWidths.rackLocation}px` : undefined }}>
                           <span>Rack</span>
                           <div
@@ -1783,6 +1989,7 @@ function ManualStockReceipt() {
                             title="Drag to resize, double-click to reset"
                           />
                         </th>
+                        )}
                         <th
                           style={{
                             width: hasItemCustomWidths ? `${itemColWidths.amount}px` : undefined,
@@ -1838,6 +2045,7 @@ function ManualStockReceipt() {
                             />
                           </td>
 
+                          {isColVisible("brandName") && (
                           <td>
                             <CellInput
                               value={row.brandName}
@@ -1845,7 +2053,9 @@ function ManualStockReceipt() {
                               onChange={(v) => updateRow(row.key, "brandName", v)}
                             />
                           </td>
+                          )}
 
+                          {isColVisible("hsnCode") && (
                           <td>
                             <CellInput
                               value={row.hsnCode}
@@ -1853,7 +2063,9 @@ function ManualStockReceipt() {
                               onChange={(v) => updateRow(row.key, "hsnCode", v)}
                             />
                           </td>
+                          )}
 
+                          {isColVisible("quantity") && (
                           <td>
                             <CellInput
                               type="number"
@@ -1863,7 +2075,9 @@ function ManualStockReceipt() {
                               onChange={(v) => updateRow(row.key, "quantity", v)}
                             />
                           </td>
+                          )}
 
+                          {isColVisible("purchasePrice") && (
                           <td>
                             <input
                               type="number"
@@ -1877,27 +2091,33 @@ function ManualStockReceipt() {
                               placeholder={isEmptyRow(row) ? "0.00" : "Unknown"}
                             />
                           </td>
+                          )}
 
+                          {isColVisible("mrp") && (
                           <td>
                             <CellInput
                               type="number"
                               value={row.mrp}
-                              placeholder="0.00"
+                              placeholder="Optional"
                               step="10"
                               onChange={(v) => updatePriceRow(row.key, "mrp", v)}
                             />
                           </td>
+                          )}
 
+                          {isColVisible("sellingPrice") && (
                           <td>
                             <CellInput
                               type="number"
                               value={row.sellingPrice}
-                              placeholder="0.00"
+                              placeholder="Optional"
                               step="10"
                               onChange={(v) => updatePriceRow(row.key, "sellingPrice", v)}
                             />
                           </td>
+                          )}
 
+                          {isColVisible("discountPercent") && (
                           <td>
                             <input
                               type="number"
@@ -1913,7 +2133,27 @@ function ManualStockReceipt() {
                               placeholder="0"
                             />
                           </td>
+                          )}
 
+                          {isColVisible("splDiscountPercent") && (
+                          <td>
+                            <input
+                              type="number"
+                              min="0"
+                              max="99.99"
+                              step="0.01"
+                              className="vp-cell-input is-numeric"
+                              value={row.splDiscountPercentage}
+                              onChange={(e) =>
+                                updatePriceRow(row.key, "splDiscountPercentage", e.target.value)
+                              }
+                              onWheel={(e) => e.currentTarget.blur()}
+                              placeholder="0"
+                            />
+                          </td>
+                          )}
+
+                          {isColVisible("gstPercent") && (
                           <td>
                             <input
                               type="number"
@@ -1929,7 +2169,9 @@ function ManualStockReceipt() {
                               placeholder="18"
                             />
                           </td>
+                          )}
 
+                          {isColVisible("rackLocation") && (
                           <td>
                             <CellInput
                               value={row.rackNumber}
@@ -1937,6 +2179,7 @@ function ManualStockReceipt() {
                               onChange={(v) => updateRow(row.key, "rackNumber", v)}
                             />
                           </td>
+                          )}
 
                           <td className="vp-amount-cell">
                             {row.purchasePrice === "" && !isEmptyRow(row) ? "Unknown" : formatMoney(
@@ -1985,6 +2228,29 @@ function ManualStockReceipt() {
                       <div className="vp-summary-row">
                         <span>Items with unknown cost (not in the total)</span>
                         <strong>{purchaseSummary.unknownCostItems}</strong>
+                      </div>
+                    )}
+                    <div className="vp-summary-row vp-bulk-disc-row">
+                      <span>Bulk Discount</span>
+                      <div className="vp-bulk-disc-input-wrap">
+                        <input
+                          type="number"
+                          min="0"
+                          max="99.99"
+                          step="0.01"
+                          value={bulkDiscountPct}
+                          onChange={(e) => setBulkDiscountPct(e.target.value)}
+                          onWheel={(e) => e.currentTarget.blur()}
+                          placeholder="0"
+                          aria-label="Bulk discount percentage"
+                        />
+                        <span>%</span>
+                      </div>
+                    </div>
+                    {purchaseSummary.bulkDiscountAmount > 0 && (
+                      <div className="vp-summary-row vp-bulk-disc-deduct">
+                        <span>Bulk Disc. Amount</span>
+                        <strong>− {formatMoney(purchaseSummary.bulkDiscountAmount)}</strong>
                       </div>
                     )}
                     <div className="vp-summary-row">
@@ -2076,153 +2342,20 @@ function ManualStockReceipt() {
 
       {/* ===================== VENDOR MODAL ===================== */}
       {vendorModalOpen && (
-        <div className="vp-modal-backdrop" onMouseDown={closeVendorModal}>
-          <div className="vp-vendor-modal" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="vp-modal-header">
-              <div>
-                <h3 className="vp-modal-title">Add Vendor</h3>
-                <p className="vp-modal-subtitle">
-                  This vendor will be available for the selected store.
-                </p>
-              </div>
-              <button type="button" className="vp-modal-close" onClick={closeVendorModal}>
-                <X size={18} />
-              </button>
-            </div>
-
-            {vendorModalMessage && (
-              <div className={vendorModalMessage.type === "error" ? "vp-error" : "vp-success"}>
-                {vendorModalMessage.text}
-              </div>
-            )}
-
-            <div className="vp-vendor-form-grid">
-              {isSuperAdmin && (
-                <label className="vp-meta-field vp-span-2">
-                  <span className="vp-field-label">Store *</span>
-                  <select
-                    className="vp-meta-input"
-                    value={vendorModalStoreId}
-                    onFocus={loadStores}
-                    onChange={(e) => setVendorModalStoreId(e.target.value)}
-                  >
-                    <option value="">Select Store</option>
-                    {stores.map((s) => (
-                      <option key={s.id} value={s.id}>{s.storeName}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <label className="vp-meta-field">
-                <span className="vp-field-label">Vendor Name *</span>
-                <input
-                  className="vp-meta-input"
-                  autoFocus
-                  value={vendorForm.vendorName}
-                  onChange={(e) => setVendorForm({ ...vendorForm, vendorName: e.target.value })}
-                />
-              </label>
-              <label className="vp-meta-field">
-                <span className="vp-field-label">Phone *</span>
-                <input
-                  className="vp-meta-input"
-                  value={vendorForm.phone}
-                  onChange={(e) =>
-                    setVendorForm({ ...vendorForm, phone: cleanVendorPhone(e.target.value) })
-                  }
-                />
-              </label>
-              <label className="vp-meta-field">
-                <span className="vp-field-label">Contact Person</span>
-                <input
-                  className="vp-meta-input"
-                  value={vendorForm.contactPerson}
-                  onChange={(e) => setVendorForm({ ...vendorForm, contactPerson: e.target.value })}
-                />
-              </label>
-              <label className="vp-meta-field">
-                <span className="vp-field-label">Email</span>
-                <input
-                  type="email"
-                  className="vp-meta-input"
-                  value={vendorForm.email}
-                  onChange={(e) => setVendorForm({ ...vendorForm, email: e.target.value })}
-                />
-              </label>
-              <label className="vp-meta-field">
-                <span className="vp-field-label">GST Number</span>
-                <input
-                  className="vp-meta-input"
-                  maxLength="15"
-                  value={vendorForm.gstNumber}
-                  onChange={(e) =>
-                    setVendorForm({
-                      ...vendorForm,
-                      gstNumber: e.target.value
-                        .replace(/[^a-zA-Z0-9]/g, "")
-                        .toUpperCase()
-                        .slice(0, 15),
-                    })
-                  }
-                />
-              </label>
-              <VendorGstVerify
-                form={vendorForm}
-                setForm={setVendorForm}
-                storeId={isSuperAdmin ? vendorModalStoreId : storeId}
-                saving={vendorSaving}
-                buttonClass="vp-cancel-button"
-              />
-              <label className="vp-meta-field">
-                <span className="vp-field-label">State</span>
-                <input
-                  className="vp-meta-input"
-                  value={vendorForm.state}
-                  onChange={(e) => setVendorForm({ ...vendorForm, state: e.target.value })}
-                />
-              </label>
-              <label className="vp-meta-field">
-                <span className="vp-field-label">Pincode</span>
-                <input
-                  className="vp-meta-input"
-                  maxLength="6"
-                  value={vendorForm.pincode}
-                  onChange={(e) =>
-                    setVendorForm({ ...vendorForm, pincode: e.target.value.replace(/\D/g, "") })
-                  }
-                />
-              </label>
-              <label className="vp-meta-field vp-span-2">
-                <span className="vp-field-label">Address</span>
-                <textarea
-                  className="vp-meta-input"
-                  style={{ minHeight: 68, paddingTop: 8 }}
-                  value={vendorForm.address}
-                  onChange={(e) => setVendorForm({ ...vendorForm, address: e.target.value })}
-                />
-              </label>
-            </div>
-
-            <div className="vp-modal-actions">
-              <button
-                type="button"
-                className="vp-cancel-button"
-                onClick={closeVendorModal}
-                disabled={vendorSaving}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="vp-primary-button"
-                onClick={createVendor}
-                disabled={vendorSaving}
-              >
-                {vendorSaving ? "Saving..." : "Save Vendor"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <VendorModal
+          form={vendorForm}
+          setForm={setVendorForm}
+          storeId={storeId}
+          stores={stores}
+          isSuperAdmin={isSuperAdmin}
+          modalStoreId={vendorModalStoreId}
+          setModalStoreId={setVendorModalStoreId}
+          onLoadStores={loadStores}
+          message={vendorModalMessage}
+          saving={vendorSaving}
+          onClose={closeVendorModal}
+          onSave={createVendor}
+        />
       )}
     </section>
   );
