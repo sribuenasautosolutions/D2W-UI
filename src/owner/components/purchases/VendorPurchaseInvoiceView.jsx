@@ -317,19 +317,19 @@ export default function VendorPurchaseInvoiceView({
                     </section>
 
                     <section className="invoice-items-wrap">
-                      <table className="invoice-items">
+                      <table className="invoice-items" style={{ tableLayout: "auto", width: "100%" }}>
                         <thead>
                           <tr>
-                            <th>Sl No</th>
-                            <th>Item Description</th>
-                            {hasPartNo && <th>Part No</th>}
-                            {hasHsn && <th>HSN</th>}
-                            <th className="invoice-num">Qty</th>
-                            {hasRate && <th className="invoice-num">Rate</th>}
-                            {hasMrp && <th className="invoice-num">MRP</th>}
-                            {hasDiscount && <th className="invoice-num">Discount</th>}
-                            {hasGst && <th className="invoice-num">GST %</th>}
-                            <th className="invoice-num">Amount</th>
+                            <th style={{ width: "36px", whiteSpace: "nowrap" }}>Sl No</th>
+                            <th style={{ minWidth: "170px", width: "28%" }}>Item Description</th>
+                            {hasPartNo && <th style={{ whiteSpace: "nowrap", minWidth: "96px" }}>Part No</th>}
+                            {hasHsn && <th style={{ whiteSpace: "nowrap" }}>HSN</th>}
+                            <th className="invoice-num" style={{ whiteSpace: "nowrap" }}>Qty</th>
+                            {hasRate && <th className="invoice-num" style={{ whiteSpace: "nowrap" }}>Rate</th>}
+                            {hasMrp && <th className="invoice-num" style={{ whiteSpace: "nowrap" }}>MRP</th>}
+                            {hasDiscount && <th className="invoice-num" style={{ whiteSpace: "nowrap" }}>Discount</th>}
+                            {hasGst && <th className="invoice-num" style={{ whiteSpace: "nowrap" }}>GST %</th>}
+                            <th className="invoice-num" style={{ whiteSpace: "nowrap" }}>Amount</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -337,8 +337,8 @@ export default function VendorPurchaseInvoiceView({
                             const discAmt = lineDiscount(item);
                             return (
                               <tr key={item.itemId || index}>
-                                <td>{index + 1}</td>
-                                <td>
+                                <td style={{ whiteSpace: "nowrap" }}>{index + 1}</td>
+                                <td style={{ wordBreak: "normal", overflowWrap: "break-word" }}>
                                   <strong>{item.itemName || "—"}</strong>
                                   {item.brandName && (
                                     <small className="invoice-partno">
@@ -346,15 +346,19 @@ export default function VendorPurchaseInvoiceView({
                                     </small>
                                   )}
                                 </td>
-                                {hasPartNo && <td className="vy-partno-col">{item.partNumber || "—"}</td>}
-                                {hasHsn && <td>{item.hsnCode || "—"}</td>}
-                                <td className="invoice-num">
+                                {hasPartNo && (
+                                  <td className="vy-partno-col" style={{ whiteSpace: "nowrap" }}>
+                                    {item.partNumber || "—"}
+                                  </td>
+                                )}
+                                {hasHsn && <td style={{ whiteSpace: "nowrap" }}>{item.hsnCode || "—"}</td>}
+                                <td className="invoice-num" style={{ whiteSpace: "nowrap" }}>
                                   {item.acceptedQuantity ?? item.receivedQuantity}
                                 </td>
-                                {hasRate && <td className="invoice-num">{costText(item.purchasePrice, formatMoney)}</td>}
-                                {hasMrp && <td className="invoice-num">{formatMoney(item.mrp)}</td>}
+                                {hasRate && <td className="invoice-num" style={{ whiteSpace: "nowrap" }}>{costText(item.purchasePrice, formatMoney)}</td>}
+                                {hasMrp && <td className="invoice-num" style={{ whiteSpace: "nowrap" }}>{formatMoney(item.mrp)}</td>}
                                 {hasDiscount && (
-                                  <td className="invoice-num">
+                                  <td className="invoice-num" style={{ whiteSpace: "nowrap" }}>
                                     {discAmt > 0 ? (
                                       <>
                                         <span>{formatMoney(discAmt)}</span>
@@ -368,12 +372,12 @@ export default function VendorPurchaseInvoiceView({
                                   </td>
                                 )}
                                 {hasGst && (
-                                  <td className="invoice-num">
+                                  <td className="invoice-num" style={{ whiteSpace: "nowrap" }}>
                                     <span>{Number(item.gstPercentage || 0)}%</span>
                                     <small className="invoice-sub">{formatMoney(item.gstAmount)}</small>
                                   </td>
                                 )}
-                                <td className="invoice-num">
+                                <td className="invoice-num" style={{ whiteSpace: "nowrap" }}>
                                   <strong>{formatMoney(computeLineAmount(item))}</strong>
                                 </td>
                               </tr>

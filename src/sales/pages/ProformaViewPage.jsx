@@ -192,7 +192,7 @@ export default function ProformaViewPage() {
   const baseColWidths = [
     cols.slNo && 4,
     24,
-    cols.brand && 10,
+    cols.partNo && 12,
     cols.hsn && 8,
     6,
     cols.rate && 10,
@@ -302,7 +302,7 @@ export default function ProformaViewPage() {
   <tr>
     {cols.slNo && <th className="ctr">Sl No</th>}
     <th>Part Details</th>
-    {cols.brand && <th>Brand</th>}
+    {cols.partNo && <th style={{ whiteSpace: "nowrap" }}>Part No</th>}
     {cols.hsn && <th className="ctr">HSN</th>}
     <th className="ctr">Qty</th>
     {cols.rate && <th className="num">Rate</th>}
@@ -318,15 +318,15 @@ export default function ProformaViewPage() {
   <td className="item-description">
     <strong>{item.itemName}</strong>
     {cols.unit && showUnitLabel(item) && <ProductUnitLabel product={item}/>}
-    {cols.partNo && <small className="proforma-partno">
-      <span>Part No: {maskPartNos ? maskPartNo(item.partNumber) : (item.partNumber || "—")}</span>
+    {cols.brand && item.brandName && <small className="proforma-partno">
+      <span>Brand: {item.brandName}</span>
     </small>}
     {record.sourceLeadId && <>
       <small>{item.description}</small>
       <small>{item.availabilityStatus?.replaceAll("_", " ")}{item.estimatedAvailabilityDate ? ` · Expected ${date(item.estimatedAvailabilityDate)}` : ""}</small>
     </>}
   </td>
-  {cols.brand && <td className="item-description">{item.brandName || "—"}</td>}
+  {cols.partNo && <td className="vy-partno-col" style={{ whiteSpace: "nowrap" }}>{maskPartNos ? maskPartNo(item.partNumber) : (item.partNumber || "—")}</td>}
   {cols.hsn && <td className="ctr">{item.hsnCode || "—"}</td>}
   <td className="ctr">{cols.unit ? qtyText(Number(item.quantity || 0), item.stockUnit) : Number(item.quantity || 0)}</td>
   {cols.rate && <td className="num">{money(item.unitPrice)}</td>}
