@@ -7,6 +7,7 @@ import {
     getOrdersByStore,
 } from "../../services/orderService";
 import SalesInvoiceTable from "../components/SalesInvoiceTable";
+import CollectPaymentModal from "../components/CollectPaymentModal";
 import apiclient from "../../services/apiclient";
 import SelectStoreNotice from "../../components/SelectStoreNotice";
 import "./SalesPage.css";
@@ -36,6 +37,7 @@ const SALES_PAGE_SIZE = 25;
 const salesCache = new Map();
 export default function SalesPage() {
     const [confirm, confirmDialog] = useConfirm();
+    const [collectSale, setCollectSale] = useState(null);
 
     const navigate = useNavigate();
 
@@ -463,7 +465,14 @@ const loadSales = useCallback(
                         onDeleteInvoice={handleDeleteInvoice}
                         canEditInvoice={canCreateSale === true}
                         canCollectPayment={hasPermission?.("SALES.PAYMENT") === true}
-                        onCollectPayment={(orderId) => navigate(`payment/${orderId}`)}
+                        onCollectPayment={(orderId) => {
+                            const found = sales.find((s) => Number(s.orderId) === Number(orderId));
+                            if (found) {
+                                setCollectSale(found);
+                            } else {
+                                navigate(`payment/${orderId}`);
+                            }
+                        }}
                         canPermanentlyDelete={canPermanentlyDeleteInvoice}
                     />
                     {visibleSales.length > SALES_PAGE_SIZE && (
@@ -491,6 +500,15 @@ const loadSales = useCallback(
             )}
         </div>
 
+        <CollectPaymentModal
+            open={Boolean(collectSale)}
+            sale={collectSale}
+            collectedBy={user?.name || user?.username || "Staff"}
+            onClose={() => setCollectSale(null)}
+            onSaved={() => {
+                loadSales();
+            }}
+        />
         {confirmDialog}
     </section>
 );

@@ -3,8 +3,10 @@ import {
   AlertCircle, ArrowLeft, CheckCircle2, Download, FileSpreadsheet, UploadCloud, X,
 } from "lucide-react";
 import api from "../../../services/api";
+import BillColumnMapperModal from "./BillColumnMapperModal";
 
-const ALLOWED_EXTENSIONS = [".csv", ".xls", ".xlsx"];
+const ALLOWED_EXTENSIONS = [".csv", ".xls", ".xlsx", ".pdf", ".jpg", ".jpeg", ".png"];
+const OCR_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png"];
 
 function fileExtension(fileName = "") {
   const dot = fileName.lastIndexOf(".");
@@ -29,12 +31,13 @@ export default function VendorBillBulkUploader({ storeId, onBack, onParsed }) {
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
+  const [columnPreview, setColumnPreview] = useState(null);
 
   const chooseFile = (selected) => {
     if (!selected) return;
     if (!ALLOWED_EXTENSIONS.includes(fileExtension(selected.name))) {
       setFile(null);
-      setError("Choose a CSV, XLS or XLSX file.");
+      setError("Choose a CSV, XLS, XLSX, PDF, JPG, or PNG file.");
       return;
     }
     if (selected.size > 10 * 1024 * 1024) {
@@ -52,16 +55,35 @@ export default function VendorBillBulkUploader({ storeId, onBack, onParsed }) {
       return;
     }
     if (!file) {
-      setError("Choose a CSV, XLS or XLSX file first.");
+      setError("Choose a CSV, XLS, XLSX, PDF, JPG, or PNG file first.");
       return;
     }
 
     setLoading(true);
     setError("");
     try {
+      const ext = fileExtension(file.name);
+      const isPdf = ext === ".pdf";
+      const isOcr = OCR_EXTENSIONS.includes(ext);
       const formData = new FormData();
       formData.append("file", file);
-      const response = await api.post("/vendor-purchases/import/parse", formData, {
+      if (isOcr && storeId) {
+        formData.append("storeId", String(storeId));
+      }
+
+      if (isPdf) {
+        // Zoho-style: preview detected PDF columns so the user can map & save per vendor once
+        const previewRes = await api.post("/vendor-purchases/import/preview-columns", formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        if (previewRes.data?.headers?.length && previewRes.data?.rows?.length) {
+          setColumnPreview(previewRes.data);
+          return;
+        }
+      }
+
+      const endpoint = isOcr ? "/vendor-purchases/import/ocr" : "/vendor-purchases/import/parse";
+      const response = await api.post(endpoint, formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
       await onParsed(response.data);
@@ -137,13 +159,13 @@ export default function VendorBillBulkUploader({ storeId, onBack, onParsed }) {
           <input
             ref={inputRef}
             type="file"
-            accept=".csv,.xls,.xlsx"
+            accept=".csv,.xls,.xlsx,.pdf,.jpg,.jpeg,.png"
             hidden
             onChange={(event) => chooseFile(event.target.files?.[0])}
           />
           <div style={S.uploadIcon}><UploadCloud size={27} /></div>
-          <h3 style={S.dropTitle}>Drop the item file here</h3>
-          <p style={S.dropCopy}>CSV, XLS or XLSX · maximum 10 MB </p>
+          <h3 style={S.dropTitle}>Drop the bill file here</h3>
+          <p style={S.dropCopy}>Excel/CSV, PDF, or photo (JPG/PNG) · maximum 10 MB</p>
           <button type="button" style={S.browseButton} onClick={() => inputRef.current?.click()}>
             Browse file
           </button>
@@ -156,7 +178,7 @@ export default function VendorBillBulkUploader({ storeId, onBack, onParsed }) {
               <div style={S.fileMeta}>
                 <strong style={S.fileName}>{file.name}</strong>
                 <span style={S.fileDetails}>
-                  {(file.size / 1024).toFixed(1)} KB · {fileExtension(file.name) === ".csv" ? "CSV detected" : "Excel detected"}
+                  {(file.size / 1024).toFixed(1)} KB · {OCR_EXTENSIONS.includes(fileExtension(file.name)) ? "OCR PDF / Image detected" : fileExtension(file.name) === ".csv" ? "CSV detected" : "Excel detected"}
                 </span>
               </div>
             </div>
@@ -178,7 +200,7 @@ export default function VendorBillBulkUploader({ storeId, onBack, onParsed }) {
 
         <section style={S.rules}>
           <div style={S.rule}><CheckCircle2 size={16} /><span>Part Number and Quantity are required.</span></div>
-          <div style={S.rule}><CheckCircle2 size={16} /><span>Enter at least one of Purchase Price, MRP or Selling Price. Purchase Price is optional; blank stays unknown.</span></div>
+          <div style={S.rule}><CheckCircle2 size={16} /><span>Enter at least one of Purchase Price, MRP or Rate. Purchase Price is optional; blank stays unknown.</span></div>
           <div style={S.rule}><CheckCircle2 size={16} /><span>Existing products are filled automatically; new products stay editable in the bill table.</span></div>
           <div style={S.rule}><CheckCircle2 size={16} /><span>Uploading does not create stock. Stock changes only after Receive Stock.</span></div>
         </section>
@@ -190,6 +212,17 @@ export default function VendorBillBulkUploader({ storeId, onBack, onParsed }) {
           </button>
         </footer>
       </main>
+
+      <BillColumnMapperModal
+        open={Boolean(columnPreview)}
+        preview={columnPreview}
+        storeId={storeId}
+        onClose={() => setColumnPreview(null)}
+        onApply={async (mappedResult) => {
+          setColumnPreview(null);
+          await onParsed(mappedResult);
+        }}
+      />
     </div>
   );
 }

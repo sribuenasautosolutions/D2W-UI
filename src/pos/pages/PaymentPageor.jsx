@@ -529,20 +529,41 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
   const sc = statusColor(invoice?.paymentStatus || invoice?.orderStatus);
 
   return (
-    <div className={compact ? undefined : "pay-page"} style={compact ? { padding: "18px", background: "#fff", fontFamily: "sans-serif" } : pageStyle}>
+    <div
+      className={compact ? undefined : "pay-page"}
+      style={
+        compact
+          ? { padding: "18px", background: "#fff", fontFamily: "sans-serif" }
+          : salesBase
+            ? { ...pageStyle, minHeight: "auto", background: "transparent", padding: "4px 4px 24px" }
+            : pageStyle
+      }
+    >
       {/* ================= TOP BAR ================= */}
       {!compact && <div className="pay-top" style={topBarStyle}>
         <div>
-          <div style={{ fontSize: "16px", fontWeight: 700, color: "#0f172a" }}>Automobile ERP</div>
+          <div style={{ fontSize: "16px", fontWeight: 700, color: "#0f172a" }}>
+            {salesBase ? "Sales Invoices" : "Automobile ERP"}
+          </div>
           <div style={{ fontSize: "12px", color: "#94a3b8" }}>
-            POS <span style={{ margin: "0 4px" }}>›</span> Checkout{" "}
-            <span style={{ margin: "0 4px" }}>›</span>{" "}
-            <span style={{ color: "#2563eb", fontWeight: 600 }}>Payment</span>
+            {salesBase ? (
+              <>
+                Sales Invoices <span style={{ margin: "0 4px" }}>›</span>{" "}
+                <span style={{ color: "#2563eb", fontWeight: 600 }}>Collect Payment</span>
+              </>
+            ) : (
+              <>
+                POS <span style={{ margin: "0 4px" }}>›</span> Checkout{" "}
+                <span style={{ margin: "0 4px" }}>›</span>{" "}
+                <span style={{ color: "#2563eb", fontWeight: 600 }}>Payment</span>
+              </>
+            )}
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
           <div style={{ fontSize: "13px", color: "#64748b" }}>
-            Cashier: <b style={{ color: "#0f172a" }}>{user?.username || user?.name || "—"}</b>
+            {salesBase ? "Collected by: " : "Cashier: "}
+            <b style={{ color: "#0f172a" }}>{user?.username || user?.name || "—"}</b>
             &nbsp;&nbsp;Order #{orderId}
           </div>
         </div>
@@ -644,7 +665,9 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
         <div className={compact ? undefined : "pay-head"} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#2563eb", display: "inline-block" }} />
-            <span style={{ fontSize: "16px", fontWeight: 700, color: "#0f172a" }}>Payment · {money(invoiceTotal)}</span>
+            <span style={{ fontSize: "16px", fontWeight: 700, color: "#0f172a" }}>
+              Payment · {salesBase && Number(alreadyPaid || 0) > 0 ? `${money(remainingBalance)} due` : money(invoiceTotal)}
+            </span>
           </div>
           <div style={{ fontSize: "12px", color: "#94a3b8" }}>
             Collected by:&nbsp;
@@ -780,13 +803,22 @@ function PaymentPage({ orderIdOverride, embedded = false, compact = false, onInv
           The two sets are mutually exclusive — no Back, Hold, or
           Save Payment button exists once `saved` is true. */}
       {confirmDialog}
-      <div className={compact ? undefined : "pay-footer"} style={compact ? { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginTop: "18px", paddingTop: "14px", borderTop: "1px solid #e2e8f0" } : footerBarStyle}>
+      <div
+        className={compact ? undefined : "pay-footer"}
+        style={
+          compact
+            ? { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginTop: "18px", paddingTop: "14px", borderTop: "1px solid #e2e8f0" }
+            : salesBase
+              ? { ...footerBarStyle, position: "static", border: "1px solid #e2e8f0", borderRadius: "12px", marginTop: "16px" }
+              : footerBarStyle
+        }
+      >
         {!saved ? (
           <>
             {compact && <button style={backFooterBtnStyle} disabled={saving} onClick={() => { if (!saveInProgressRef.current) (onCancel || handleHoldPayment)(); }}>Cancel</button>}
             {!embedded && <button style={backFooterBtnStyle} onClick={() => navigate(-1)}>← Back</button>}
             <div style={{ display: "flex", gap: "10px" }}>
-              {!embedded && <button style={holdBtnStyle} onClick={handleHoldPayment}>Hold Payment</button>}
+              {!embedded && !salesBase && <button style={holdBtnStyle} onClick={handleHoldPayment}>Hold Payment</button>}
               <button
                 style={{
                   ...saveBtnStyle,

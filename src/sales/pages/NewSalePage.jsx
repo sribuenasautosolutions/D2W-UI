@@ -151,6 +151,9 @@ const effectiveDiscountPct = (item) => {
   return normalizePercentage(item.discountPercentage ?? item.discountValue ?? 0);
 };
 
+const gstFactorOf = (item) =>
+  item?.gstType === "NONE" ? 0 : Number(item?.gstPercentage || 0) / 100;
+
 /* Discount value (without tax) for a given unit price and quantity. */
 const lineDiscountAmount = (item, unitPrice, quantity) => {
   if (item?.discountMode === "AMOUNT") {
@@ -458,7 +461,10 @@ export default function NewSalePage({ documentMode = "SALE" }) {
   const [discountType, setDiscountType] = useState("PERCENT");
 
   /* Price tax mode for the whole table: GST_EXCLUSIVE (default) or GST_INCLUSIVE */
+  // Only changes how the unit price is shown and typed: item.sellingPrice is always the price before GST.
   const [columnPriceMode, setColumnPriceMode] = useState("GST_EXCLUSIVE");
+  // A "With Tax" price shows the text as typed until the user leaves the box.
+  const [priceText, setPriceText] = useState(null);
 
   /* =====================================================
        GST DEFAULTS
@@ -567,9 +573,12 @@ export default function NewSalePage({ documentMode = "SALE" }) {
       current.map((item) => {
         let updatedSellingPrice = item.sellingPrice;
         if (!item.isManualPriceOverride && item.mrp !== "" && Number(item.mrp) > 0) {
-          updatedSellingPrice = columnPriceMode === "GST_INCLUSIVE"
-            ? item.mrp
-            : calculateRateFromMrp(item.mrp, percentage);
+          updatedSellingPrice = calculateRateFromMrp(item.mrp, percentage);
+        } else if (columnPriceMode === "GST_INCLUSIVE" && Number(item.sellingPrice) > 0) {
+          // The price typed with tax stays the same; the price before GST follows the new rate.
+          updatedSellingPrice = roundTo2(
+            (Number(item.sellingPrice) * (1 + gstFactorOf(item))) / (1 + percentage / 100),
+          );
         }
         return {
           ...item,
@@ -908,7 +917,20 @@ export default function NewSalePage({ documentMode = "SALE" }) {
   }, [rowSearch?.itemIndex]);
 
   const handlePartNumberSearch = async (itemIndex, text, element) => {
+    const typedPart = (text || "").trim().toLowerCase();
+    const isOtherPart = typedPart !== (items[itemIndex]?.partNumber || "").trim().toLowerCase();
     updateItemField(itemIndex, "partNumber", text);
+    if (isProforma && isOtherPart) {
+      // Another part was typed: drop the old product with its HSN and brand. The server links a
+      // known part by its number.
+      setItems((current) =>
+        current.map((item, index) =>
+          index === itemIndex && (item.productId || item.localProductId)
+            ? { ...item, productId: null, localProductId: null, hsnCode: "", brandName: "" }
+            : item,
+        ),
+      );
+    }
 
     const requestId = ++rowSearchRequest.current;
     if (!element) return;
@@ -1266,9 +1288,31 @@ const handleItemCreated = async (result, submitted) => {
 
   /* A unit price typed as the MRP already includes GST: show the rate before GST. */
   const finishPriceEdit = (index) => {
+    setPriceText(null);
     const item = items[index];
     if (!(Number(item?.mrp) > 0)) return;
     if (Number(item.sellingPrice) === Number(item.mrp)) updateItemField(index, "mrp", item.mrp);
+  };
+
+  const shownUnitPrice = (item, index) => {
+    if (columnPriceMode === "GST_INCLUSIVE" && priceText?.index === index) return priceText.text;
+    if (!(Number(item.sellingPrice) > 0)) return "";
+    return columnPriceMode === "GST_INCLUSIVE"
+      ? roundTo2(Number(item.sellingPrice) * (1 + gstFactorOf(item)))
+      : item.sellingPrice;
+  };
+
+  const updateUnitPrice = (index, value) => {
+    if (columnPriceMode !== "GST_INCLUSIVE") {
+      updateItemField(index, "sellingPrice", value);
+      return;
+    }
+    setPriceText({ index, text: value });
+    updateItemField(
+      index,
+      "sellingPrice",
+      value === "" ? "" : roundTo2((Number(value) || 0) / (1 + gstFactorOf(items[index]))),
+    );
   };
 
   /* MRP, unit price and item details are editable per line */
@@ -1283,9 +1327,7 @@ const handleItemCreated = async (result, submitted) => {
           const autoRate =
             mrp === ""
               ? ""
-              : columnPriceMode === "GST_INCLUSIVE"
-                ? mrp
-                : calculateRateFromMrp(mrp, gstPct);
+              : calculateRateFromMrp(mrp, gstPct);
           return {
             ...item,
             mrp,
@@ -1473,12 +1515,7 @@ const handleItemCreated = async (result, submitted) => {
         storeId: Number(selectedStoreId),
         billDiscountPercent: normalizePercentage(billDiscountPercent),
         items: activeItems.map((item) => {
-          const rawPrice = Number(item.sellingPrice ?? 0);
-          const gstPct = Number(item.gstPercentage ?? 0);
-          const taxableUnitPrice =
-            columnPriceMode === "GST_INCLUSIVE" && gstPct > 0
-              ? Math.round((rawPrice / (1 + gstPct / 100)) * 100) / 100
-              : rawPrice;
+          const unitPrice = Number(item.sellingPrice ?? 0);
 
           return {
             inventoryId:
@@ -1497,7 +1534,7 @@ const handleItemCreated = async (result, submitted) => {
             hsnCode: item.hsnCode ?? null,
             mrp: Number(item.mrp ?? 0),
             quantity: Number(item.quantity || 1),
-            unitPrice: taxableUnitPrice,
+            unitPrice,
             discountPercentage: effectiveDiscountPct(item),
             discountType:
               (item.discountMode || discountType) === "AMOUNT"
@@ -1508,7 +1545,7 @@ const handleItemCreated = async (result, submitted) => {
                 ? Number(item.discountAmount ?? item.discountValue ?? 0)
                 : Number(item.discountPercentage ?? 0),
             gstType: toBackendGstType(item.gstType, item.gstPercentage),
-            gstPercentage: gstPct,
+            gstPercentage: Number(item.gstPercentage ?? 0),
           };
         }),
         defaultGstType,
@@ -1521,7 +1558,6 @@ const handleItemCreated = async (result, submitted) => {
       defaultGstType,
       defaultGstPercentage,
       discountType,
-      columnPriceMode,
     ],
   );
 
@@ -1725,13 +1761,9 @@ const handleItemCreated = async (result, submitted) => {
 
     displayRows.forEach(({ item, line }) => {
       const qty = Math.max(0, Number(line?.quantity ?? item.quantity ?? 0) || 0);
-      const rawPrice = Number(line?.sellingPrice ?? item.sellingPrice ?? 0);
+      const unit = Number(line?.sellingPrice ?? item.sellingPrice ?? 0);
       const gstPct = Number(item.gstPercentage || 0);
       const gstFactor = gstPct / 100;
-      const unit =
-        columnPriceMode === "GST_INCLUSIVE" && gstFactor > 0
-          ? rawPrice / (1 + gstFactor)
-          : rawPrice;
 
       const discountAmt = lineDiscountAmount(item, unit, qty);
       const computedTaxable = Math.max(0, unit * qty - discountAmt);
@@ -1760,7 +1792,7 @@ const handleItemCreated = async (result, submitted) => {
     });
 
     return sum;
-  }, [displayRows, columnPriceMode]);
+  }, [displayRows]);
 
   const roundOffValue = Number(calculation?.roundOff ?? 0);
 
@@ -1773,13 +1805,9 @@ const handleItemCreated = async (result, submitted) => {
     if (gstTotal > 0) return gstTotal;
     return displayRows.reduce((acc, { item, line }) => {
       const rowQty = Math.max(0, Number(line?.quantity ?? item.quantity ?? 0) || 0);
-      const rawPrice = Number(line?.sellingPrice ?? item.sellingPrice ?? 0);
+      const unit = Number(line?.sellingPrice ?? item.sellingPrice ?? 0);
       const gstPct = Number(item.gstPercentage || 0);
       const gstFactor = gstPct / 100;
-      const unit =
-        columnPriceMode === "GST_INCLUSIVE" && gstFactor > 0
-          ? rawPrice / (1 + gstFactor)
-          : rawPrice;
 
       const discountAmt = lineDiscountAmount(item, unit, rowQty);
       const computedTaxable = Math.max(0, unit * rowQty - discountAmt);
@@ -1795,7 +1823,7 @@ const handleItemCreated = async (result, submitted) => {
       );
       return acc + rowGst;
     }, 0);
-  }, [gstTotal, displayRows, columnPriceMode]);
+  }, [gstTotal, displayRows]);
 
   /* =====================================================
        CUSTOMER
@@ -2473,6 +2501,32 @@ const handleItemCreated = async (result, submitted) => {
     }
 
     if (calcError || !calculation) {
+      if (!usesProformaCalculation && !isInvoiceEdit) {
+        const missingStockRow = items.findIndex((it) => {
+          const hasText =
+            (it.partNumber && it.partNumber.trim()) ||
+            (it.itemName && it.itemName.trim()) ||
+            Number(it.sellingPrice) > 0 ||
+            Number(it.mrp) > 0;
+          const hasInventory =
+            it.inventoryId &&
+            !String(it.inventoryId).startsWith("row-") &&
+            !String(it.inventoryId).startsWith("item-");
+          return hasText && !hasInventory;
+        });
+        if (missingStockRow !== -1) {
+          const bad = items[missingStockRow];
+          const label =
+            (bad.partNumber || "").trim() ||
+            (bad.itemName || "").trim() ||
+            `Row ${missingStockRow + 1}`;
+          toast.error(
+            `Row ${missingStockRow + 1}: "${label}" is not selected from store stock. Pick an item from the search dropdown, or use Proforma Invoices for custom items.`,
+          );
+          return;
+        }
+      }
+
       toast.error(
         calcError ||
           "Bill calculation is not available. Please check the bill before saving.",
@@ -2573,7 +2627,10 @@ const handleItemCreated = async (result, submitted) => {
           defaultGstType,
           defaultGstPercentage,
           invoiceDate,
-          invoiceTime: invoiceTime || new Date().toTimeString().slice(0, 8),
+          // An update keeps the saved time.
+          invoiceTime: proformaEditId
+            ? null
+            : invoiceTime || new Date().toTimeString().slice(0, 8),
         };
         const saved = proformaEditId
           ? await updateProforma(proformaEditId, proformaPayload)
@@ -2650,12 +2707,7 @@ const handleItemCreated = async (result, submitted) => {
 
         billDiscountPercent: normalizePercentage(billDiscountPercent),
         items: validSaleItems.map((item) => {
-          const rawPrice = Number(item.sellingPrice ?? 0);
-          const gstPct = Number(item.gstPercentage ?? 0);
-          const taxableUnitPrice =
-            columnPriceMode === "GST_INCLUSIVE" && gstPct > 0
-              ? Math.round((rawPrice / (1 + gstPct / 100)) * 100) / 100
-              : rawPrice;
+          const unitPrice = Number(item.sellingPrice ?? 0);
           return {
             proformaItemId: item.proformaItemId || (location.state?.proforma ? item.id : null),
 
@@ -2672,8 +2724,8 @@ const handleItemCreated = async (result, submitted) => {
             batchId: item.batchId ?? null,
 
             quantity: Number(item.quantity),
-            unitPrice: taxableUnitPrice,
-            sellingPrice: rawPrice,
+            unitPrice,
+            sellingPrice: unitPrice,
             mrp: Number(item.mrp ?? 0),
 
             discountPercentage: effectiveDiscountPct(item),
@@ -3320,15 +3372,11 @@ const handleItemCreated = async (result, submitted) => {
                 {displayRows.map(
                   ({ item, itemIndex, line, allocationIndex }, index) => {
                     const rowQty = Math.max(0, Number(line?.quantity ?? item.quantity ?? 0) || 0);
-                    const rawPrice = Number(
+                    const unitPrice = Number(
                       line?.sellingPrice ?? item.sellingPrice ?? 0,
                     );
                     const gstPct = Number(item.gstPercentage || 0);
                     const gstFactor = gstPct / 100;
-                    const unitPrice =
-                      columnPriceMode === "GST_INCLUSIVE" && gstFactor > 0
-                        ? rawPrice / (1 + gstFactor)
-                        : rawPrice;
 
                     const discountPct = effectiveDiscountPct(item);
                     const discountBase = unitPrice * rowQty;
@@ -3456,22 +3504,12 @@ const handleItemCreated = async (result, submitted) => {
                             step="0.01"
                             className="ns-cell-input text-right ns-input-price"
                             placeholder="0.00"
-                            value={
-                              item.sellingPrice === 0 ||
-                              item.sellingPrice === "" ||
-                              item.sellingPrice == null
-                                ? ""
-                                : item.sellingPrice
-                            }
+                            value={shownUnitPrice(item, itemIndex)}
                             disabled={lockedLine || creatingInvoice}
                             title={columnPriceMode === "GST_INCLUSIVE" ? "Unit price (including tax)" : "Unit price (excluding tax)"}
                             onFocus={(event) => event.currentTarget.select()}
                             onChange={(event) =>
-                              updateItemField(
-                                itemIndex,
-                                "sellingPrice",
-                                event.target.value,
-                              )
+                              updateUnitPrice(itemIndex, event.target.value)
                             }
                             onBlur={() => finishPriceEdit(itemIndex)}
                             aria-label={`Unit price for ${item.partNumber || index + 1}`}
