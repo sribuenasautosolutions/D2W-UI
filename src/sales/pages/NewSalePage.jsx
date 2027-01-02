@@ -1641,7 +1641,11 @@ const handleItemCreated = async (result, submitted) => {
         : buildCalculationRequest(items),
   );
   const calculation =
-    calculationKey === currentCalculationKey ? calculationResult : null;
+    calculationKey === currentCalculationKey
+      ? calculationResult
+      : hydratedProformaRef.current?.items === items
+        ? hydratedProformaRef.current.calc
+        : null;
 
   const recalculateBill = useCallback(
     async (currentItems) => {
@@ -1749,6 +1753,10 @@ const handleItemCreated = async (result, submitted) => {
     ],
   );
 
+  // Skip the first POST /calculation-preview right after loading an unchanged saved proforma.
+  const skipNextRecalcRef = useRef(false);
+  const hydratedProformaRef = useRef(null);
+
   useEffect(() => {
     const activeValidItems = items.filter(
       (item) =>
@@ -1764,6 +1772,11 @@ const handleItemCreated = async (result, submitted) => {
       setCalculation(null);
       setCalcError("");
       setCalcLoading(false);
+      return undefined;
+    }
+
+    if (skipNextRecalcRef.current) {
+      skipNextRecalcRef.current = false;
       return undefined;
     }
 
@@ -2088,9 +2101,22 @@ const handleItemCreated = async (result, submitted) => {
     // Back from the Excel upload: the form is restored below, with the edits made before the upload.
     if (location.state?.bill) return;
     let live = true;
-    getProforma(proformaEditId)
+    // Reuse the proforma already loaded on Proforma View to avoid a duplicate GET.
+    const preloaded = location.state?.proformaRecord;
+    const sourcePromise =
+      preloaded && String(preloaded.id) === String(proformaEditId)
+        ? Promise.resolve(preloaded)
+        : getProforma(proformaEditId);
+    sourcePromise
       .then((source) => {
         if (!live) return;
+        const mappedItems = (source.items || []).map((item) => ({
+          ...withFormGst(item),
+          quantity: Number(item.quantity),
+          sellingPrice: Number(item.unitPrice),
+          mrp: Number(item.mrp || 0),
+          batchId: null,
+        }));
         setSelectedStoreId(String(source.storeId || ""));
         setSelectedCustomer({
           id: source.customerId,
@@ -2103,15 +2129,20 @@ const handleItemCreated = async (result, submitted) => {
           state: source.customerState,
         });
         setCustomerSearch(source.customerName || "");
-        setItems(
-          (source.items || []).map((item) => ({
-            ...withFormGst(item),
-            quantity: Number(item.quantity),
-            sellingPrice: Number(item.unitPrice),
-            mrp: Number(item.mrp || 0),
-            batchId: null,
-          })),
-        );
+        const hydratedCalc = {
+          items: [],
+          taxableAmount: source.taxableAmount,
+          cgst: source.cgstAmount,
+          sgst: source.sgstAmount,
+          igst: source.igstAmount,
+          billDiscount: source.billDiscountAmount,
+          roundOff: source.roundOffAmount,
+          netPayable: source.netPayable,
+        };
+        skipNextRecalcRef.current = true;
+        hydratedProformaRef.current = { items: mappedItems, calc: hydratedCalc };
+        setItems(mappedItems);
+        setCalculation(hydratedCalc);
         setBillDiscountPercent(source.billDiscountPercent || 0);
         const adv =
           source.advanceAmount != null

@@ -229,7 +229,7 @@ export default function ProformaViewPage() {
           Mask part numbers
         </label>
         <button className="quiet" onClick={() => printCleanDocument()}><Printer size={15}/> PDF / Print</button>
-        {canEditProforma && isOpen && <button className="quiet" onClick={() => navigate(`${base}/proforma/${record.id}/edit`)}><Pencil size={15}/> Edit</button>}
+        {canEditProforma && isOpen && <button className="quiet" onClick={() => navigate(`${base}/proforma/${record.id}/edit`, { state: { proformaRecord: record } })}><Pencil size={15}/> Edit</button>}
         {canConvertProforma && isOpen && <button onClick={convert}>Convert to Sale</button>}
       </div>
     </header>

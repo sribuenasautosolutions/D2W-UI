@@ -329,6 +329,28 @@ export function AuthProvider({ children }) {
 
         setScopeLoading(true);
         setStoresLoading(true);
+        let scopeAuthorized = false;
+
+        // Fire /access-control/stores in parallel with /platform-admins/me/scope
+        // so store users don't pay a sequential round-trip on every page load.
+        const parallelStoresPromise = api.get("/access-control/stores")
+            .then((res) => {
+                if (cancelled || scopeAuthorized || storesRequestId.current !== currentStoresReq || readStoredUser()?.userId !== targetUserId) {
+                    return;
+                }
+                const list = Array.isArray(res.data) ? res.data : [];
+                setAccessibleStores(list);
+                validateSelectedStore(list);
+                setStoresLoading(false);
+            })
+            .catch(() => {
+                if (cancelled || scopeAuthorized || storesRequestId.current !== currentStoresReq) {
+                    return;
+                }
+                setAccessibleStores([]);
+                validateSelectedStore([]);
+                setStoresLoading(false);
+            });
 
         api.get("/platform-admins/me/scope")
             .then((response) => {
@@ -340,6 +362,7 @@ export function AuthProvider({ children }) {
                 setScopeLoading(false);
 
                 if (scopeData.authorized === true) {
+                    scopeAuthorized = true;
                     const mappedStores = (scopeData.stores || []).map((s) => ({
                         id: s.id,
                         storeName: s.name,
@@ -348,17 +371,15 @@ export function AuthProvider({ children }) {
                     setAccessibleStores(mappedStores);
                     setStoresLoading(false);
                     validateSelectedStore(mappedStores);
-                } else {
-                    fetchAuthorizedStores();
                 }
             })
             .catch(() => {
+                void parallelStoresPromise;
                 if (cancelled || scopeRequestId.current !== currentScopeReq || readStoredUser()?.userId !== targetUserId) {
                     return;
                 }
                 setPlatformScope(null);
                 setScopeLoading(false);
-                fetchAuthorizedStores();
             });
 
         return () => { cancelled = true; };
