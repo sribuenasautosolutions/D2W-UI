@@ -646,7 +646,7 @@ function ManualStockReceipt() {
   /* ---- load purchases ---- */
   useEffect(() => {
     if (!storeId) { setPurchases([]); return; }
-    api.get("/vendor-purchases", { params: { storeId: Number(storeId) } })
+    api.get("/vendor-purchases", { params: { storeId: Number(storeId), summary: true } })
       .then((res) => setPurchases(Array.isArray(res.data) ? res.data : []))
       .catch(() => setPurchases([]));
   }, [storeId]);
@@ -1021,7 +1021,7 @@ function ManualStockReceipt() {
         });
       }
 
-      const listRes = await api.get("/vendor-purchases", { params: { storeId: Number(storeId) } });
+      const listRes = await api.get("/vendor-purchases", { params: { storeId: Number(storeId), summary: true } });
       setPurchases(Array.isArray(listRes.data) ? listRes.data : []);
 
       setMessage({ type: "success", text: response.data.message || "Bill saved successfully" });
@@ -1148,7 +1148,7 @@ function ManualStockReceipt() {
     setMessage(null);
     try {
       const response = await api.post(`/vendor-purchases/${receiptId}/open`);
-      const listRes = await api.get("/vendor-purchases", { params: { storeId: Number(storeId) } });
+      const listRes = await api.get("/vendor-purchases", { params: { storeId: Number(storeId), summary: true } });
       setPurchases(Array.isArray(listRes.data) ? listRes.data : []);
       setMessage({ type: "success", text: response.data.message });
       setSelectedBill(response.data);
@@ -1699,7 +1699,7 @@ function ManualStockReceipt() {
         onClose={() => setPaymentModalBill(null)}
         onSaved={async () => {
           if (!storeId) return;
-          const listRes = await api.get("/vendor-purchases", { params: { storeId: Number(storeId) } });
+          const listRes = await api.get("/vendor-purchases", { params: { storeId: Number(storeId), summary: true } });
           const nextList = Array.isArray(listRes.data) ? listRes.data : [];
           setPurchases(nextList);
           if (selectedBill?.receiptId && paymentModalBill?.receiptId === selectedBill.receiptId) {

@@ -184,8 +184,31 @@ export default function BillColumnMapperModal({
         const taxable = parseNum(bucket.taxableValue);
         const lineAmtWithTax = parseNum(bucket.lineAmountWithTax);
 
-        const d1 = safePct(parseNum(bucket.discountPercentage));
-        const d2 = safePct(parseNum(bucket.splDiscountPercentage));
+        let d1 = safePct(parseNum(bucket.discountPercentage));
+        let d2 = safePct(parseNum(bucket.splDiscountPercentage));
+        // Some tight PDFs merge Discount + Spl Disc into one cell (e.g. "51.70 3.00").
+        // Split cleanly into Disc % (first) and Spl Disc % (second) when both are valid %.
+        if (d1 === 0 && bucket.splDiscountPercentage) {
+          const tokens = String(bucket.splDiscountPercentage)
+            .trim()
+            .split(/[\s|]+/)
+            .map((t) => parseNum(t))
+            .filter((n) => n != null && n >= 0 && n < 100);
+          if (tokens.length >= 2) {
+            d1 = safePct(tokens[0]);
+            d2 = safePct(tokens[1]);
+          }
+        } else if (d2 === 0 && bucket.discountPercentage) {
+          const tokens = String(bucket.discountPercentage)
+            .trim()
+            .split(/[\s|]+/)
+            .map((t) => parseNum(t))
+            .filter((n) => n != null && n >= 0 && n < 100);
+          if (tokens.length >= 2 && tokens[1] < 50) {
+            d1 = safePct(tokens[0]);
+            d2 = safePct(tokens[1]);
+          }
+        }
         const d3 = safePct(parseNum(bucket.bulkDiscountPercentage));
         const factor = (1 - d1 / 100) * (1 - d2 / 100) * (1 - d3 / 100);
 
