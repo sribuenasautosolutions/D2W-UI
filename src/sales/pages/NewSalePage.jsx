@@ -754,11 +754,26 @@ export default function NewSalePage({ documentMode = "SALE" }) {
         item.batchAvailableQuantity ?? item.inventory?.quantity ?? 0,
       ),
       mrp: Number(item.inventory?.mrp || 0),
-      sellingPrice: Number(item.inventory?.sellingPrice || 0),
-      discountMode: "PERCENT",
-      discountPercentage: 0,
-      discountAmount: 0,
-      discountValue: 0,
+      sellingPrice:
+        item.unitPrice != null && Number(item.unitPrice) > 0
+          ? Number(item.unitPrice)
+          : Number(item.inventory?.sellingPrice || 0),
+      discountMode:
+        item.discountAmount != null && Number(item.discountAmount) > 0
+          ? "AMOUNT"
+          : "PERCENT",
+      discountPercentage:
+        item.discountAmount != null && Number(item.discountAmount) > 0
+          ? 0
+          : Number(item.discountPercentage || 0),
+      discountAmount:
+        item.discountAmount != null && Number(item.discountAmount) > 0
+          ? Number(item.discountAmount)
+          : 0,
+      discountValue:
+        item.discountAmount != null && Number(item.discountAmount) > 0
+          ? Number(item.discountAmount)
+          : Number(item.discountPercentage || 0),
       gstType: gstType === "NONE" ? "NONE" : gstType,
       gstPercentage:
         gstType === "NONE"
@@ -768,7 +783,7 @@ export default function NewSalePage({ documentMode = "SALE" }) {
       taxableAmount: 0,
       lineTotal: 0,
       bulkUploaded: true,
-      isManualPriceOverride: false,
+      isManualPriceOverride: item.unitPrice != null && Number(item.unitPrice) > 0,
     }));
 
     setItems((current) => {
@@ -1302,6 +1317,33 @@ const handleItemCreated = async (result, submitted) => {
       : item.sellingPrice;
   };
 
+  const handleColumnPriceModeChange = (nextMode) => {
+    if (nextMode === columnPriceMode) return;
+    setPriceText(null);
+    setItems((current) =>
+      current.map((item) => {
+        const currentSelling = Number(item.sellingPrice);
+        if (!(currentSelling > 0)) return item;
+        const factor = 1 + gstFactorOf(item);
+        // Keep the number shown in PRICE / UNIT and recalculate the pre-GST sellingPrice.
+        const shownValue =
+          columnPriceMode === "GST_INCLUSIVE"
+            ? roundTo2(currentSelling * factor)
+            : currentSelling;
+        const newSellingPrice =
+          nextMode === "GST_INCLUSIVE"
+            ? roundTo2(shownValue / factor)
+            : roundTo2(shownValue);
+        return {
+          ...item,
+          sellingPrice: newSellingPrice,
+          isManualPriceOverride: true,
+        };
+      }),
+    );
+    setColumnPriceMode(nextMode);
+  };
+
   const updateUnitPrice = (index, value) => {
     if (columnPriceMode !== "GST_INCLUSIVE") {
       updateItemField(index, "sellingPrice", value);
@@ -1785,14 +1827,18 @@ const handleItemCreated = async (result, submitted) => {
 
       sum.qty += qty;
       sum.mrp += Number(line?.mrp ?? item.mrp ?? 0) * qty;
-      sum.price += unit * qty;
+      const shownUnit =
+        columnPriceMode === "GST_INCLUSIVE"
+          ? roundTo2(unit * (1 + gstFactor))
+          : unit;
+      sum.price += shownUnit * qty;
       sum.discount += discountAmt;
       sum.taxable += rowTaxable;
       sum.total += rowTotal;
     });
 
     return sum;
-  }, [displayRows]);
+  }, [displayRows, columnPriceMode]);
 
   const roundOffValue = Number(calculation?.roundOff ?? 0);
 
@@ -3313,7 +3359,7 @@ const handleItemCreated = async (result, submitted) => {
                     <select
                       className="ns-th-select"
                       value={columnPriceMode}
-                      onChange={(event) => setColumnPriceMode(event.target.value)}
+                      onChange={(event) => handleColumnPriceModeChange(event.target.value)}
                       aria-label="Price tax mode"
                       style={{ marginTop: 4 }}
                     >

@@ -104,6 +104,16 @@ function computeRowAmounts(row, columnMode = "GST_INCLUSIVE") {
 
   const taxableAmount = taxableRate * acceptedQuantity;
   const gstAmount = gstPerUnit * acceptedQuantity;
+  const baseRate = Math.max(0, Number(row.sellingPrice || 0));
+  const combinedDiscPct = Math.min(99.99, Math.max(0, Number(row.discountPercentage || 0)));
+  const computedDiscAmt =
+    baseRate > 0 && acceptedQuantity > 0 && combinedDiscPct > 0
+      ? Number(((baseRate * acceptedQuantity * combinedDiscPct) / 100).toFixed(2))
+      : 0;
+  const discountAmount =
+    row.discountAmount !== "" && row.discountAmount != null
+      ? Math.max(0, Number(row.discountAmount) || 0)
+      : computedDiscAmt;
 
   return {
     acceptedQuantity,
@@ -111,7 +121,7 @@ function computeRowAmounts(row, columnMode = "GST_INCLUSIVE") {
     gstPerUnit,
     taxableAmount: Number(taxableAmount.toFixed(2)),
     gstAmount: Number(gstAmount.toFixed(2)),
-    discountAmount: 0,
+    discountAmount: Number(discountAmount.toFixed(2)),
     lineTotal: Number(lineTotal.toFixed(2)),
   };
 }
@@ -253,6 +263,7 @@ const ITEM_TABLE_COLUMNS = [
   { id: "mrp", label: "MRP", defaultWidth: 85, minWidth: 60, maxWidth: 200 },
   { id: "sellingPrice", label: "Rate", defaultWidth: 98, minWidth: 75, maxWidth: 200 },
   { id: "discountPercent", label: "Disc %", defaultWidth: 66, minWidth: 45, maxWidth: 150 },
+  { id: "discountAmount", label: "Disc (₹)", defaultWidth: 80, minWidth: 60, maxWidth: 160 },
   { id: "splDiscountPercent", label: "Spl Disc %", defaultWidth: 84, minWidth: 65, maxWidth: 150, extra: true },
   { id: "gstPercent", label: "GST", defaultWidth: 102, minWidth: 84, maxWidth: 170 },
   { id: "rackLocation", label: "Rack", defaultWidth: 70, minWidth: 50, maxWidth: 180 },
@@ -685,13 +696,28 @@ function ManualStockReceipt() {
           const nextCalcFields = row.autoCalcFields
             ? { ...row.autoCalcFields, [field]: false }
             : undefined;
-          return {
+          const nextRow = {
             ...row,
             [field]: value,
             priceSource: nextSource,
             autoCalcFields: nextCalcFields,
             importErrors: [],
           };
+          if (field === "discountPercentage" || field === "sellingPrice" || field === "quantity") {
+            nextRow.discountAmount = "";
+          } else if (field === "discountAmount") {
+            const qty = Math.max(0, Number(row.quantity || 0));
+            const rate = Math.max(0, Number(row.sellingPrice || 0));
+            const baseTotal = rate * qty;
+            if (value === "") {
+              nextRow.discountPercentage = "";
+            } else if (baseTotal > 0) {
+              const discAmt = Math.max(0, Number(value) || 0);
+              const pct = Math.min(99.99, Math.max(0, (discAmt / baseTotal) * 100));
+              nextRow.discountPercentage = String(Number(pct.toFixed(2)));
+            }
+          }
+          return nextRow;
         }),
         currentRowDefaults
       )
@@ -2108,6 +2134,17 @@ function ManualStockReceipt() {
                           />
                         </th>
                         )}
+                        {isColVisible("discountAmount") && (
+                        <th style={{ width: hasItemCustomWidths ? `${itemColWidths.discountAmount}px` : undefined }}>
+                          <span>Disc (₹)</span>
+                          <div
+                            className="vp-col-resizer"
+                            onMouseDown={(e) => startItemColResize("discountAmount", e)}
+                            onDoubleClick={() => resetItemCol("discountAmount")}
+                            title="Drag to resize, double-click to reset"
+                          />
+                        </th>
+                        )}
                         {isColVisible("splDiscountPercent") && (
                         <th style={{ width: hasItemCustomWidths ? `${itemColWidths.splDiscountPercent}px` : undefined }}>
                           <span>Spl Disc %</span>
@@ -2317,6 +2354,36 @@ function ManualStockReceipt() {
                               }
                               onWheel={(e) => e.currentTarget.blur()}
                               placeholder="0"
+                            />
+                          </td>
+                          )}
+
+                          {isColVisible("discountAmount") && (
+                          <td>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              className="vp-cell-input is-numeric"
+                              value={(() => {
+                                if (row.discountAmount !== "" && row.discountAmount != null) {
+                                  return row.discountAmount;
+                                }
+                                const qty = Math.max(0, Number(row.quantity || 0));
+                                const rate = Math.max(0, Number(row.sellingPrice || 0));
+                                const pct = Math.min(99.99, Math.max(0, Number(row.discountPercentage || 0)));
+                                const discAmt =
+                                  rate > 0 && qty > 0 && pct > 0
+                                    ? Number(((rate * qty * pct) / 100).toFixed(2))
+                                    : 0;
+                                return discAmt > 0 ? String(discAmt) : "";
+                              })()}
+                              onChange={(e) =>
+                                updatePriceRow(row.key, "discountAmount", e.target.value)
+                              }
+                              onWheel={(e) => e.currentTarget.blur()}
+                              placeholder="0.00"
+                              title="Discount amount (₹) — editing updates Disc %"
                             />
                           </td>
                           )}

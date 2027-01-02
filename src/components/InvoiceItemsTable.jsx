@@ -27,10 +27,9 @@ export default function InvoiceItemsTable({ items, totals, hasDiscount, settings
   const hasDiscountData = hasDiscount && (!hasItemsData || items.some((i) => hasPos(i.discountPct) || hasPos(i.discountAmount)));
   const withSub = (value, sub) => <><span>{value}</span><small className={style.sub}>({sub})</small></>;
 
-  // Printed under the item name, because these have no column of their own in this layout.
+  // Printed under the item name across all invoice themes (Part No always gets its own column).
   const details = (item) => [
-    bordered && show.partNo && hasText(item.partNo) && `Part No: ${dash(item.partNo)}`,
-    !bordered && show.brand && hasText(item.brand) && `Brand: ${dash(item.brand)}`,
+    show.brand && hasText(item.brand) && `Brand: ${dash(item.brand)}`,
     show.hsn && hasText(item.hsn) && `HSN: ${dash(item.hsn)}`,
     show.batch && item.batchNo && `Batch: ${item.batchNo}`,
   ].filter(Boolean);
@@ -54,8 +53,7 @@ export default function InvoiceItemsTable({ items, totals, hasDiscount, settings
         </>;
       },
     },
-    !bordered && show.partNo && hasPartNo && { key: "partNo", head: "Part No", className: "vy-partno-col", cell: (item) => dash(item.partNo) },
-    bordered && show.brand && hasBrand && { key: "brand", head: "Brand", cell: (item) => dash(item.brand) },
+    show.partNo && hasPartNo && { key: "partNo", head: "Part No", className: "vy-partno-col", cell: (item) => dash(item.partNo) },
     { key: "qty", head: "Qty", num: true, cell: (item) => (show.unit ? item.qty : item.qtyOnly), total: show.unit ? totals.qty : totals.qtyOnly },
     show.mrp && hasMrp && { key: "mrp", head: "MRP", num: true, cell: (item) => money(item.mrp) },
     show.rate && hasRate && { key: "rate", head: "Rate", num: true, cell: (item) => money(item.rate) },

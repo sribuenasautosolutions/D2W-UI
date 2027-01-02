@@ -20,6 +20,7 @@ const TARGET_FIELDS = [
   { value: "sgstPct", label: "SGST % (auto-adds to GST %)" },
   { value: "igstPct", label: "IGST % (auto-adds to GST %)" },
   { value: "taxableValue", label: "Taxable Value (calculates Purchase Price)" },
+  { value: "lineAmountWithTax", label: "Amount (With Tax → calculates Purchase Price)" },
   { value: "rackNumber", label: "Rack" },
 ];
 
@@ -181,34 +182,12 @@ export default function BillColumnMapperModal({
         const sellingNum = parseNum(bucket.sellingPrice) ?? 0;
         const ppDirect = parseNum(bucket.purchasePrice);
         const taxable = parseNum(bucket.taxableValue);
+        const lineAmtWithTax = parseNum(bucket.lineAmountWithTax);
 
         const d1 = safePct(parseNum(bucket.discountPercentage));
         const d2 = safePct(parseNum(bucket.splDiscountPercentage));
         const d3 = safePct(parseNum(bucket.bulkDiscountPercentage));
         const factor = (1 - d1 / 100) * (1 - d2 / 100) * (1 - d3 / 100);
-
-        let purchasePrice = null;
-        if (ppDirect != null && ppDirect > 0) {
-          purchasePrice = Number(ppDirect.toFixed(2));
-        } else if (taxable != null && taxable > 0 && qty > 0) {
-          const perUnitTaxable = taxable / qty;
-          // Some vendors (e.g. Essarr Automotives) print Rate * Qty BEFORE discount
-          // in a column titled "Taxable Amount". Detect that and apply Disc % / Spl Disc %.
-          const matchesPreDiscountRate =
-            factor < 1 && sellingNum > 0 && Math.abs(perUnitTaxable - sellingNum) <= 0.5;
-          const matchesPreDiscountMrp =
-            factor < 1 && mrpNum > 0 && Math.abs(perUnitTaxable - mrpNum) <= 0.5;
-          purchasePrice = Number(
-            (matchesPreDiscountRate || matchesPreDiscountMrp
-              ? perUnitTaxable * factor
-              : perUnitTaxable
-            ).toFixed(2)
-          );
-        } else if (sellingNum > 0) {
-          purchasePrice = Number((sellingNum * factor).toFixed(2));
-        } else if (mrpNum > 0) {
-          purchasePrice = Number((mrpNum * factor).toFixed(2));
-        }
 
         const cgstPct = parseTaxSlab(bucket.cgstPct);
         const sgstPct = parseTaxSlab(bucket.sgstPct);
@@ -239,6 +218,31 @@ export default function BillColumnMapperModal({
             : directGstSum > 0 && directGstSum <= 100
               ? directGstSum
               : 18;
+
+        let purchasePrice = null;
+        if (ppDirect != null && ppDirect > 0) {
+          purchasePrice = Number(ppDirect.toFixed(2));
+        } else if (lineAmtWithTax != null && lineAmtWithTax > 0 && qty > 0) {
+          purchasePrice = Number(((lineAmtWithTax / (1 + gstPercentage / 100)) / qty).toFixed(2));
+        } else if (taxable != null && taxable > 0 && qty > 0) {
+          const perUnitTaxable = taxable / qty;
+          // Some vendors (e.g. Essarr Automotives) print Rate * Qty BEFORE discount
+          // in a column titled "Taxable Amount". Detect that and apply Disc % / Spl Disc %.
+          const matchesPreDiscountRate =
+            factor < 1 && sellingNum > 0 && Math.abs(perUnitTaxable - sellingNum) <= 0.5;
+          const matchesPreDiscountMrp =
+            factor < 1 && mrpNum > 0 && Math.abs(perUnitTaxable - mrpNum) <= 0.5;
+          purchasePrice = Number(
+            (matchesPreDiscountRate || matchesPreDiscountMrp
+              ? perUnitTaxable * factor
+              : perUnitTaxable
+            ).toFixed(2)
+          );
+        } else if (sellingNum > 0) {
+          purchasePrice = Number((sellingNum * factor).toFixed(2));
+        } else if (mrpNum > 0) {
+          purchasePrice = Number((mrpNum * factor).toFixed(2));
+        }
 
         builtRows.push({
           rowNumber: rowNum++,
@@ -280,7 +284,9 @@ export default function BillColumnMapperModal({
         fileName: preview.fileName,
         providerUsed: "COLUMN MAPPING",
         priceMode:
-          mappedValues.includes("taxableValue") || mappedValues.includes("sellingPrice")
+          mappedValues.includes("taxableValue") ||
+          mappedValues.includes("lineAmountWithTax") ||
+          mappedValues.includes("sellingPrice")
             ? "GST_EXCLUSIVE"
             : "GST_INCLUSIVE",
         matchedVendorId: selectedVendorId ? Number(selectedVendorId) : preview.matchedVendorId,

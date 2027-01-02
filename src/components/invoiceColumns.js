@@ -51,8 +51,8 @@ const WIDTHS = {
     noDiscount: { slNo: 5, item: 28, partNo: 11, qty: 6, mrp: 10, rate: 10, taxable: 10, gst: 10, amount: 10 },
   },
   bordered: {
-    discount: { slNo: 4, item: 23, brand: 13, qty: 5, mrp: 8, rate: 8, discount: 10, taxable: 8, gst: 9, amount: 12 },
-    noDiscount: { slNo: 5, item: 30, brand: 11, qty: 6, mrp: 10, rate: 10, taxable: 10, gst: 8, amount: 10 },
+    discount: { slNo: 4, item: 23, partNo: 13, qty: 5, mrp: 8, rate: 8, discount: 10, taxable: 8, gst: 9, amount: 12 },
+    noDiscount: { slNo: 5, item: 30, partNo: 11, qty: 6, mrp: 10, rate: 10, taxable: 10, gst: 8, amount: 10 },
   },
 };
 
