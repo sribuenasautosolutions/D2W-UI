@@ -1,7 +1,7 @@
 import { billStatusTone, displayBillStatus } from "../../../utils/vendorBillStatus";
 import { formatDate, formatDateTime } from "../../../utils/formatDate";
 import { useEffect, useRef } from "react";
-import { ArrowLeft, PackageCheck, Pencil, Printer } from "lucide-react";
+import { ArrowLeft, PackageCheck, Pencil, Printer, Wallet } from "lucide-react";
 import { useInvoiceTheme, usePrintSettings, SaleDocumentSheet } from "../../../components/InvoiceThemeSwitch";
 import { costText, hasCost } from "../../../utils/purchaseCost";
 import { printDisplayedInvoice } from "../../../pos/utils/printInvoice";
@@ -145,6 +145,7 @@ export default function VendorPurchaseInvoiceView({
   onBack,
   onEdit,
   onOpenDraft,
+  onManagePayments,
   saving,
 }) {
   // Theme is read solely from Settings (no theme switcher in this view)
@@ -201,6 +202,11 @@ export default function VendorPurchaseInvoiceView({
           </div>
         </div>
         <div style={S.headerActions}>
+          {onManagePayments && bill.status !== "DRAFT" && (
+            <button type="button" style={S.plainAction} onClick={() => onManagePayments(bill)}>
+              <Wallet size={14} /> {Number(bill.balanceDue || 0) > 0 ? "Record Payment" : "Payments"}
+            </button>
+          )}
           <button type="button" style={S.plainAction} onClick={onEdit}>
             <Pencil size={14} /> Edit
           </button>

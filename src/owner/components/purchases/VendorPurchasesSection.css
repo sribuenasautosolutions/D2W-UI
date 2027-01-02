@@ -392,31 +392,163 @@
   border-color: var(--c-text-faint);
 }
 
-/* ---------- Auto-calculate toggle ---------- */
-.vp-autocalc-toggle {
+/* ---------- Batch Auto-calculate button ---------- */
+.vp-autocalc-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #0b5cad;
+  border-radius: 7px;
+  background: #eff6ff;
+  color: #0b5cad;
   font-size: 12.5px;
-  font-weight: 500;
-  color: var(--c-text, #1f2937);
+  font-weight: 600;
   cursor: pointer;
-  user-select: none;
-  padding: 4px 8px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.vp-autocalc-btn:hover {
+  background: #0b5cad;
+  color: #ffffff;
+}
+
+/* Highlight cells filled by Auto-calculate until the user edits them */
+@keyframes vp-autocalc-flash {
+  0% { background: #bbf7d0; }
+  100% { background: #ecfdf5; }
+}
+
+.vp-items-table tbody td.vp-cell-autocalc {
+  background: #ecfdf5 !important;
+  box-shadow: inset 0 0 0 1px #6ee7b7;
+  animation: vp-autocalc-flash 0.9s ease-out;
+}
+
+.vp-items-table tbody td.vp-cell-autocalc input {
+  color: #065f46;
+  font-weight: 600;
+}
+
+.vp-status--partially_paid {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.vp-pay-row-btn {
+  height: 26px;
+  padding: 0 10px;
   border-radius: 6px;
-  transition: background 0.15s ease;
-}
-
-.vp-autocalc-toggle:hover {
-  background: var(--c-border-soft, #f3f4f6);
-}
-
-.vp-autocalc-toggle input[type="checkbox"] {
-  width: 15px;
-  height: 15px;
-  accent-color: #0b5cad;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 600;
   cursor: pointer;
-  margin: 0;
+}
+
+.vp-pay-row-btn:hover {
+  background: #f1f5f9;
+}
+
+.vp-pay-row-btn.is-due {
+  border-color: #0b5cad;
+  background: #eff6ff;
+  color: #0b5cad;
+}
+
+.vp-pay-row-btn.is-due:hover {
+  background: #0b5cad;
+  color: #ffffff;
+}
+
+.vp-upload-bill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1.5px solid #0b5cad;
+  background: #ffffff;
+  color: #0b5cad;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.vp-upload-bill-btn:hover {
+  background: #eff6ff;
+  box-shadow: 0 2px 8px rgba(11, 92, 173, 0.12);
+}
+
+/* ---------- Unified GST pill group ---------- */
+.vp-gst-group {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.vp-gst-group:focus-within {
+  border-color: #0b5cad;
+  box-shadow: 0 0 0 2px rgba(11, 92, 173, 0.12);
+}
+
+.vp-gst-group-label {
+  padding: 0 8px 0 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.02em;
+  border-right: 1px solid #e2e8f0;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  background: #f8fafc;
+}
+
+.vp-gst-group-select {
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0 6px 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0f172a;
+  cursor: pointer;
+  border-right: 1px solid #e2e8f0;
+}
+
+.vp-gst-group-rate {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 8px 0 6px;
+  gap: 2px;
+}
+
+.vp-gst-group-rate input {
+  width: 34px;
+  border: none;
+  outline: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: right;
+  color: #0f172a;
+  background: transparent;
+}
+
+.vp-gst-group-rate span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
 }
 
 /* ---------- Three-dots Columns popover ---------- */
@@ -714,6 +846,46 @@
   color: var(--c-text-soft) !important;
 }
 /* ---------- Cell inputs (borderless until hover/focus) ---------- */
+.vp-gst-cell {
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+.vp-gst-cell-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+
+.vp-gst-cell-val {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.vp-gst-input {
+  width: 42px !important;
+  padding: 2px 2px !important;
+  font-weight: 700 !important;
+  text-align: right !important;
+}
+
+.vp-gst-pct-sign {
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.vp-gst-sub {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
 .vp-cell-input {
   width: 100%;
   height: 34px;

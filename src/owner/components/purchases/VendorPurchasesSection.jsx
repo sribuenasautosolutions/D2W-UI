@@ -2,15 +2,17 @@ import { displayBillStatus } from "../../../utils/vendorBillStatus";
 import { formatDate } from "../../../utils/formatDate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowLeft, CirclePlus, Download, Filter, Lock,
-  MoreHorizontal, MoreVertical, PackageCheck, ReceiptText, RotateCcw, Search, Trash2, Upload, X,
+  AlertTriangle, ArrowLeft, Calculator, CirclePlus, Download, Filter, Lock,
+  MoreHorizontal, MoreVertical, PackageCheck, ReceiptText, RotateCcw, ScanLine, Search, Trash2, Upload, X,
 } from "lucide-react";
 import api from "../../../services/api";
 import { useAuth } from "../../../auth/AuthContext";
 import { getActiveStoresCached } from "../../../services/storeService";
 import { hasCost } from "../../../utils/purchaseCost";
 import VendorBillBulkUploader from "./VendorBillBulkUploader";
+import UploadBillModal from "./UploadBillModal";
 import VendorPurchaseInvoiceView from "./VendorPurchaseInvoiceView";
+import VendorBillPaymentModal from "./VendorBillPaymentModal";
 import VendorModal from "./VendorModal";
 import { VENDOR_PHONE_ERROR, cleanVendorPhone, isValidVendorPhone } from "../../../utils/vendorPhone";
 import "./VendorPurchasesSection.css";
@@ -135,12 +137,20 @@ function getEffectiveDiscountFactor(row, billBulkPct = 0) {
   return (1 - d1 / 100) * (1 - d2 / 100) * (1 - d3 / 100);
 }
 
+/* The purchase price after the bill's bulk discount, in paise like the saved price. */
+function withBulkDiscount(row, billBulkPct = 0) {
+  const bulk = Math.min(99.99, Math.max(0, Number(billBulkPct) || 0));
+  const price = Number(row.purchasePrice);
+  if (row.purchasePrice === "" || !(price > 0) || bulk === 0) return row;
+  return { ...row, purchasePrice: Math.max(0.01, Math.round((price * (1 - bulk / 100) + 1e-9) * 100) / 100) };
+}
+
 function getCombinedDiscountPercentage(row, billBulkPct = 0) {
   const factor = getEffectiveDiscountFactor(row, billBulkPct);
   return Number(((1 - factor) * 100).toFixed(2));
 }
 
-function calculatePricesFromSource(row, source, sourceValue) {
+function calculatePricesFromSource(row, source, sourceValue, priceMode = "GST_EXCLUSIVE") {
   const sourcePrice = Number(sourceValue);
 
   const gst = Math.min(
@@ -155,6 +165,9 @@ function calculatePricesFromSource(row, source, sourceValue) {
   }
 
   const discountFactor = getEffectiveDiscountFactor(row);
+  const existingMrp = Number(row.mrp);
+  const hasExistingMrp = Number.isFinite(existingMrp) && existingMrp > 0;
+  const isExclusive = priceMode === "GST_EXCLUSIVE";
 
   let mrp;
   let sellingPrice;
@@ -162,16 +175,25 @@ function calculatePricesFromSource(row, source, sourceValue) {
 
   if (source === "SELLING_PRICE") {
     sellingPrice = sourcePrice;
-    mrp = Number((sourcePrice * gstFactor).toFixed(2));
-    purchasePrice = mrp * discountFactor;
+    mrp = hasExistingMrp ? existingMrp : Number((sourcePrice * gstFactor).toFixed(2));
+    purchasePrice = isExclusive
+      ? Number((sourcePrice * discountFactor).toFixed(2))
+      : Number((mrp * discountFactor).toFixed(2));
   } else if (source === "MRP") {
     mrp = sourcePrice;
     sellingPrice = sourcePrice / gstFactor;
-    purchasePrice = mrp * discountFactor;
+    purchasePrice = isExclusive
+      ? Number((sellingPrice * discountFactor).toFixed(2))
+      : Number((mrp * discountFactor).toFixed(2));
   } else if (source === "PURCHASE_PRICE") {
     purchasePrice = sourcePrice;
-    mrp = Number((sourcePrice / discountFactor).toFixed(2));
-    sellingPrice = mrp / gstFactor;
+    if (isExclusive) {
+      sellingPrice = Number((sourcePrice / discountFactor).toFixed(2));
+      mrp = hasExistingMrp ? existingMrp : Number((sellingPrice * gstFactor).toFixed(2));
+    } else {
+      mrp = Number((sourcePrice / discountFactor).toFixed(2));
+      sellingPrice = mrp / gstFactor;
+    }
   } else {
     return null;
   }
@@ -187,7 +209,6 @@ function isCompleteRow(row) {
   return Boolean(
     row.partNumber.trim()
     && row.itemName.trim()
-    && row.brandName.trim()
     && Number(row.quantity) > 0
     && Number(row.damagedQuantity || 0) + Number(row.rejectedQuantity || 0) < Number(row.quantity)
     && (row.purchasePrice === "" || Number(row.purchasePrice) > 0)
@@ -230,10 +251,10 @@ const ITEM_TABLE_COLUMNS = [
   { id: "quantity", label: "Qty", defaultWidth: 60, minWidth: 45, maxWidth: 150 },
   { id: "purchasePrice", label: "Purchase Price", defaultWidth: 130, minWidth: 105, maxWidth: 300 },
   { id: "mrp", label: "MRP", defaultWidth: 85, minWidth: 60, maxWidth: 200 },
-  { id: "sellingPrice", label: "Selling Price", defaultWidth: 98, minWidth: 75, maxWidth: 200 },
+  { id: "sellingPrice", label: "Rate", defaultWidth: 98, minWidth: 75, maxWidth: 200 },
   { id: "discountPercent", label: "Disc %", defaultWidth: 66, minWidth: 45, maxWidth: 150 },
   { id: "splDiscountPercent", label: "Spl Disc %", defaultWidth: 84, minWidth: 65, maxWidth: 150, extra: true },
-  { id: "gstPercent", label: "GST %", defaultWidth: 64, minWidth: 45, maxWidth: 150 },
+  { id: "gstPercent", label: "GST", defaultWidth: 102, minWidth: 84, maxWidth: 170 },
   { id: "rackLocation", label: "Rack", defaultWidth: 70, minWidth: 50, maxWidth: 180 },
   { id: "amount", label: "Amount", defaultWidth: 100, minWidth: 70, maxWidth: 250, locked: true },
   { id: "action", label: "", defaultWidth: 36, minWidth: 36, maxWidth: 60, resizable: false, locked: true },
@@ -448,7 +469,6 @@ function ManualStockReceipt() {
   const [gstPercentage, setGstPercentage] = useState("18");
   const [columnPriceMode, setColumnPriceMode] = useState("GST_INCLUSIVE");
   const [bulkDiscountPct, setBulkDiscountPct] = useState("");
-  const [autoCalculate, setAutoCalculate] = useState(true);
   const [colsMenuOpen, setColsMenuOpen] = useState(false);
   const colsMenuRef = useRef(null);
 
@@ -537,6 +557,8 @@ function ManualStockReceipt() {
   const [sortMode, setSortMode] = useState("NEWEST");
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [selectedBill, setSelectedBill] = useState(null);
+  const [paymentModalBill, setPaymentModalBill] = useState(null);
+  const [uploadBillModalOpen, setUploadBillModalOpen] = useState(false);
   const [editingBillId, setEditingBillId] = useState(null);
   const [editReason, setEditReason] = useState("");
   const [vendorId, setVendorId] = useState("");
@@ -545,6 +567,7 @@ function ManualStockReceipt() {
   const [dueDate, setDueDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentStatus, setPaymentStatus] = useState("PAID");
   const [paymentMethod, setPaymentMethod] = useState("CASH");
+  const [paidAmountInput, setPaidAmountInput] = useState("");
 
   const [vendorModalOpen, setVendorModalOpen] = useState(false);
   const [vendorSaving, setVendorSaving] = useState(false);
@@ -649,77 +672,91 @@ function ManualStockReceipt() {
      - Editing Discount% or GST% recalculates from the tracked source.
      ------------------------------------------------------ */
   const updatePriceRow = (key, field, value) => {
-    const sourceByField = {
-      mrp: "MRP",
-      sellingPrice: "SELLING_PRICE",
-      purchasePrice: "PURCHASE_PRICE",
-    };
-    const fieldBySource = {
-      MRP: "mrp",
-      SELLING_PRICE: "sellingPrice",
-      PURCHASE_PRICE: "purchasePrice",
-    };
-
     setRows((current) =>
       withTrailingEmptyRow(
         current.map((row) => {
           if (row.key !== key) return row;
-
-          // ----- When Auto-calculate is OFF, only update the typed field -----
-          if (!autoCalculate) {
-            return { ...row, [field]: value, priceSource: "MANUAL", importErrors: [] };
-          }
-
-          // ----- Typing into MRP / Selling / Purchase -----
-          if (sourceByField[field]) {
-            const source = sourceByField[field];
-            const canCalculate = isPriceGroupEmpty(row) || row.priceSource === source;
-
-            if (!canCalculate) {
-              // user is manually editing one field — only update it
-              return { ...row, [field]: value, priceSource: "MANUAL" };
-            }
-
-            if (value === "") {
-              return {
-                ...row,
-                mrp: "",
-                sellingPrice: "",
-                ...(source === "PURCHASE_PRICE" ? { purchasePrice: "" } : {}),
-                priceSource: source,
-              };
-            }
-
-            const calculated = calculatePricesFromSource(row, source, value, columnPriceMode);
-            return calculated
-              ? { ...row, ...calculated, [field]: value, priceSource: source, importErrors: [] }
-              : { ...row, [field]: value, priceSource: source, importErrors: [] };
-          }
-
-          // ----- Typing into Discount%, Spl Disc%, Bulk Disc%, or GST% recalculates from source -----
-          if (
-            field === "discountPercentage"
-            || field === "splDiscountPercentage"
-            || field === "bulkDiscountPercentage"
-            || field === "gstPercentage"
-          ) {
-            const nextRow = { ...row, [field]: value };
-            const sourceField = fieldBySource[row.priceSource];
-            if (!sourceField) return nextRow;
-            const calculated = calculatePricesFromSource(
-              nextRow,
-              row.priceSource,
-              nextRow[sourceField],
-              columnPriceMode
-            );
-            return calculated ? { ...nextRow, ...calculated } : nextRow;
-          }
-
-          return row;
+          const sourceByField = {
+            mrp: "MRP",
+            sellingPrice: "SELLING_PRICE",
+            purchasePrice: "PURCHASE_PRICE",
+          };
+          const nextSource = sourceByField[field] || row.priceSource;
+          const nextCalcFields = row.autoCalcFields
+            ? { ...row.autoCalcFields, [field]: false }
+            : undefined;
+          return {
+            ...row,
+            [field]: value,
+            priceSource: nextSource,
+            autoCalcFields: nextCalcFields,
+            importErrors: [],
+          };
         }),
         currentRowDefaults
       )
     );
+  };
+
+  /* ---- Batch Auto-calculate: calculates all rows at once from whichever price is entered ---- */
+  const autoCalculateAllRows = () => {
+    let calculatedCount = 0;
+    setRows((current) =>
+      current.map((row) => {
+        if (isEmptyRow(row)) return row;
+        const fieldBySource = {
+          SELLING_PRICE: "sellingPrice",
+          MRP: "mrp",
+          PURCHASE_PRICE: "purchasePrice",
+        };
+        const isPos = (v) => v !== "" && Number(v) > 0;
+        let source = null;
+        if (row.priceSource && fieldBySource[row.priceSource] && isPos(row[fieldBySource[row.priceSource]])) {
+          source = row.priceSource;
+        } else if (isPos(row.sellingPrice)) {
+          source = "SELLING_PRICE";
+        } else if (isPos(row.mrp)) {
+          source = "MRP";
+        } else if (isPos(row.purchasePrice)) {
+          source = "PURCHASE_PRICE";
+        }
+        if (!source) return row;
+
+        const sourceField = fieldBySource[source];
+        const sourceValue = row[sourceField];
+        const effectiveRow = row.gstPercentage === "" ? { ...row, gstPercentage } : row;
+        const calculated = calculatePricesFromSource(effectiveRow, source, sourceValue, columnPriceMode);
+        if (!calculated) return row;
+        calculatedCount += 1;
+        const autoCalcFields = {
+          purchasePrice:
+            sourceField !== "purchasePrice" &&
+            calculated.purchasePrice !== undefined &&
+            String(row.purchasePrice ?? "") !== String(calculated.purchasePrice),
+          mrp:
+            sourceField !== "mrp" &&
+            calculated.mrp !== undefined &&
+            String(row.mrp ?? "") !== String(calculated.mrp),
+          sellingPrice:
+            sourceField !== "sellingPrice" &&
+            calculated.sellingPrice !== undefined &&
+            String(row.sellingPrice ?? "") !== String(calculated.sellingPrice),
+        };
+        return {
+          ...effectiveRow,
+          ...calculated,
+          [sourceField]: sourceValue,
+          priceSource: source,
+          autoCalcFields,
+          importErrors: [],
+        };
+      })
+    );
+    if (calculatedCount > 0) {
+      setMessage({ type: "success", text: `Auto-calculated prices for ${calculatedCount} row${calculatedCount === 1 ? "" : "s"}. Highlighted cells were filled automatically.` });
+    } else {
+      setMessage({ type: "error", text: "Enter at least one price (Rate, MRP, or Purchase Price) on a row first." });
+    }
   };
 
   /* ---- when the column price mode changes, recalc all rows that have a source ---- */
@@ -826,7 +863,7 @@ function ManualStockReceipt() {
   };
 
   /* ---- validation ---- */
-  const validate = () => {
+  const validate = (purchaseStatus) => {
     if (!storeId) return "Select a store";
     if (!vendorId) return "Select a vendor";
     if (!invoiceNumber.trim()) return "Vendor invoice number is required";
@@ -834,6 +871,18 @@ function ManualStockReceipt() {
     if (!dueDate) return "Due date is required";
     if (editingBillId && !editReason.trim()) return "Reason for editing is required";
     if (paymentStatus === "PAID" && !paymentMethod) return "Select the payment method";
+    if (paymentStatus === "PAID" && paidAmountInput !== "") {
+      const enteredPaid = Number(paidAmountInput);
+      if (!Number.isFinite(enteredPaid) || enteredPaid < 0) {
+        return "Paid Amount cannot be negative";
+      }
+      if (purchaseSummary.totalAmount > 0 && enteredPaid > purchaseSummary.totalAmount) {
+        return "Paid Amount cannot be greater than the Grand Total";
+      }
+      if (purchaseStatus === "DRAFT" && enteredPaid > 0 && enteredPaid < purchaseSummary.totalAmount) {
+        return "A draft cannot record a part payment. Clear the Paid Amount, or receive the stock first.";
+      }
+    }
 
     const receiptRows = rows.filter((row) => !isEmptyRow(row));
     if (!receiptRows.length) return "Enter at least one stock row";
@@ -844,8 +893,6 @@ function ManualStockReceipt() {
       if (row.importErrors?.length) return `${label}: ${row.importErrors.join("; ")}`;
       if (!row.partNumber.trim()) return `${label}: Part Number is required`;
       if (!row.itemName.trim()) return `${label}: Item Name is required`;
-      if (!row.brandName.trim()) return `${label}: Brand is required`;
-      if (row.importStatus === "NEW" && !row.hsnCode.trim()) return `${label}: HSN is required for new imported items`;
       if (!Number.isSafeInteger(Number(row.quantity)) || Number(row.quantity) <= 0) return `${label}: Quantity must be a positive whole number`;
       const unavailable = Number(row.damagedQuantity || 0) + Number(row.rejectedQuantity || 0);
       if (unavailable >= Number(row.quantity)) return `${label}: accepted quantity must be greater than zero`;
@@ -857,33 +904,47 @@ function ManualStockReceipt() {
       const mrpVal = row.mrp === "" ? 0 : Number(row.mrp);
       const sellingVal = row.sellingPrice === "" ? 0 : Number(row.sellingPrice);
       if (mrpVal < 0) return `${label}: MRP cannot be negative`;
-      if (sellingVal < 0) return `${label}: Selling Price cannot be negative`;
-      if (mrpVal > 0 && sellingVal > 0 && sellingVal > mrpVal) return `${label}: Selling Price cannot be greater than MRP`;
+      if (sellingVal < 0) return `${label}: Rate cannot be negative`;
+      if (mrpVal > 0 && sellingVal > 0 && sellingVal > mrpVal) return `${label}: Rate cannot be greater than MRP`;
     }
     return "";
   };
 
   /* ---- save ---- */
   const savePurchase = async (purchaseStatus) => {
-    const error = validate();
+    const error = validate(purchaseStatus);
     if (error) { setMessage({ type: "error", text: error }); return; }
 
     setSaving(true);
     setMessage(null);
     try {
+      const enteredPaid = paidAmountInput === "" ? null : Number(paidAmountInput);
+      const isPartialPayment =
+        purchaseStatus !== "DRAFT"
+        && paymentStatus === "PAID"
+        && enteredPaid !== null
+        && enteredPaid > 0
+        && purchaseSummary.totalAmount > 0
+        && enteredPaid < purchaseSummary.totalAmount;
+      const effectiveStatus =
+        paymentStatus === "PAID" && enteredPaid === 0 ? "UNPAID"
+          : isPartialPayment ? "UNPAID"
+            : paymentStatus;
+
       const payload = {
         storeId: Number(storeId),
         vendorId: Number(vendorId),
         vendorInvoiceNumber: invoiceNumber.trim(),
         invoiceDate,
         dueDate,
-        paymentStatus,
-        paymentMethod: paymentStatus === "PAID" ? paymentMethod : null,
+        paymentStatus: effectiveStatus,
+        paymentMethod: effectiveStatus === "PAID" || isPartialPayment ? paymentMethod : null,
         editReason: editingBillId ? editReason.trim() : null,
         status: editingBillId ? (selectedBill?.status || purchaseStatus) : purchaseStatus,
         gstMode,
         priceMode: columnPriceMode,
-        items: rows.filter((row) => !isEmptyRow(row)).map((row) => {
+        items: rows.filter((row) => !isEmptyRow(row)).map((enteredRow) => {
+          const row = withBulkDiscount(enteredRow, bulkDiscountPct);
           const amounts = computeRowAmounts(row, columnPriceMode);
           return {
             itemId: row.itemId,
@@ -923,6 +984,17 @@ function ManualStockReceipt() {
         ? await api.put(`/vendor-purchases/${editingBillId}`, payload)
         : await api.post("/vendor-purchases", payload);
 
+      const savedReceiptId = response.data?.receiptId;
+      if (isPartialPayment && savedReceiptId) {
+        await api.post(`/vendor-purchases/${savedReceiptId}/payments`, {
+          amount: enteredPaid,
+          paymentMethod: paymentMethod || "CASH",
+          paymentDate: invoiceDate || new Date().toISOString().slice(0, 10),
+          remarks: "Initial payment recorded with bill",
+          paidBy: user?.name || user?.username || undefined,
+        });
+      }
+
       const listRes = await api.get("/vendor-purchases", { params: { storeId: Number(storeId) } });
       setPurchases(Array.isArray(listRes.data) ? listRes.data : []);
 
@@ -931,6 +1003,7 @@ function ManualStockReceipt() {
       setRows([emptyRow()]);
       setInvoiceNumber("");
       setBulkDiscountPct("");
+      setPaidAmountInput("");
       setInvoiceDate(new Date().toISOString().slice(0, 10));
       setDueDate(new Date().toISOString().slice(0, 10));
       setEditReason("");
@@ -1012,6 +1085,13 @@ function ManualStockReceipt() {
   const handleVendorChange = (value) => {
     if (value === "__add_vendor__") { openVendorModal(); return; }
     setVendorId(value);
+    const chosenVendor = vendors.find((v) => String(v.id) === String(value));
+    const chosenStore = stores.find((s) => String(s.id) === String(storeId));
+    const vGst = String(chosenVendor?.gstNumber || "").trim();
+    const sGst = String(chosenStore?.gstno || chosenStore?.gstNumber || "").trim();
+    if (/^\d{2}/.test(vGst) && /^\d{2}/.test(sGst)) {
+      setGstMode(vGst.slice(0, 2) === sGst.slice(0, 2) ? "CGST_SGST" : "IGST");
+    }
   };
 
   /* ---- bill actions ---- */
@@ -1020,6 +1100,8 @@ function ManualStockReceipt() {
     setSelectedBill(null);
     setVendorId("");
     setInvoiceNumber("");
+    setBulkDiscountPct("");
+    setPaidAmountInput("");
     const today = new Date().toISOString().slice(0, 10);
     setInvoiceDate(today);
     setDueDate(today);
@@ -1069,6 +1151,9 @@ function ManualStockReceipt() {
   const beginEdit = () => {
     if (!selectedBill) return;
     setEditingBillId(selectedBill.receiptId);
+    // The saved purchase prices already include any bulk discount.
+    setBulkDiscountPct("");
+    setPaidAmountInput("");
     setVendorId(String(selectedBill.vendorId));
     setInvoiceNumber(selectedBill.vendorInvoiceNumber || "");
     setInvoiceDate(selectedBill.invoiceDate || "");
@@ -1156,7 +1241,8 @@ function ManualStockReceipt() {
         sellingPrice: imported.sellingPrice == null ? "" : String(imported.sellingPrice),
         priceSource: imported.priceSource || "MANUAL",
         discountPercentage: imported.discountPercentage == null ? "0" : String(imported.discountPercentage),
-        gstPercentage: String(imported.gstPercentage ?? 18),
+        splDiscountPercentage: imported.splDiscountPercentage == null ? "" : String(imported.splDiscountPercentage),
+        gstPercentage: imported.gstPercentage == null ? String(gstPercentage || "18") : String(imported.gstPercentage),
         rackNumber: imported.rackNumber || "",
         importStatus: imported.errors?.length ? "ERROR" : "NEW",
         importErrors: imported.errors || [],
@@ -1165,21 +1251,32 @@ function ManualStockReceipt() {
 
       setEditingBillId(null);
       setSelectedBill(null);
-      setVendorId("");
-      setInvoiceNumber("");
+      setVendorId(uploadResult?.matchedVendorId ? String(uploadResult.matchedVendorId) : "");
+      setInvoiceNumber(uploadResult?.invoiceNumber || "");
       const today = new Date().toISOString().slice(0, 10);
-      setInvoiceDate(today);
-      setDueDate(today);
+      const parsedDate = uploadResult?.invoiceDate ? String(uploadResult.invoiceDate).slice(0, 10) : today;
+      setInvoiceDate(parsedDate);
+      setDueDate(parsedDate);
+      if (uploadResult?.priceMode === "GST_EXCLUSIVE" || uploadResult?.priceMode === "GST_INCLUSIVE") {
+        setColumnPriceMode(uploadResult.priceMode);
+      }
+      if (uploadResult?.gstMode === "IGST" || uploadResult?.gstMode === "CGST_SGST") {
+        setGstMode(uploadResult.gstMode);
+      }
+      setBulkDiscountPct(
+        Number(uploadResult?.bulkDiscountPct) > 0 ? String(uploadResult.bulkDiscountPct) : ""
+      );
+      setPaidAmountInput("");
       setPaymentStatus("UNPAID");
       setPaymentMethod("CASH");
       setEditReason("");
-      setGstMode("CGST_SGST");
-      setGstPercentage("18");
-      setColumnPriceMode("GST_INCLUSIVE");
+      if (preparedRows.some((r) => Number(r.splDiscountPercentage || 0) > 0)) {
+        setVisibleCols((prev) => ({ ...prev, splDiscountPercent: true }));
+      }
       setRows(
         preparedRows.length
-          ? [...preparedRows, { ...emptyRow(), gstPercentage: "18" }]
-          : [{ ...emptyRow(), gstPercentage: "18" }]
+          ? [...preparedRows, { ...emptyRow(), gstPercentage: String(gstPercentage || "18") }]
+          : [{ ...emptyRow(), gstPercentage: String(gstPercentage || "18") }]
       );
       setImportPreview({
         fileName: uploadResult.fileName,
@@ -1187,7 +1284,18 @@ function ManualStockReceipt() {
         invalidRows: uploadResult.invalidRows,
         existingCount: 0,
         newCount: importedRows.length,
+        providerUsed: uploadResult.providerUsed || null,
+        warnings: Array.isArray(uploadResult.warnings) ? uploadResult.warnings : [],
       });
+      if (uploadResult?.providerUsed) {
+        const warnCount = Array.isArray(uploadResult.warnings) ? uploadResult.warnings.length : 0;
+        setMessage({
+          type: warnCount > 0 ? "error" : "success",
+          text: warnCount > 0
+            ? `${uploadResult.providerUsed} read ${importedRows.length} row(s). ${uploadResult.warnings[0]}`
+            : `${uploadResult.providerUsed} read ${importedRows.length} row(s) from ${uploadResult.fileName}. Please review before saving.`,
+        });
+      }
       setScreen("editor");
     } catch (error) {
       setMessage({
@@ -1212,10 +1320,13 @@ function ManualStockReceipt() {
     let sgstAmount = 0;
     let igstAmount = 0;
     let grandTotal = 0;
+    let totalBeforeBulk = 0;
 
     rows.forEach((row) => {
       if (isEmptyRow(row)) return;
-      const a = computeRowAmounts(row, columnPriceMode);
+      // Same discounted price as the saved bill, so the total shown is the total saved.
+      const a = computeRowAmounts(withBulkDiscount(row, bulkDiscountPct), columnPriceMode);
+      totalBeforeBulk += computeRowAmounts(row, columnPriceMode).lineTotal;
       totalItems += 1;
       if (row.purchasePrice === "") unknownCostItems += 1;
       taxableAmount += a.taxableAmount;
@@ -1229,29 +1340,33 @@ function ManualStockReceipt() {
       }
     });
 
-    const rawBulk = Number(bulkDiscountPct || 0);
-    const validBulk = Number.isFinite(rawBulk) ? Math.min(99.99, Math.max(0, rawBulk)) : 0;
-    const bulkFactor = 1 - validBulk / 100;
-    const bulkDiscountAmount = grandTotal * (1 - bulkFactor);
-    const discountedTaxable = taxableAmount * bulkFactor;
-    const discountedCgst = cgstAmount * bulkFactor;
-    const discountedSgst = sgstAmount * bulkFactor;
-    const discountedIgst = igstAmount * bulkFactor;
-    const discountedTotal = grandTotal * bulkFactor;
-    const roundOff = Math.round(discountedTotal) - discountedTotal;
+    const bulkDiscountAmount = totalBeforeBulk - grandTotal;
+    const roundOff = Math.round(grandTotal) - grandTotal;
+
+    const roundedTotal = Math.round(grandTotal);
+    const hasCustomPaid = paymentStatus === "PAID" && paidAmountInput !== "";
+    const customPaidNum = hasCustomPaid ? Math.max(0, Number(paidAmountInput || 0)) : roundedTotal;
+    const balanceDue =
+      paymentStatus === "UNPAID"
+        ? roundedTotal
+        : paymentStatus === "PARTIALLY_PAID"
+          ? Math.max(0, roundedTotal - Number(selectedBill?.amountPaid || 0))
+        : hasCustomPaid
+          ? Math.max(0, roundedTotal - customPaidNum)
+          : 0;
 
     return {
       totalItems,
       unknownCostItems,
-      taxableAmount: Number(discountedTaxable.toFixed(2)),
-      cgstAmount: Number(discountedCgst.toFixed(2)),
-      sgstAmount: Number(discountedSgst.toFixed(2)),
-      igstAmount: Number(discountedIgst.toFixed(2)),
-      totalGstAmount: Number((discountedCgst + discountedSgst + discountedIgst).toFixed(2)),
+      taxableAmount: Number(taxableAmount.toFixed(2)),
+      cgstAmount: Number(cgstAmount.toFixed(2)),
+      sgstAmount: Number(sgstAmount.toFixed(2)),
+      igstAmount: Number(igstAmount.toFixed(2)),
+      totalGstAmount: Number((cgstAmount + sgstAmount + igstAmount).toFixed(2)),
       bulkDiscountAmount: Number(bulkDiscountAmount.toFixed(2)),
       roundOffAmount: Number(roundOff.toFixed(2)),
-      totalAmount: Math.round(discountedTotal),
-      balanceDue: paymentStatus === "PAID" ? 0 : Math.round(discountedTotal),
+      totalAmount: roundedTotal,
+      balanceDue: Number(balanceDue.toFixed(2)),
     };
   })();
 
@@ -1347,6 +1462,7 @@ function ManualStockReceipt() {
                       >
                         <option value="ALL">All statuses</option>
                         <option value="PAID">Paid</option>
+                        <option value="PARTIALLY_PAID">Partially Paid</option>
                         <option value="UNPAID">Unpaid</option>
                         <option value="DRAFT">Draft</option>
                       </select>
@@ -1387,9 +1503,19 @@ function ManualStockReceipt() {
               </div>
 
               {canCreateBill && (
-                <button type="button" className="vp-primary-button" onClick={startNewBill}>
-                  <CirclePlus size={16} /> New Bill
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="vp-upload-bill-btn"
+                    onClick={() => setUploadBillModalOpen(true)}
+                  >
+                    <ScanLine size={16} />
+                    <span>Upload Purchase Bill</span>
+                  </button>
+                  <button type="button" className="vp-primary-button" onClick={startNewBill}>
+                    <CirclePlus size={16} /> New Bill
+                  </button>
+                </>
               )}
             </div>
           </header>
@@ -1440,12 +1566,13 @@ function ManualStockReceipt() {
                   <th>Due Date</th>
                   <th style={{ textAlign: "right" }}>Amount</th>
                   <th style={{ textAlign: "right" }}>Balance Due</th>
+                  <th style={{ textAlign: "right" }}>Payment</th>
                 </tr>
               </thead>
               <tbody>
                 {!storeId ? (
                   <tr>
-                    <td colSpan="7" className="vp-empty-bills">
+                    <td colSpan="8" className="vp-empty-bills">
                       <div className="vp-empty-state">
                         <div className="vp-empty-state-icon"><ReceiptText size={24} /></div>
                         <strong>Select a store</strong>
@@ -1455,7 +1582,7 @@ function ManualStockReceipt() {
                   </tr>
                 ) : visiblePurchases.length === 0 ? (
                   <tr>
-                    <td colSpan="7" className="vp-empty-bills">
+                    <td colSpan="8" className="vp-empty-bills">
                       <div className="vp-empty-state">
                         <div className="vp-empty-state-icon"><ReceiptText size={24} /></div>
                         <strong>No vendor bills yet</strong>
@@ -1482,12 +1609,26 @@ function ManualStockReceipt() {
                       <td>{bill.vendorName || "—"}</td>
                       <td>
                         <span className={`vp-status-pill vp-status--${displayBillStatus(bill).toLowerCase()}`}>
-                          {displayBillStatus(bill)}
+                          {displayBillStatus(bill).replace(/_/g, " ")}
                         </span>
                       </td>
                       <td>{formatDate(bill.dueDate || bill.invoiceDate)}</td>
                       <td style={{ textAlign: "right" }}>{formatMoney(bill.totalAmount)}</td>
                       <td style={{ textAlign: "right" }}>{formatMoney(bill.balanceDue)}</td>
+                      <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                        {bill.status !== "DRAFT" && (
+                          <button
+                            type="button"
+                            className={`vp-pay-row-btn${Number(bill.balanceDue || 0) > 0 ? " is-due" : ""}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPaymentModalBill(bill);
+                            }}
+                          >
+                            {Number(bill.balanceDue || 0) > 0 ? "Pay" : "History"}
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -1513,9 +1654,35 @@ function ManualStockReceipt() {
           onBack={() => setScreen("list")}
           onEdit={beginEdit}
           onOpenDraft={openDraft}
+          onManagePayments={(b) => setPaymentModalBill(b)}
           saving={saving}
         />
       )}
+
+      <UploadBillModal
+        open={uploadBillModalOpen}
+        storeId={storeId}
+        onClose={() => setUploadBillModalOpen(false)}
+        onParsed={loadImportedItems}
+      />
+
+      <VendorBillPaymentModal
+        open={Boolean(paymentModalBill)}
+        bill={paymentModalBill}
+        paidBy={user?.name || user?.username || "Staff"}
+        onClose={() => setPaymentModalBill(null)}
+        onSaved={async () => {
+          if (!storeId) return;
+          const listRes = await api.get("/vendor-purchases", { params: { storeId: Number(storeId) } });
+          const nextList = Array.isArray(listRes.data) ? listRes.data : [];
+          setPurchases(nextList);
+          if (selectedBill?.receiptId && paymentModalBill?.receiptId === selectedBill.receiptId) {
+            const detailRes = await api.get(`/vendor-purchases/${selectedBill.receiptId}`);
+            setSelectedBill(detailRes.data);
+          }
+          setMessage({ type: "success", text: "Vendor payment recorded successfully." });
+        }}
+      />
 
       {/* ===================== EDITOR VIEW ===================== */}
       {screen === "editor" && (
@@ -1558,6 +1725,16 @@ function ManualStockReceipt() {
                     ))}
                   </select>
                 </label>
+              )}
+              {canCreateBill && !editingBillId && (
+                <button
+                  type="button"
+                  className="vp-upload-bill-btn"
+                  onClick={() => setUploadBillModalOpen(true)}
+                >
+                  <ScanLine size={16} />
+                  <span>Upload Purchase Bill</span>
+                </button>
               )}
             </div>
           </header>
@@ -1615,9 +1792,17 @@ function ManualStockReceipt() {
                     <select
                       className="vp-meta-input"
                       value={paymentStatus}
-                      onChange={(e) => setPaymentStatus(e.target.value)}
+                      disabled={paymentStatus === "PARTIALLY_PAID"}
+                      title={paymentStatus === "PARTIALLY_PAID" ? "Add the remaining payment from the bill's payments" : undefined}
+                      onChange={(e) => {
+                        setPaymentStatus(e.target.value);
+                        if (e.target.value !== "PAID") setPaidAmountInput("");
+                      }}
                     >
                       <option value="PAID">Paid</option>
+                      {paymentStatus === "PARTIALLY_PAID" && (
+                        <option value="PARTIALLY_PAID">Partially Paid</option>
+                      )}
                       <option value="UNPAID">Unpaid</option>
                     </select>
                   </label>
@@ -1706,44 +1891,15 @@ function ManualStockReceipt() {
                   </div>
 
                   <div className="vp-items-heading-right">
-                    <label
-                      className="vp-autocalc-toggle"
-                      title="When ON, typing MRP / Selling / Disc % auto-calculates the other prices. Turn OFF to type only the values from your bill."
+                    <button
+                      type="button"
+                      className="vp-autocalc-btn"
+                      onClick={autoCalculateAllRows}
+                      title="Calculate missing prices for all rows at once using each row's entered price, Disc %, Spl Disc %, and GST %"
                     >
-                      <input
-                        type="checkbox"
-                        checked={autoCalculate}
-                        onChange={(e) => setAutoCalculate(e.target.checked)}
-                      />
+                      <Calculator size={14} />
                       <span>Auto-calculate</span>
-                    </label>
-
-                    <label className="vp-items-tax-inline">
-                      <span>Tax split</span>
-                      <select
-                        value={gstMode}
-                        onChange={(e) => setGstMode(e.target.value)}
-                        className="vp-items-tax-select"
-                      >
-                        <option value="CGST_SGST">CGST + SGST</option>
-                        <option value="IGST">IGST</option>
-                      </select>
-                    </label>
-
-                    <label className="vp-items-tax-inline">
-                      <span>Default GST</span>
-                      <div className="vp-items-gst-rate">
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          value={gstPercentage}
-                          onChange={(e) => setGstPercentage(e.target.value)}
-                          onWheel={(e) => e.currentTarget.blur()}
-                        />
-                        <span>%</span>
-                      </div>
-                    </label>
+                    </button>
 
                     <div className="vp-cols-menu-wrap" ref={colsMenuRef}>
                       <button
@@ -1785,11 +1941,6 @@ function ManualStockReceipt() {
                                 />
                                 <span className="vp-cols-item-label">{col.label}</span>
                                 {col.locked && <Lock size={11} className="vp-cols-lock" />}
-                                {col.extra && (
-                                  <span className={`vp-cols-badge ${isColVisible(col.id) ? "is-on" : ""}`}>
-                                    Extra
-                                  </span>
-                                )}
                               </label>
                             ))}
                           </div>
@@ -1937,7 +2088,7 @@ function ManualStockReceipt() {
                         )}
                         {isColVisible("sellingPrice") && (
                         <th style={{ width: hasItemCustomWidths ? `${itemColWidths.sellingPrice}px` : undefined }}>
-                          <span>Selling Price</span>
+                          <span>Rate</span>
                           <div
                             className="vp-col-resizer"
                             onMouseDown={(e) => startItemColResize("sellingPrice", e)}
@@ -1969,8 +2120,42 @@ function ManualStockReceipt() {
                         </th>
                         )}
                         {isColVisible("gstPercent") && (
-                        <th style={{ width: hasItemCustomWidths ? `${itemColWidths.gstPercent}px` : undefined }}>
-                          <span>GST %</span>
+                        <th
+                          className="vp-th-pp"
+                          style={{ width: hasItemCustomWidths ? `${itemColWidths.gstPercent}px` : undefined }}
+                        >
+                          <div className="vp-th-pp-inner">
+                            <span className="vp-th-pp-label">GST</span>
+                            <select
+                              className="vp-th-pp-mode"
+                              value={Number(gstPercentage) === 0 ? "CGST_SGST:0" : `${gstMode}:${Number(gstPercentage) || 18}`}
+                              onChange={(e) => {
+                                const [nextMode, nextRateRaw] = e.target.value.split(":");
+                                const nextRate = String(Number(nextRateRaw));
+                                setGstMode(nextMode);
+                                setGstPercentage(nextRate);
+                                setRows((current) =>
+                                  current.map((row) => ({ ...row, gstPercentage: nextRate }))
+                                );
+                              }}
+                              title="Select GST slab (CGST + SGST or IGST)"
+                              aria-label="Bill GST rate and type"
+                            >
+                              <optgroup label="GST (CGST + SGST)">
+                                <option value="CGST_SGST:5">GST 5%</option>
+                                <option value="CGST_SGST:12">GST 12%</option>
+                                <option value="CGST_SGST:18">GST 18%</option>
+                                <option value="CGST_SGST:28">GST 28%</option>
+                              </optgroup>
+                              <optgroup label="IGST">
+                                <option value="IGST:5">IGST 5%</option>
+                                <option value="IGST:12">IGST 12%</option>
+                                <option value="IGST:18">IGST 18%</option>
+                                <option value="IGST:28">IGST 28%</option>
+                              </optgroup>
+                              <option value="CGST_SGST:0">No Tax</option>
+                            </select>
+                          </div>
                           <div
                             className="vp-col-resizer"
                             onMouseDown={(e) => startItemColResize("gstPercent", e)}
@@ -2078,7 +2263,7 @@ function ManualStockReceipt() {
                           )}
 
                           {isColVisible("purchasePrice") && (
-                          <td>
+                          <td className={row.autoCalcFields?.purchasePrice ? "vp-cell-autocalc" : undefined}>
                             <input
                               type="number"
                               min="0"
@@ -2089,12 +2274,13 @@ function ManualStockReceipt() {
                                 updatePriceRow(row.key, "purchasePrice", e.target.value)
                               }
                               placeholder={isEmptyRow(row) ? "0.00" : "Unknown"}
+                              title={row.autoCalcFields?.purchasePrice ? "Auto-calculated" : undefined}
                             />
                           </td>
                           )}
 
                           {isColVisible("mrp") && (
-                          <td>
+                          <td className={row.autoCalcFields?.mrp ? "vp-cell-autocalc" : undefined}>
                             <CellInput
                               type="number"
                               value={row.mrp}
@@ -2106,7 +2292,7 @@ function ManualStockReceipt() {
                           )}
 
                           {isColVisible("sellingPrice") && (
-                          <td>
+                          <td className={row.autoCalcFields?.sellingPrice ? "vp-cell-autocalc" : undefined}>
                             <CellInput
                               type="number"
                               value={row.sellingPrice}
@@ -2154,20 +2340,32 @@ function ManualStockReceipt() {
                           )}
 
                           {isColVisible("gstPercent") && (
-                          <td>
-                            <input
-                              type="number"
-                              min="0"
-                              max="100"
-                              step="0.01"
-                              className="vp-cell-input is-numeric"
-                              value={row.gstPercentage}
-                              onChange={(e) =>
-                                updatePriceRow(row.key, "gstPercentage", e.target.value)
-                              }
-                              onWheel={(e) => e.currentTarget.blur()}
-                              placeholder="18"
-                            />
+                          <td className="vp-gst-cell">
+                            <div className="vp-gst-cell-inner">
+                              <div className="vp-gst-cell-val">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="100"
+                                  step="0.01"
+                                  className="vp-cell-input is-numeric vp-gst-input"
+                                  value={row.gstPercentage}
+                                  onChange={(e) =>
+                                    updatePriceRow(row.key, "gstPercentage", e.target.value)
+                                  }
+                                  onWheel={(e) => e.currentTarget.blur()}
+                                  placeholder="18"
+                                />
+                                <span className="vp-gst-pct-sign">%</span>
+                              </div>
+                              <span className="vp-gst-sub">
+                                {Number(row.gstPercentage || 0) === 0
+                                  ? "No Tax"
+                                  : gstMode === "IGST"
+                                    ? "IGST"
+                                    : "CGST + SGST"}
+                              </span>
+                            </div>
                           </td>
                           )}
 
@@ -2288,6 +2486,25 @@ function ManualStockReceipt() {
                       <span>Grand Total</span>
                       <strong>{formatMoney(purchaseSummary.totalAmount)}</strong>
                     </div>
+                    {paymentStatus === "PAID" && (
+                      <div className="vp-summary-row vp-bulk-disc-row">
+                        <span>Paid Amount</span>
+                        <div className="vp-bulk-disc-input-wrap">
+                          <span>₹</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={paidAmountInput}
+                            onChange={(e) => setPaidAmountInput(e.target.value)}
+                            onWheel={(e) => e.currentTarget.blur()}
+                            placeholder="Full amount"
+                            style={{ width: 92 }}
+                            aria-label="Amount paid"
+                          />
+                        </div>
+                      </div>
+                    )}
                     <div className="vp-summary-row">
                       <span>Balance Due</span>
                       <strong>{formatMoney(purchaseSummary.balanceDue)}</strong>
